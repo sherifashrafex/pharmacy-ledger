@@ -9,6 +9,7 @@ const Reports = require('../reports/reports.js');
 const Migrate = require('../storage/migrate.js');
 const Sync = require('../sync/engine.js');
 const cfg = require('../config/app-config.js');
+const fs = require('fs');
 
 let n = 0, fails = [];
 function ok(name, cond) { n++; if (!cond) fails.push(name); }
@@ -60,6 +61,9 @@ const seen = {};
   Dates.dayTransactions(accs, day).forEach(r => { seen[r.tx.id] = (seen[r.tx.id] || 0) + 1; });
 });
 eq('workday no double count', seen, { n1: 1, n2: 1, n3: 1, n4: 1, n5: 1, x1: 1, x2: 1, x3: 1 });
+const dashNext = Dates.dashToday(accs, '2026-12-22'); // عبور يوم جديد بالأرقام
+eq('dash next day inv rolls', [dashNext.inv, dashNext.invN], [400, 1]);
+eq('dash next day ret/pay roll off', [dashNext.ret, dashNext.pay], [0, 0]);
 const dash = Dates.dashToday(accs, T);
 eq('dash inv = normal yd + excepted td', [dash.inv, dash.invN], [500, 2]);
 eq('dash pay today', [dash.pay, dash.payN], [60, 1]);
@@ -125,10 +129,25 @@ moved.undo();
 eq('undo restores', [mv[0].tx.length, mv[0].tx[0].id, mv[1].tx.length], [1, 't1', 1]);
 ok('duplicate number detect', !!A.duplicateNumber(mv[1], 'inv', '99'));
 ok('duplicate number new ok', !A.duplicateNumber(mv[1], 'inv', '100'));
+// صيغة الواجهة للنقل: معرّف وup من بره، والتراجع بيرجعها آخر حركات حسابها من غير تكرار
+const mv2 = [
+  { id: 'u1', name: 'أ', tx: [
+    { id: 'u1a', ts: 1, type: 'inv', no: '1', date: '2026-12-20', amount: 10 },
+    { id: 'u1b', ts: 2, type: 'inv', no: '2', date: '2026-12-20', amount: 20 } ] },
+  { id: 'u2', name: 'ب', tx: [] }
+];
+const mv2r = A.moveTx(mv2, 'u1', 'u2', 'u1a', mgr, { id: 'newid1', up: 12345 });
+eq('move ui id/up opts', [mv2r.moved.id, mv2r.moved.up], ['newid1', 12345]);
+mv2r.undo(); mv2r.undo();
+eq('move undo appends once', mv2[0].tx.map(t => t.id), ['u1b', 'u1a']);
 
 // ---- مبلغ أكبر من المديونية ----
 eq('overpay warning', A.overpayWarning(bal, 'pay', 2000, T), { diff: 900, balanceAfter: -900 });
 eq('normal pay no warning', A.overpayWarning(bal, 'pay', 500, T), null);
+// صيغة الواجهة: رصيد مرجعي بعد خصم الحركة المعدّلة + هامش 0.005
+eq('overpay ui balance opt', A.overpayWarning(bal, 'pay', 500, T, { balance: 400, tolerance: 0.005 }).diff, 100);
+eq('overpay ui tolerance quiet', A.overpayWarning(bal, 'pay', 400.004, T, { balance: 400, tolerance: 0.005 }), null);
+eq('overpay ui cent warns', A.overpayWarning(bal, 'ret', 0.01, T, { balance: 0, tolerance: 0.005 }).diff, 0.01);
 
 // ---- حسابات أخرى وتحويل ----
 const oth = { id: 'oth1', name: 'آخر', kind: 'oth', tx: [
@@ -143,11 +162,19 @@ eq('convert back clears term', [oth.kind, oth.term], ['oth', undefined]);
 // ---- بحث وتقارير ----
 ok('search by name', A.search(accs, 'مستثناة').length >= 1);
 ok('search by tx number', A.search(accs, '1').some(r => r.tx && r.tx.no === '1'));
+// بحث الواجهة: جزء من الرقم أو الملاحظة، والرصيد السابق بره البحث
+const srch = [{ id: 's', name: 'مورد', tx: [
+  { id: 'o', ts: 1, type: 'open', no: '777', date: '2026-01-01', amount: 5, note: 'سرية' },
+  { id: 'i', ts: 2, type: 'inv', no: '12345', date: '2026-12-01', amount: 5, note: 'شحنة أدوية' } ] }];
+eq('search partial number', A.search(srch, '234').map(r => r.tx && r.tx.id), ['i']);
+eq('search note substring', A.search(srch, 'أدوية').map(r => r.tx && r.tx.id), ['i']);
+eq('search excludes opening', A.search(srch, '777'), []);
 const sum = Reports.summary(accs.concat([oth]), T);
 eq('summary debt suppliers only', sum.totalDebt, (100 + 200 + 400 - 10 - 60) + (2000 + 300 - 20));
 eq('summary other total separate', sum.otherTotal, 900);
 const per = Reports.periodReport(accs, 'pay', '2026-12-01', '2026-12-31');
 eq('period report pay', [per.total, per.count], [60, 1]);
+eq('period report pay methods', per.pm, { '': 60, chq: 0, trf: 0 });
 const ms = Reports.monthSums(accs, ['2026-12'], T);
 eq('month sums inv', ms['2026-12'].inv, 100 + 200 + 400 + 2000 + 300);
 
@@ -256,6 +283,25 @@ function seededHub() {
   eq('fuzz 500 ops converge', JSON.stringify(a.records), JSON.stringify(b.records));
   eq('fuzz hub matches', JSON.stringify(a.records), JSON.stringify(hub.records));
 }
+
+// ---- التوحيد: الواجهة المبنية بتستخدم منطق core نفسه، من غير نسخة مكررة ----
+const shell = fs.readFileSync(__dirname + '/../ui/shell.html', 'utf8');
+const buildPy = fs.readFileSync(__dirname + '/../build.py', 'utf8');
+const appCore = fs.readFileSync(__dirname + '/../ui/app-core.js', 'utf8');
+['config/app-config.js', 'users/permissions.js', 'core/dates/dates.js', 'core/accounts/accounts.js', 'reports/reports.js']
+  .forEach(rel => {
+    ok('shell embeds ' + rel, shell.includes('@@' + rel + '@@'));
+    ok('build includes ' + rel, buildPy.includes("'" + rel + "'"));
+  });
+ok('core scripts before app-core',
+  shell.indexOf('@@core/accounts/accounts.js@@') < shell.indexOf('@@app-core.js@@'));
+ok('ui uses core globals', appCore.includes('window.PharmacyDates') && appCore.includes('window.PharmacyAccounts') &&
+  appCore.includes('window.PharmacyPermissions') && appCore.includes('window.PharmacyReports'));
+ok('ui has no aging copy', !appCore.includes('agingRaw') && !appCore.includes('function wst'));
+ok('ui has no entry-date copy', !appCore.includes("a.invToday))?today()") && appCore.includes('Dates.entryDate'));
+ok('ui move/search via core', appCore.includes('Accounts.moveTx') && appCore.includes('Accounts.search') &&
+  appCore.includes('Accounts.duplicateNumber') && appCore.includes('Dates.dashToday') &&
+  appCore.includes('Dates.dayTransactions'));
 
 console.log('checks: ' + n + ' | passed: ' + (n - fails.length) + ' | failed: ' + fails.length);
 fails.forEach(f => console.log('FAIL ' + f));
