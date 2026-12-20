@@ -94,7 +94,7 @@
     return ymd(d);
   }
   var api = { dig: dig, ymd: ymd, pd: pd, okDate: okDate, addDays: addDays, parseEntryDate: parseEntryDate,
-    entryDate: entryDate, pastDate: pastDate, workdayTxDate: workdayTxDate, dayTransactions: dayTransactions,
+    entryDate: entryDate, pastDate: pastDate, posted: postedTx, workdayTxDate: workdayTxDate, dayTransactions: dayTransactions,
     dashToday: dashToday, weekStart: weekStart };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PharmacyDates = api;
