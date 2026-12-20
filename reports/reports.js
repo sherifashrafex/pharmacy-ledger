@@ -23,15 +23,18 @@
   }
   /* تقرير فترة: مدفوعات أو فواتير بين تاريخين، لكل حساب وإجمالي */
   function periodReport(accounts, type, from, to) {
-    var rows = [], total = 0, count = 0;
+    var rows = [], total = 0, count = 0, pm = { '': 0, chq: 0, trf: 0 };
     accounts.forEach(function (a) {
       var sum = 0, n = 0;
       (a.tx || []).forEach(function (t) {
-        if (!t.dateReview && t.type === type && t.date >= from && t.date <= to) { sum += t.amount; n++; }
+        if (!t.dateReview && t.type === type && t.date >= from && t.date <= to) {
+          sum += t.amount; n++; if (type === 'pay') pm[t.pm || ''] += t.amount;
+        }
       });
       if (n) { rows.push({ account: a, sum: A.r2(sum), count: n }); total += sum; count += n; }
     });
-    return { rows: rows, total: A.r2(total), count: count, type: type, from: from, to: to };
+    Object.keys(pm).forEach(function (k) { pm[k] = A.r2(pm[k]); });
+    return { rows: rows, total: A.r2(total), count: count, type: type, from: from, to: to, pm: pm };
   }
   function monthSums(accounts, monthKeys, cutoff) {
     var M = {};
