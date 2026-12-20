@@ -1,0 +1,262 @@
+#!/usr/bin/env node
+/* اختبارات القواعد الخاصة + النقل + المزامنة المحلية. بيانات تجريبية بس. */
+'use strict';
+const assert = require('assert');
+const Dates = require('../core/dates/dates.js');
+const A = require('../core/accounts/accounts.js');
+const Perms = require('../users/permissions.js');
+const Reports = require('../reports/reports.js');
+const Migrate = require('../storage/migrate.js');
+const Sync = require('../sync/engine.js');
+const cfg = require('../config/app-config.js');
+
+let n = 0, fails = [];
+function ok(name, cond) { n++; if (!cond) fails.push(name); }
+function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) { fails.push(name + ' got=' + JSON.stringify(a) + ' want=' + JSON.stringify(b)); } }
+
+const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
+// ---- الإعداد ----
+eq('version dev', cfg.version, '1.0.0-dev');
+ok('sync disabled phase1', cfg.sync.enabled === false && cfg.sync.provider === null);
+
+// ---- التاريخ الافتراضي لكل نوع + invToday ----
+eq('pay today', Dates.entryDate('pay', {}, T), T);
+eq('inv yesterday', Dates.entryDate('inv', {}, T), '2026-12-20');
+eq('ret yesterday', Dates.entryDate('ret', {}, T), '2026-12-20');
+eq('invToday inv today', Dates.entryDate('inv', { invToday: true }, T), T);
+eq('invToday ret yesterday', Dates.entryDate('ret', { invToday: true }, T), '2026-12-20');
+eq('invToday pay today', Dates.entryDate('pay', { invToday: true }, T), T);
+
+// ---- إدخال التاريخ الخاص بصيغه ----
+eq('parse 20', Dates.parseEntryDate('20', T), '2026-12-20');
+eq('parse 20/11', Dates.parseEntryDate('20/11', T), '2026-11-20');
+eq('parse full', Dates.parseEntryDate('20/11/2026', T), '2026-11-20');
+eq('parse short year', Dates.parseEntryDate('20/11/26', T), '2026-11-20');
+eq('parse ymd', Dates.parseEntryDate('2026/11/20', T), '2026-11-20');
+eq('parse glued 2011', Dates.parseEntryDate('2011', T), '2026-11-20');
+eq('parse glued 201126', Dates.parseEntryDate('201126', T), '2026-11-20');
+eq('parse glued 20112026', Dates.parseEntryDate('20112026', T), '2026-11-20');
+eq('parse arabic digits', Dates.parseEntryDate('٢٠/١١', T), '2026-11-20');
+eq('parse invalid day stays', Dates.parseEntryDate('31/2', T), '31/2');
+ok('future rejected', !Dates.pastDate('2026-12-22', T));
+ok('today accepted', Dates.pastDate(T, T));
+ok('bad date rejected', !Dates.pastDate('2026-02-31', T));
+
+// ---- يوم الشغل وعبور اليوم الجديد: 3 أيام، ولا حركة مرتين ----
+const accs = [
+  { id: 'n', name: 'عادية', tx: [
+    { id: 'n1', ts: 1, type: 'inv', no: '1', date: '2026-12-19', amount: 100 },
+    { id: 'n2', ts: 2, type: 'inv', no: '2', date: '2026-12-20', amount: 200 },
+    { id: 'n3', ts: 3, type: 'inv', no: '3', date: '2026-12-21', amount: 400 },
+    { id: 'n4', ts: 4, type: 'ret', no: 'r', date: '2026-12-20', amount: 10 },
+    { id: 'n5', ts: 5, type: 'pay', no: '', date: '2026-12-21', amount: 60 } ] },
+  { id: 'x', name: 'مستثناة', invToday: true, tx: [
+    { id: 'x1', ts: 1, type: 'inv', no: '1', date: '2026-12-20', amount: 2000 },
+    { id: 'x2', ts: 2, type: 'inv', no: '2', date: '2026-12-21', amount: 300 },
+    { id: 'x3', ts: 3, type: 'ret', no: 'r', date: '2026-12-20', amount: 20 } ] }
+];
+const seen = {};
+['2026-12-20', '2026-12-21', '2026-12-22'].forEach(day => {
+  Dates.dayTransactions(accs, day).forEach(r => { seen[r.tx.id] = (seen[r.tx.id] || 0) + 1; });
+});
+eq('workday no double count', seen, { n1: 1, n2: 1, n3: 1, n4: 1, n5: 1, x1: 1, x2: 1, x3: 1 });
+const dash = Dates.dashToday(accs, T);
+eq('dash inv = normal yd + excepted td', [dash.inv, dash.invN], [500, 2]);
+eq('dash pay today', [dash.pay, dash.payN], [60, 1]);
+eq('dash ret yesterday only', [dash.ret, dash.retN], [30, 2]);
+const dayRows = Dates.dayTransactions(accs, T);
+ok('day rows carry own date', dayRows.every(r => r.date === r.tx.date));
+
+// ---- أرصدة وحركة مستقبلية/مراجعة ----
+const bal = { id: 'b', name: 'ب', tx: [
+  { id: '1', ts: 1, type: 'open', date: '2026-11-01', amount: 1000 },
+  { id: '2', ts: 2, type: 'inv', no: '5', date: '2026-12-01', amount: 500 },
+  { id: '3', ts: 3, type: 'pay', date: '2026-12-10', amount: 300 },
+  { id: '4', ts: 4, type: 'ret', no: '6', date: '2026-12-11', amount: 100 },
+  { id: '5', ts: 5, type: 'inv', no: '7', date: '2026-12-25', amount: 9999 },
+  { id: '6', ts: 6, type: 'inv', no: '8', date: '2026-12-12', amount: 777, dateReview: true } ] };
+eq('balance excludes future+review', A.totals(bal, T).b, 1100);
+
+// ---- مدة سداد ومتأخرات: أسبوعي ويومي وسماح ----
+eq('week start friday', Dates.weekStart('2026-12-21'), '2026-12-18'); // اتنين -> الجمعة اللي فاتت
+const weekly = { id: 'w', name: 'أسبوعي', term: 1, tx: [
+  { id: 'w1', ts: 1, type: 'inv', no: '1', date: '2026-12-04', amount: 1000 }, // جمعة
+  { id: 'w2', ts: 2, type: 'pay', date: '2026-12-10', amount: 400 } ] };
+const agW = A.aging(weekly, T); // آخر سداد 2026-12-11 -> متأخر 600
+eq('weekly arrears partial cover', agW.arrears, 600);
+eq('weekly status late', agW.weeks[0].st, 'late');
+const daily = { id: 'd', name: 'يومي', term: 7, tu: 'd', tx: [
+  { id: 'd1', ts: 1, type: 'inv', no: '1', date: '2026-12-20', amount: 500 } ] };
+eq('daily not yet due', [A.aging(daily, T).arrears, A.aging(daily, T).current], [0, 500]);
+eq('daily late after term', A.aging(daily, '2026-12-28').arrears, 500);
+const openLate = { id: 'o', name: 'سابق', tx: [
+  { id: 'o1', ts: 1, type: 'open', date: '2026-01-01', amount: 700 } ] };
+eq('opening balance always late', A.aging(openLate, T).arrears, 700);
+const paidFull = { id: 'p', name: 'مسدد', term: 1, tx: [
+  { id: 'p1', ts: 1, type: 'inv', no: '1', date: '2026-12-04', amount: 1000 },
+  { id: 'p2', ts: 2, type: 'pay', date: '2026-12-09', amount: 1000 } ] };
+eq('paid in full no arrears', [A.aging(paidFull, T).arrears, A.aging(paidFull, T).weeks[0].st], [0, 'paid']);
+
+// ---- صلاحيات الموظفين الخمسة ----
+const mgr = { role: 'manager' }, none = { role: 'emp', perms: {} };
+Perms.PERMS.forEach(([k]) => {
+  ok('manager can ' + k, Perms.can(mgr, k));
+  ok('no-perm cannot ' + k, !Perms.can(none, k));
+  ok('only ' + k, Perms.can({ role: 'emp', perms: { [k]: 1 } }, k) &&
+    Perms.PERMS.every(([o]) => o === k || !Perms.can({ role: 'emp', perms: { [k]: 1 } }, o)));
+});
+ok('elevated can all', Perms.PERMS.every(([k]) => Perms.can({ role: 'emp', elevated: true, perms: {} }, k)));
+ok('move needs edit+del', !Perms.canMove({ role: 'emp', perms: { edit: 1 } }) &&
+  Perms.canMove({ role: 'emp', perms: { edit: 1, del: 1 } }));
+
+// ---- نقل حركة وتراجع وصلاحيته ورقم مكرر ----
+const mv = [
+  { id: 's1', name: 'أ', tx: [{ id: 't1', ts: 1, type: 'inv', no: '99', date: '2026-12-20', amount: 1100, note: 'ملاحظة' }] },
+  { id: 's2', name: 'ب', tx: [{ id: 't2', ts: 1, type: 'inv', no: '99', date: '2026-12-19', amount: 50 }] }
+];
+eq('move denied without perms', A.moveTx(mv, 's1', 's2', 't1', none).ok, false);
+const moved = A.moveTx(mv, 's1', 's2', 't1', mgr);
+ok('move ok same fields', moved.ok && moved.moved.amount === 1100 && moved.moved.no === '99' &&
+  moved.moved.date === '2026-12-20' && moved.moved.note === 'ملاحظة' && moved.moved.id !== 't1');
+ok('move tombstone old id', moved.tombstone === 't1');
+ok('move duplicate warning in target', moved.duplicateInTarget === true);
+eq('move balances', [A.totals(mv[0], T).b, A.totals(mv[1], T).b], [0, 1150]);
+moved.undo();
+eq('undo restores', [mv[0].tx.length, mv[0].tx[0].id, mv[1].tx.length], [1, 't1', 1]);
+ok('duplicate number detect', !!A.duplicateNumber(mv[1], 'inv', '99'));
+ok('duplicate number new ok', !A.duplicateNumber(mv[1], 'inv', '100'));
+
+// ---- مبلغ أكبر من المديونية ----
+eq('overpay warning', A.overpayWarning(bal, 'pay', 2000, T), { diff: 900, balanceAfter: -900 });
+eq('normal pay no warning', A.overpayWarning(bal, 'pay', 500, T), null);
+
+// ---- حسابات أخرى وتحويل ----
+const oth = { id: 'oth1', name: 'آخر', kind: 'oth', tx: [
+  { id: 'q1', ts: 1, type: 'inv', no: '', date: '2026-01-01', amount: 900 }] };
+eq('other no arrears', A.aging(oth, T).arrears, 0);
+const conv = A.convertKind(oth, 'sup');
+ok('convert to supplier warns', /مورد/.test(conv.warning) && !oth.kind);
+ok('converted now arrears', A.aging(oth, T).arrears > 0);
+A.convertKind(oth, 'oth');
+eq('convert back clears term', [oth.kind, oth.term], ['oth', undefined]);
+
+// ---- بحث وتقارير ----
+ok('search by name', A.search(accs, 'مستثناة').length >= 1);
+ok('search by tx number', A.search(accs, '1').some(r => r.tx && r.tx.no === '1'));
+const sum = Reports.summary(accs.concat([oth]), T);
+eq('summary debt suppliers only', sum.totalDebt, (100 + 200 + 400 - 10 - 60) + (2000 + 300 - 20));
+eq('summary other total separate', sum.otherTotal, 900);
+const per = Reports.periodReport(accs, 'pay', '2026-12-01', '2026-12-31');
+eq('period report pay', [per.total, per.count], [60, 1]);
+const ms = Reports.monthSums(accs, ['2026-12'], T);
+eq('month sums inv', ms['2026-12'].inv, 100 + 200 + 400 + 2000 + 300);
+
+// ---- نقل بيانات تجريبي ومطابقة ----
+const legacy = Migrate.demoLegacy(T);
+const legacyCopy = JSON.stringify(legacy);
+const mig = Migrate.migrateLegacy(legacy, T);
+ok('migration source untouched', JSON.stringify(legacy) === legacyCopy);
+ok('migration report ok no diffs', mig.report.ok && mig.report.diffs.length === 0);
+eq('migration counts', [mig.report.after.suppliers, mig.report.after.others, mig.report.after.txTotal], [3, 1, 9]);
+eq('migration debt matches', mig.report.before.totalDebt, mig.report.after.totalDebt);
+eq('migration employees', mig.report.employees, 2);
+ok('migration no password material', !JSON.stringify(mig.data).includes('demo-hash') &&
+  mig.data.users.employees.every(e => e.passwordStatus === 'pending-decision'));
+ok('migration perms kept', mig.data.users.employees[0].perms.tx === 1);
+const badMig = Migrate.migrateLegacy({ accounts: [{ id: 'z', name: 'ز', tx: [
+  { id: 'bad1', type: 'inv', date: 'مش تاريخ', amount: 10 },
+  { id: 'ok1', type: 'inv', no: '1', date: '2026-12-20', amount: 10 }] }] }, T);
+ok('migration dropped reported not silent', !badMig.report.ok && badMig.report.droppedTx.includes('bad1'));
+
+// ---- مزامنة محلية: جهازين ----
+function seededHub() {
+  const hub = new Sync.Hub();
+  const pc = new Sync.Device('pc');
+  pc.upsert('s1', { name: 'النيل', balance: 1000 });
+  pc.upsert('s2', { name: 'المتحدة', balance: 500 });
+  pc.join(hub); pc.sync(hub);
+  return { hub, pc };
+}
+{ // جهاز فاضي يتبنى وما يمسحش
+  const { hub } = seededHub();
+  const phone = new Sync.Device('phone');
+  const j = phone.join(hub);
+  ok('empty device adopts', j.ok && j.adopted === 2 && Sync.countLive(phone.records) === 2);
+  phone.sync(hub);
+  eq('hub intact after empty join', Sync.countLive(hub.records), 2);
+}
+{ // كتابة متزامنة على سجلات مختلفة تتقارب
+  const { hub, pc } = seededHub();
+  const phone = new Sync.Device('phone'); phone.join(hub);
+  pc.upsert('s1', { name: 'النيل', balance: 900 });
+  phone.upsert('s2', { name: 'المتحدة', balance: 450 });
+  pc.sync(hub); phone.sync(hub); pc.sync(hub);
+  eq('concurrent different records converge',
+    [pc.records.s1.value.balance, pc.records.s2.value.balance, phone.records.s1.value.balance], [900, 450, 900]);
+}
+{ // تعارض متعاكس معلن وحلّه
+  const { hub, pc } = seededHub();
+  const phone = new Sync.Device('phone'); phone.join(hub);
+  pc.upsert('s1', { name: 'النيل', balance: 900 }); pc.sync(hub);
+  phone.upsert('s1', { name: 'النيل', balance: 800 });
+  const r = phone.sync(hub);
+  ok('conflict declared', r.conflicts.length === 1 && hub.records.s1.value.balance === 900);
+  Sync.resolveConflict(hub, r.conflicts[0], 'mine');
+  eq('conflict resolved mine', hub.records.s1.value.balance, 800);
+  pc.sync(hub);
+  eq('resolution propagates', pc.records.s1.value.balance, 800);
+}
+{ // حذف ضد تعديل تعارض
+  const { hub, pc } = seededHub();
+  const phone = new Sync.Device('phone'); phone.join(hub);
+  pc.upsert('s2', { name: 'المتحدة', balance: 400 }); pc.sync(hub);
+  phone.remove('s2');
+  const r = phone.sync(hub);
+  ok('delete vs edit conflict', r.conflicts.length === 1 && !hub.records.s2.deleted);
+  Sync.resolveConflict(hub, r.conflicts[0], 'theirs');
+  ok('delete vs edit keep theirs', !hub.records.s2.deleted && hub.records.s2.value.balance === 400);
+}
+{ // انقطاع وعودة: الطابور ما يضيعش
+  const { hub, pc } = seededHub();
+  const phone = new Sync.Device('phone'); phone.join(hub);
+  phone.online = false;
+  phone.upsert('s3', { name: 'جديد', balance: 10 });
+  eq('offline queued', phone.sync(hub).queued, 1);
+  phone.online = true;
+  const r = phone.sync(hub);
+  ok('offline queue flushes', r.ok && r.accepted === 1 && !!hub.records.s3);
+  pc.sync(hub);
+  ok('flushed reaches other device', !!pc.records.s3);
+}
+{ // أصغر ما يكتبش فوق الأكبر: مسح تخزين ثم مزامنة = تبنّي مش مسح
+  const { hub } = seededHub();
+  const wiped = new Sync.Device('wiped');
+  wiped.joined = true; // جهاز كان منضم واتمسح تخزينه
+  const r = wiped.sync(hub);
+  ok('shrink blocked and adopts', r.shrinkBlocked === true && Sync.countLive(hub.records) === 2 &&
+    Sync.countLive(wiped.records) === 2);
+}
+{ // الاتنين مليانين ومختلفين عند الانضمام = رفض معلن
+  const { hub } = seededHub();
+  const other = new Sync.Device('other');
+  other.upsert('zz', { name: 'غريب', balance: 1 });
+  eq('both full different refused', other.join(hub).ok, false);
+}
+{ // fuzz حتمي: عمليات عشوائية على سجلات مختلفة تتقارب في الآخر
+  const hub = new Sync.Hub();
+  const a = new Sync.Device('a'), b = new Sync.Device('b');
+  a.join(hub); b.join(hub);
+  let seed = 42; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  for (let i = 0; i < 500; i++) {
+    const dev = rnd() < 0.5 ? a : b;
+    dev.upsert(dev.name + '-' + Math.floor(rnd() * 20), { v: Math.floor(rnd() * 1000) });
+    if (i % 25 === 0) { a.sync(hub); b.sync(hub); }
+  }
+  a.sync(hub); b.sync(hub); a.sync(hub); b.sync(hub);
+  eq('fuzz 500 ops converge', JSON.stringify(a.records), JSON.stringify(b.records));
+  eq('fuzz hub matches', JSON.stringify(a.records), JSON.stringify(hub.records));
+}
+
+console.log('checks: ' + n + ' | passed: ' + (n - fails.length) + ' | failed: ' + fails.length);
+fails.forEach(f => console.log('FAIL ' + f));
+process.exit(fails.length ? 1 : 0);
