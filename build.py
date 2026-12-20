@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""بناء البرنامج الجديد: يجمع ui/ في dist/index.html واحدة زي منهج القديم.
+"""بناء البرنامج الجديد: يجمع الواجهة ومنطق core/ في dist/index.html واحدة زي منهج القديم.
+الواجهة بتستخدم نفس منطق core/dates وcore/accounts وusers/permissions وreports
+وconfig/app-config (بيتبنوا قبل ui/app-core.js) — مفيش نسخة تانية من القواعد.
 الاسم والرقم من config/app-config.js بس (مكان واحد).
   python3 build.py           يبني dist/ ويحدّث build.json
   python3 build.py --check   يبني في الذاكرة ويقارن بالبصمة المحفوظة"""
@@ -7,8 +9,20 @@ import base64, hashlib, json, pathlib, re, shutil, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
 UI = ROOT / 'ui'
-MODULES = ['styles.css', 'theme-boot.js', 'sync-engine.js', 'sync-ops.js', 'sync-config.js', 'app-core.js']
-TOKENS = {'styles.css': 'STYLES'}
+# (علامة التضمين في shell.html، الملف) — الترتيب مهم: المنطق قبل الواجهة
+MODULES = [
+    ('STYLES', 'ui/styles.css'),
+    ('theme-boot.js', 'ui/theme-boot.js'),
+    ('sync-engine.js', 'ui/sync-engine.js'),
+    ('sync-ops.js', 'ui/sync-ops.js'),
+    ('sync-config.js', 'ui/sync-config.js'),
+    ('config/app-config.js', 'config/app-config.js'),
+    ('users/permissions.js', 'users/permissions.js'),
+    ('core/dates/dates.js', 'core/dates/dates.js'),
+    ('core/accounts/accounts.js', 'core/accounts/accounts.js'),
+    ('reports/reports.js', 'reports/reports.js'),
+    ('app-core.js', 'ui/app-core.js'),
+]
 
 
 def config():
@@ -24,11 +38,11 @@ def build_text():
     # build-version token في shell بيتحل من الإعداد
     shell = shell.replace('@@build-version.js@@',
                           "window.PHARMACY_BUILD_VERSION='%s';" % ver)
-    for mod in MODULES:
-        token = '@@%s@@' % TOKENS.get(mod, mod)
+    for token_name, rel in MODULES:
+        token = '@@%s@@' % token_name
         if shell.count(token) != 1:
             raise SystemExit('shell.html لازم يحتوي %s مرة واحدة' % token)
-        shell = shell.replace(token, (UI / mod).read_text(encoding='utf-8'))
+        shell = shell.replace(token, (ROOT / rel).read_text(encoding='utf-8'))
     shell = shell.replace('@@APP_NAME@@', name).replace('@@APP_VERSION@@', ver)
     if '@@' in shell:
         raise SystemExit('فيه علامة تضمين ما اتستبدلتش')
