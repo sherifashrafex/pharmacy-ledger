@@ -1,6 +1,7 @@
-/* منطق الحسابات النقي — أرصدة، متأخرات، نقل حركة، تنبيهات. نفس سلوك القديم.
-   ملحوظة مؤكدة من الكود: مدة السماح grace محفوظة (افتراضي 7) لكن حساب المتأخرات
-   الحالي لا يضيفها لآخر يوم سداد؛ أثرها الدقيق محتاج تأكيد شريف قبل تغييره. */
+/* منطق الحسابات النقي — أرصدة، متأخرات، نقل حركة، تنبيهات. نفس سلوك القديم،
+   وهو نفس المنطق اللي الواجهة المبنية بتستخدمه (بيتبني قبل ui/app-core.js).
+   مدة السماح grace محفوظة في البيانات لكن حساب المتأخرات لا يضيفها لآخر يوم
+   سداد: الفاتورة متأخرة من اليوم اللي بعد آخر سداد (قرار شريف 2026-12-21). */
 (function (root) {
   var Dates = (typeof module !== 'undefined' && module.exports)
     ? require('../dates/dates.js') : root.PharmacyDates;
@@ -10,9 +11,7 @@
   function r2(x) { x = Number(x); if (!isFinite(x)) return x; var a = Math.abs(x), t = String(a);
     var r = t.indexOf('e') > -1 ? Math.round(a * 100) / 100 : +(Math.round(t + 'e2') + 'e-2');
     return x < 0 ? -r : r; }
-  function posted(account, cutoff) {
-    return (account.tx || []).filter(function (t) { return !t.dateReview && t.date <= cutoff; });
-  }
+  function posted(account, cutoff) { return Dates.posted(account, cutoff); }
   function totals(account, cutoff) {
     var o = { inv: 0, ret: 0, pay: 0, op: 0 };
     posted(account, cutoff).forEach(function (t) {
@@ -85,16 +84,20 @@
       return t.type === type && String(t.no) === String(no) && t.id !== excludeId;
     }) || null;
   }
-  /* دفع/مرتجع أكبر من المستحق: الرصيد يبقى لصالحك بالفرق */
-  function overpayWarning(account, type, amount, today) {
+  /* دفع/مرتجع أكبر من المستحق: الرصيد يبقى لصالحك بالفرق.
+     opts.balance: رصيد مرجعي بديل (الواجهة بتخصم الحركة المعدّلة وتقارن بصفر)،
+     وopts.tolerance: هامش قبل التنبيه (الواجهة 0.005 زي ما كانت). */
+  function overpayWarning(account, type, amount, today, opts) {
     if (type !== 'pay' && type !== 'ret') return null;
-    var b = totals(account, today).b, diff = r2(amount - b);
-    return diff > 0 ? { diff: diff, balanceAfter: r2(b - amount) } : null;
+    opts = opts || {};
+    var b = opts.balance != null ? opts.balance : totals(account, today).b, diff = r2(amount - b);
+    return diff > (opts.tolerance || 0) ? { diff: diff, balanceAfter: r2(b - amount) } : null;
   }
   var seq = 0;
   /* نقل حركة لمورد تاني: نفس التاريخ والمبلغ والرقم والملاحظة، معرّف جديد،
      وعلامة حذف للقديمة عشان المزامنة ما ترجعهاش. يرجع undo للتراجع الفوري. */
-  function moveTx(accounts, fromId, toId, txId, user) {
+  function moveTx(accounts, fromId, toId, txId, user, opts) {
+    opts = opts || {};
     if (!Perms.canMove(user)) return { ok: false, reason: 'permission' };
     var from = accounts.find(function (a) { return a.id === fromId; });
     var to = accounts.find(function (a) { return a.id === toId; });
@@ -102,14 +105,16 @@
     var i = from.tx.findIndex(function (t) { return t.id === txId; });
     if (i < 0 || from.tx[i].type === 'open') return { ok: false, reason: 'tx' };
     var old = from.tx[i];
-    var moved = Object.assign({}, old, { id: 'mv' + Date.now().toString(36) + (++seq) });
+    var moved = Object.assign({}, old, { id: opts.id || ('mv' + Date.now().toString(36) + (++seq)) });
+    if (opts.up) moved.up = opts.up;
     from.tx.splice(i, 1); to.tx.push(moved);
     var dup = duplicateNumber(to, moved.type, moved.no, moved.id);
     return { ok: true, moved: moved, tombstone: old.id, duplicateInTarget: !!dup,
+      /* التراجع بيرجع الحركة لآخر حركات حسابها الأصلي زي البرنامج، ومن غير تكرار */
       undo: function () {
         var j = to.tx.findIndex(function (t) { return t.id === moved.id; });
         if (j >= 0) to.tx.splice(j, 1);
-        from.tx.splice(Math.min(i, from.tx.length), 0, old);
+        if (!from.tx.some(function (t) { return t.id === old.id; })) from.tx.push(old);
         return old;
       } };
   }
@@ -122,13 +127,16 @@
     else delete account.kind;
     return { account: account, warning: warn };
   }
+  /* بحث عام زي الواجهة: اسم الحساب، أو رقم الحركة وملاحظتها (جزء من النص)،
+     والرصيد السابق بره البحث. النتيجة بنفس ترتيب الحسابات وحركاتها. */
   function search(accounts, q) {
     q = String(q || '').trim().toLowerCase(); if (!q) return [];
     var out = [];
     accounts.forEach(function (a) {
       if (a.name.toLowerCase().indexOf(q) > -1) out.push({ account: a, tx: null });
       (a.tx || []).forEach(function (t) {
-        if (t.no && String(t.no).toLowerCase() === q) out.push({ account: a, tx: t });
+        if (t.type === 'open') return;
+        if (((t.no || '') + ' ' + (t.note || '')).toLowerCase().indexOf(q) > -1) out.push({ account: a, tx: t });
       });
     });
     return out;
