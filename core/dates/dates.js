@@ -1,0 +1,101 @@
+/* قواعد التواريخ الخاصة — نفس سلوك البرنامج القديم بالحرف، منطق نقي قابل للاختبار.
+   الدفع النهاردة، الفاتورة والمرتجع امبارح، والمورد المستثنى invToday فواتيره النهاردة
+   ومرتجعه امبارح زي الكل. يوم الشغل D: عادية ومرتجعات D-1، مستثناة ودفع D. */
+(function (root) {
+  function dig(v) {
+    return String(v == null ? '' : v)
+      .replace(/[٠-٩]/g, function (c) { return c.charCodeAt(0) - 1632; })
+      .replace(/[۰-۹]/g, function (c) { return c.charCodeAt(0) - 1776; })
+      .replace(/[٫،]/g, '.').replace(/٬/g, '').replace(/,/g, '').trim();
+  }
+  function ymd(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function pd(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function okDate(v) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+    var p = v.split('-'), t = new Date(+p[0], +p[1] - 1, +p[2]);
+    return t.getFullYear() === +p[0] && t.getMonth() === +p[1] - 1 && t.getDate() === +p[2];
+  }
+  function addDays(s, n) { var d = pd(s); d.setDate(d.getDate() + n); return ymd(d); }
+  function mk(y, m, d) {
+    var t = new Date(y, m - 1, d);
+    return (t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d) ? ymd(t) : '';
+  }
+  /* إدخال التاريخ الخاص: 24 / 24/11 / 24/11/2026 / 24/11/26 / أرقام ملزقة 3-8 خانات.
+     ref = تاريخ «النهاردة» المرجعي (لاختبار ثابت)، ويرجع النص الأصلي لو ما اتفكش. */
+  function parseEntryDate(v, ref) {
+    v = dig(v); if (!v) return '';
+    var n = ref ? pd(ref) : new Date(), y = n.getFullYear(), m = n.getMonth() + 1, d;
+    var p = v.split(/\D+/).filter(Boolean);
+    if (p.length === 1 && p[0].length > 2) {
+      var q = p[0], C = { 3: [[1, 2, 0], [2, 1, 0]], 4: [[2, 2, 0]], 5: [[1, 2, 2], [2, 1, 2]], 6: [[2, 2, 2]], 8: [[2, 2, 4], [4, 2, 2, 1]] }[q.length] || [];
+      for (var i = 0; i < C.length; i++) {
+        var c = C[i], r;
+        if (c[3]) r = mk(+q.slice(0, 4), +q.slice(4, 6), +q.slice(6));
+        else { var ys = q.slice(c[0] + c[1]); r = mk(!c[2] ? y : (c[2] === 2 ? 2000 + +ys : +ys), +q.slice(c[0], c[0] + c[1]), +q.slice(0, c[0])); }
+        if (r) return r;
+      }
+      return v;
+    }
+    if (p.length === 1 && p[0].length <= 2) d = +p[0];
+    else if (p.length === 2 && p[0].length <= 2 && p[1].length <= 2) { d = +p[0]; m = +p[1]; }
+    else if (p.length === 3 && p[0].length === 4) { y = +p[0]; m = +p[1]; d = +p[2]; }
+    else if (p.length === 3 && p[0].length <= 2 && p[1].length <= 2 && (p[2].length === 4 || p[2].length === 2)) {
+      d = +p[0]; m = +p[1]; y = +p[2]; if (y < 100) y += 2000;
+    } else return v;
+    return mk(y, m, d) || v;
+  }
+  function entryDate(type, account, ref) {
+    var td = ref || ymd(new Date());
+    return (type === 'pay' || (type === 'inv' && account && account.invToday)) ? td : addDays(td, -1);
+  }
+  function pastDate(d, ref) { return okDate(d) && d <= (ref || ymd(new Date())); }
+  /* تاريخ الحركة المطلوب عشان تظهر في يوم الشغل workday، أو null لو النوع بره اليوم */
+  function workdayTxDate(type, account, workday) {
+    if (type === 'inv') return account && account.invToday ? workday : addDays(workday, -1);
+    if (type === 'ret') return addDays(workday, -1);
+    if (type === 'pay') return workday;
+    return null;
+  }
+  function postedTx(account, cutoff) {
+    return (account.tx || []).filter(function (t) { return !t.dateReview && t.date <= cutoff; });
+  }
+  /* حركة يوم: نفس منطق الكروت، وتاريخ كل حركة معاها للعرض جنب الاسم */
+  function dayTransactions(accounts, workday) {
+    var out = [], O = { inv: 0, ret: 1, pay: 2 };
+    (accounts || []).forEach(function (a) {
+      postedTx(a, workday).forEach(function (t) {
+        var wd = workdayTxDate(t.type, a, workday);
+        if (wd && t.date === wd) out.push({ account: a, tx: t, date: t.date });
+      });
+    });
+    out.sort(function (x, y) {
+      return O[x.tx.type] - O[y.tx.type] || x.account.name.localeCompare(y.account.name, 'ar') || (x.tx.ts || 0) - (y.tx.ts || 0);
+    });
+    return out;
+  }
+  function dashToday(accounts, ref) {
+    var td = ref, yd = addDays(td, -1), r = { inv: 0, invN: 0, pay: 0, payN: 0, ret: 0, retN: 0 };
+    (accounts || []).filter(function (a) { return a.kind !== 'oth'; }).forEach(function (a) {
+      postedTx(a, td).forEach(function (t) {
+        if (t.type === 'inv' && t.date === (a.invToday ? td : yd)) { r.inv += t.amount; r.invN++; }
+        if (t.type === 'pay' && t.date === td) { r.pay += t.amount; r.payN++; }
+        if (t.type === 'ret' && t.date === yd) { r.ret += t.amount; r.retN++; }
+      });
+    });
+    ['inv', 'pay', 'ret'].forEach(function (k) { r[k] = Math.round(r[k] * 100) / 100; });
+    return r;
+  }
+  /* بداية أسبوع الفواتير: الجمعة */
+  function weekStart(s) {
+    var d = pd(s), k = (d.getDay() - 5 + 7) % 7;
+    d.setDate(d.getDate() - k);
+    return ymd(d);
+  }
+  var api = { dig: dig, ymd: ymd, pd: pd, okDate: okDate, addDays: addDays, parseEntryDate: parseEntryDate,
+    entryDate: entryDate, pastDate: pastDate, workdayTxDate: workdayTxDate, dayTransactions: dayTransactions,
+    dashToday: dashToday, weekStart: weekStart };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.PharmacyDates = api;
+})(typeof window !== 'undefined' ? window : globalThis);
