@@ -2364,7 +2364,7 @@ body.railmini .railfoot{gap:7px}
 .dbody .pwrap>input{margin-bottom:0}
 #setPanel .pwrap{margin-bottom:6px}
 #setPanel .pwrap>input{margin-bottom:0}
-/* صفحة الدخول تتغير حسب الثيم: الخلفية والكارت واللوجو من متغيرات الثيم */
+/* صفحة الدخول تتبع الثيم المحفوظ: الخلفية والكارت واللوجو من متغيرات الثيم، من غير اختيار ثيم منها */
 #lock{background:
  radial-gradient(720px 420px at 85% -10%,rgba(var(--accent-rgb),.28),transparent 60%),
  radial-gradient(640px 460px at 8% 110%,color-mix(in srgb,var(--purple2) 26%,transparent),transparent 62%),
@@ -2375,25 +2375,6 @@ body.railmini .railfoot{gap:7px}
  box-shadow:0 12px 26px rgba(var(--shadow-rgb),.32)}
 #lock .ulogo svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #lock .ulogo svg .gold{stroke:var(--gold2)}
-.lthemes{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:14px}
-.lt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
-.lt-head>span{font-size:13px;font-weight:800;color:var(--ink)}
-.lt-seg{flex:none}
-.lt-seg button{min-height:38px;padding:6px 12px;font-size:13px}
-.lt-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.ltheme{display:flex;flex-direction:column;gap:5px;align-items:stretch;padding:6px;min-height:44px;
- background:var(--card);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);box-shadow:none;text-align:center}
-.ltheme:hover{border-color:color-mix(in srgb,var(--purple2) 55%,var(--line));background:var(--hov);filter:none}
-.ltheme.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(var(--accent-rgb),.35)}
-.ltheme:focus-visible{outline:2px solid var(--g);outline-offset:2px}
-.lt-mini{display:flex;flex-direction:column;gap:3px;border-radius:8px;padding:5px;min-height:44px;justify-content:center}
-.lt-mini i{display:block;height:8px;border-radius:4px}
-.lt-mini b{display:block;font-size:10.5px;line-height:1.5;border-radius:5px;padding:1px 3px;white-space:nowrap;overflow:hidden}
-.lt-mini em{display:block;height:6px;width:55%;border-radius:3px;margin-inline:auto}
-.ltheme small{font-size:10.5px;line-height:1.45;color:var(--mute);font-weight:700;min-height:30px;
- display:flex;align-items:flex-start;justify-content:center}
-.lt-note{display:block;margin-top:8px;font-size:11.5px;color:var(--mute);line-height:1.6;text-align:center}
-@media (max-width:520px){.lt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ltheme small{min-height:15px}}
 /* كروت متجاورة: نفس الارتفاع في الصف، محتوى لا يخرج، أرقام لا تنكسر */
 .stats{align-items:stretch}
 .stat{display:flex;flex-direction:column;justify-content:center;overflow:hidden}
@@ -2421,9 +2402,8 @@ body.railmini .railfoot{gap:7px}
 @media (max-width:1100px){
  .closeChecks{grid-template-columns:1fr}
  .ccard button{min-height:48px}
- .lt-seg button{min-height:44px}
 }
-@media print{.lthemes,.closeChecks .ccard button{display:none!important}}
+@media print{.closeChecks .ccard button{display:none!important}}
 
 /* ===== إصلاحات تدقيق 1.2.0: أهداف لمس واتساق كروت ===== */
 @media(max-width:1100px){
@@ -2433,16 +2413,12 @@ body.railmini .railfoot{gap:7px}
  #setSearch{min-height:44px}
  .hint{min-width:44px;min-height:44px}
 }
-.lt-mode button{white-space:nowrap}
-.ltheme small{font-size:11px;line-height:1.3;min-height:29px;display:flex;align-items:center;justify-content:center}
 .allocIn{width:150px;max-width:100%}
 @media(max-width:1100px){
  .mode-seg button{min-height:44px}
  .seg button{min-height:44px}
  .bbtn{min-width:44px}
 }
-.ltheme{padding-inline:3px}
-.ltheme small{font-size:10.5px}
 @media(max-width:1100px){.bottomnav .bbtn{flex:1 1 0;min-width:44px}}
 .mode-seg button{padding-inline:10px}
 @media(max-width:1100px){.printMore{min-width:44px;width:44px}}

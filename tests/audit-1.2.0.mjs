@@ -107,7 +107,7 @@ const MEASURE = `(()=>{
   return r.width>0&&r.height>0&&cs.display!=='none'&&cs.visibility!=='hidden'};
  const label=el=>(el.getAttribute('aria-label')||el.innerText||el.value||el.tagName).trim().replace(/[ ]+/g,' ').slice(0,40);
  const out={overflowX:document.documentElement.scrollWidth-innerWidth,clipped:[],smallTouch:[],eye:[],cards:[],pdf:[],contrast:[]};
- [...document.querySelectorAll('button:not(.icon-btn):not(.ib),h1,h2,h3,.stat b,.hcard b,.hcard small,.stat small,.ltheme small')]
+ [...document.querySelectorAll('button:not(.icon-btn):not(.ib),h1,h2,h3,.stat b,.hcard b,.hcard small,.stat small')]
   .filter(vis).forEach(el=>{
    if(el.scrollWidth>el.clientWidth+1&&getComputedStyle(el).overflowX!=='auto'&&getComputedStyle(el).textOverflow!=='ellipsis')
     out.clipped.push({el:label(el),sw:el.scrollWidth,cw:el.clientWidth})});
@@ -120,7 +120,7 @@ const MEASURE = `(()=>{
   const inp=eye.parentElement.querySelector('input'),er=eye.getBoundingClientRect(),ir=inp.getBoundingClientRect();
   out.eye.push({w:eye.offsetWidth,h:eye.offsetHeight,dy:Math.round(((er.top+er.height/2)-(ir.top+ir.height/2))*10)/10,
    gapRight:Math.round(er.left-ir.left),padLeft:parseFloat(getComputedStyle(inp).paddingLeft)})});
- const groups={'.hcard':'.homeGrid','.stat':'.stats','.ccard':'.closeChecks','.ltheme':'.lt-grid','.palette-card':'#paletteGallery'};
+ const groups={'.hcard':'.homeGrid','.stat':'.stats','.ccard':'.closeChecks','.palette-card':'#paletteGallery'};
  Object.keys(groups).forEach(sel=>{
   const els=[...document.querySelectorAll(sel)].filter(vis);if(els.length<2)return;
   const rows={};els.forEach(el=>{const r=el.getBoundingClientRect(),k=Math.round(r.top/8);
@@ -292,13 +292,8 @@ async function check(name, query, w, h, script) {
   console.log((r ? 'PASS ' : 'FAIL ') + name);
 }
 if (mode === 'all' || mode === 'interact') {
-  await check('login theme persists to app', 'seed=login&theme=light', 1280, 800, `(async()=>{
-    document.querySelector('[data-ltheme="ocean"]').click();
-    return document.documentElement.getAttribute('data-palette')==='ocean'&&localStorage.getItem('ledger-palette')==='ocean'})()`);
-  await check('login mode dark applies', 'seed=login&theme=light', 390, 844, `(async()=>{
-    document.querySelector('[data-lmode="dark"]').click();
-    await new Promise(r=>setTimeout(r,250));
-    return document.documentElement.getAttribute('data-theme')==='dark'})()`);
+  await check('no theme picker on login', 'seed=login&theme=light', 1280, 800, `(()=>!document.querySelector('[data-ltheme],[data-lmode],.lthemes'))()`);
+  await check('login follows saved theme', 'seed=login&theme=dark&palette=ocean', 390, 844, `(()=>document.documentElement.getAttribute('data-theme')==='dark'&&document.documentElement.getAttribute('data-palette')==='ocean'&&!document.querySelector('[data-ltheme],[data-lmode]'))()`);
   await check('day filter oth only', 'theme=light', 1280, 800, `(async()=>{
     ${NAV('day')};await new Promise(r=>setTimeout(r,250));
     const k=document.querySelector('#dKind');k.value='oth';k.dispatchEvent(new Event('change',{bubbles:true}));

@@ -1055,13 +1055,13 @@ function renderPick(){
  L.forEach(function(u){
   var sub=esc(u.mgr?(String(u.name||'')===String(u.role||'')?'الحساب الأساسي':'مدير الحسابات'):'موظف');
   h+='<button class="urow'+(u.user===last?' last':'')+'" data-pick="'+esc(u.k)+'">'+uavaHtml(u.k||u.user||u.name,u.mgr)+'<span class="utx"><b>'+esc(u.name)+'</b><small>'+sub+'</small></span><span class="uch">‹</span></button>'});
- h+='</div>'+loginThemeHtml()+'<div class="err" id="lerr"></div></div>';
- lockEl.innerHTML=h;lockEl.dataset.mode='pick';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);wireLoginTheme();
+ h+='</div><div class="err" id="lerr"></div></div>';
+ lockEl.innerHTML=h;lockEl.dataset.mode='pick';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
 }
 function renderPw(){
  var u=userList().filter(function(x){return x.k===PK})[0];if(!u){PK=null;return renderPick()}
- lockEl.innerHTML='<div class="card box"><span class="ulogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M5 17.5h14"/><path d="M8.5 6.5h3"/><path class="gold" d="M14.5 6v6M11.5 9h6"/></svg></span><h1>@@APP_NAME@@</h1><div class="pwho"><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc((u.mgr&&String(u.name)===String(u.role))?'الحساب الأساسي':u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><label class="keep"><input type="checkbox" id="lkeep"'+(keepOn()?' checked':'')+'>حفظ تسجيل الدخول على الجهاز ده</label><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+loginThemeHtml()+'</div>';
- lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);wireLoginTheme();
+ lockEl.innerHTML='<div class="card box"><span class="ulogo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M5 17.5h14"/><path d="M8.5 6.5h3"/><path class="gold" d="M14.5 6v6M11.5 9h6"/></svg></span><h1>@@APP_NAME@@</h1><div class="pwho"><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc((u.mgr&&String(u.name)===String(u.role))?'الحساب الأساسي':u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><label class="keep"><input type="checkbox" id="lkeep"'+(keepOn()?' checked':'')+'>حفظ تسجيل الدخول على الجهاز ده</label><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
+ lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
  var f=document.getElementById('lp');if(f)f.focus();
 }
 /* ---- put back a manager password that a synced copy replaced ---- */
@@ -1177,7 +1177,7 @@ function showLock(mode){
   h+='<label>'+L[k]+'</label><input id="l'+k+'" name="'+NM+'"'+(k==='c'?' class="en"':'')+' type="'+(pw?'password':'text')+'" autocomplete="'+AC[k]+'" value="'+esc(val)+'">'});
  h+='<div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">حفظ</button>';
  if(mode==='change')h+='<button class="sec" id="lcan">إلغاء</button>';
- lockEl.innerHTML=h+'</div>'+loginThemeHtml()+'</div>';lockEl.dataset.mode=mode;lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);wireLoginTheme();
+ lockEl.innerHTML=h+'</div></div>';lockEl.dataset.mode=mode;lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
  var f=lockEl.querySelector('input');if(f)f.focus();
 }
 function submitLock(){
@@ -2152,31 +2152,6 @@ function showUpdateDialog(newer){
      if(k==='web'){location.reload();return}
      window.open(_updInfo.url,'_blank','noopener')});
     return false}]])}
-/* صفحة الدخول بالثيمات */
-function curThemeMode(){try{var v=localStorage.getItem('ledger-theme');return (v==='light'||v==='dark')?v:'auto'}catch(e){return 'auto'}}
-function loginThemeHtml(){
- if(typeof THEMES==='undefined')return '';
- var mode=curThemeMode(),dark=curTheme()==='dark';
- var cards=THEMES.map(function(t){var v=dark?t.dark:t.light,on=t.id===PALETTE;
-  return '<button type="button" class="ltheme'+(on?' on':'')+'" data-ltheme="'+t.id+'" aria-pressed="'+on+'" title="'+esc(t.name)+'" aria-label="ثيم '+esc(t.name)+'">'+
-   '<span class="lt-mini" style="background:'+v.bg+'"><i style="background:linear-gradient(135deg,'+t.deep2+','+t.deep+')"></i><b style="background:'+v.surface+';color:'+v.ink+'">مثال</b><em style="background:'+v.gold+'"></em></span>'+
-   '<small>'+esc(t.name)+'</small></button>'}).join('');
- return '<div class="lthemes"><div class="lt-head"><span>ثيم البرنامج</span><div class="seg lt-seg" role="group" aria-label="الوضع">'+
-  [['auto','تلقائي'],['light','نهاري'],['dark','ليلي']].map(function(o){
-   return '<button type="button" data-lmode="'+o[0]+'" class="'+(mode===o[0]?'on':'')+'" aria-pressed="'+(mode===o[0])+'">'+o[1]+'</button>'}).join('')+
-  '</div></div><div class="lt-grid">'+cards+'</div><small class="lt-note">اختيارك بيكمل معاك جوه البرنامج، وتقدر تغيّره من الإعدادات ← المظهر.</small></div>'}
-function wireLoginTheme(){
- lockEl.querySelectorAll('[data-ltheme]').forEach(function(b){b.onclick=function(){
-  applyPalette(b.dataset.ltheme,true);
-  lockEl.querySelectorAll('[data-ltheme]').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on))})}});
- lockEl.querySelectorAll('[data-lmode]').forEach(function(b){b.onclick=function(){
-  var keep={};lockEl.querySelectorAll('input[id]').forEach(function(i){keep[i.id]={v:i.value,c:i.checked}});
-  setTheme(b.dataset.lmode);
-  var mode=lockEl.dataset.mode;
-  if(mode==='pick')renderPick();else if(mode==='pw')renderPw();else showLock(mode);
-  Object.keys(keep).forEach(function(id){var i=document.getElementById(id);
-   if(i){i.value=keep[id].v;i.checked=keep[id].c}})}})}
-
 /* ===== الشرح: جولة واحدة على البرنامج كله، 14 خطوة، بتمشي مرة لوحدها وأي وقت من المساعدة ===== */
 function tourHome(){dclose();sp.style.display='none';alp.style.display='none';db.sel=null;editId=null;htab='home';tab='st';render();window.scrollTo(0,0)}
 function tourList(){dclose();sp.style.display='none';alp.style.display='none';db.sel=null;editId=null;htab='co';tab='st';render();window.scrollTo(0,0)}
@@ -2199,7 +2174,7 @@ var TOUR=[
  ['#aTools','حفظ PDF والطباعة والتصدير','حفظ PDF بيحفظ الصفحة زي ما هي. من السهم جنبه: طباعة، Excel، CSV، أو نص واتساب.',tourAcc('st')],
  ['#dRes','حركة يوم والتقارير','حركة يوم بتوريك حركات يوم الشغل: فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله، وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وتاريخ كل حركة باين جنب اسم الحساب. وفلتر النطاق بيوري الكل أو الموردين بس أو موردين أخرى بس. والتقارير مجمعة: إجمالي المديونية وتقرير فترة وتوقع الدفعات، و«تقفيل اليوم» بيراجع اليوم ويقفله.',tourDay],
  ['#alBtn','الإشعارات','نوعين بس: لو لسه ما اتدخلتش فواتير أو مدفوعات يوم الشغل بعد وقت الفحص، ولو مديونية مورد عدّت حد تنبيه المديونية اللي حددته له في بياناته.',tourHome],
- ['#paletteGallery','ثيمات الألوان','من صفحة الدخول أو الإعدادات ← المظهر: 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي. الضغط على أي ثيم يطبّقه فورًا على البرنامج كله وصفحة الدخول ويتحفظ.',tourSet('ap')],
+ ['#paletteGallery','ثيمات الألوان','من الإعدادات ← المظهر: 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي. الضغط على أي ثيم يطبّقه فورًا على البرنامج كله وصفحة البدء ويتحفظ.',tourSet('ap')],
  ['#setPanel','المزامنة والنسخ الاحتياطي','من الإعدادات ← المزامنة والنسخ: توصل حساب Google، وتشغّل المزامنة التلقائية، وتحفظ نسخة احتياطية. الاسترجاع وسلة المحذوفات وإقفال السنة في «منطقة الخطر» آخر تبويب ومقفولة بكلمة سر المدير.',tourSet('sy')],
  ['#empBtn','الموظفين والصلاحيات','تضيف موظف بكلمة سر، وتحدد له: تسجيل حركات، تعديل، حذف، إضافة موردين. اللي مش مسموح له الزرار بيختفي، والموظف ما يقدرش يفتح منطقة الخطر.',tourSet('ac')],
  ['#chgAuth','الأمان وكلمة السر','من هنا تغيّر كلمة سر المدير واسمه، وتحدد القفل التلقائي بعد عدم الاستخدام، ومدة دخول المدير المؤقت للموظف.',tourSet('ac')]
@@ -2298,7 +2273,7 @@ function guideHtml(){var G=[
  ['المزامنة والنسخ الاحتياطي','حالة المزامنة في أيقونة الشريط العلوي بس، والضغط عليها يحدّث المزامنة. من الإعدادات ← المزامنة والنسخ تدير الاتصال والمزامنة التلقائية وتحفظ نسخة احتياطية بإيدك وتشوف سجل المزامنة. استرجاع نسخة قديمة من «منطقة الخطر» آخر تبويب في الإعدادات ومقفولة بكلمة سر المدير.'],
  ['الموظفين والصلاحيات','من الإعدادات ← الأمان ← الموظفين والصلاحيات تضيف أكتر من موظف، لكل واحد اسم وكلمة سر. الموظف الأساسي بيشوف بس من غير أي تعديل، وتقدر تدّي كل واحد صلاحيات معينة (تسجيل حركات، تعديل، حذف، إضافة موردين، حذف حسابات). اسم الموظف بيظهر فوق في الشاشة.'],
  ['يوم الشغل','يوم الشغل بيخلص 2 الفجر مش 12 بالليل: لو بتسجل فواتير بعد نص الليل التاريخ يفضل على يوم الشغل الحالي وما يتغيرش إلا بعد 2 الفجر. وقت تبديل يوم الشغل ووقت فحص إدخال اليوم قابلين للتعديل من الإعدادات ← الصيدلية.'],
- ['ثيمات الألوان','من صفحة الدخول أو الإعدادات ← المظهر تختار من 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي حسب الجهاز. اختيارك من الدخول بيكمل جوه البرنامج، وتغييره من الإعدادات ينعكس على صفحة الدخول بعد الخروج.'],
+ ['ثيمات الألوان','من الإعدادات ← المظهر تختار من 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي حسب الجهاز. اختيارك بيتحفظ ويبان على البرنامج وصفحة البدء، وصفحة الدخول بتتبع نفس الثيم المحفوظ من غير اختيار منها.'],
  ['تقفيل اليوم','من «تقفيل اليوم» في القائمة الجانبية أو «المزيد» على الموبايل تراجع فواتير ودفع ومرتجع يوم الشغل والناقص وفحص الصحة والمزامنة، واعتماد التقفيل يقفل إضافة وتعديل وحذف ونقل حركات اليوم ده على كل الأجهزة بعد المزامنة. إعادة الفتح للمدير بس وبسبب مكتوب يتسجل في سجل التدقيق.'],
  ['توزيع الدفع على الفواتير','لما تسجل دفع أو مرتجع، البرنامج بيوزعه على أقدم فاتورة مستحقة أولًا وبيعرض التوزيع قبل الحفظ عشان تعدّله بإيدك لو عايز. المتبقي لكل فاتورة باين في كشف الحساب، والزيادة عن المتبقي تفضل رصيد لصالحك. التوزيع عرض وتنظيم بس، وإجمالي الرصيد والمتأخرات بمنطقهم الأصلي.'],
  ['التقارير وتوقع الدفعات','«التقارير» في القائمة الجانبية أو «المزيد» فيها إجمالي المديونية وتقرير فترة وتوقع الدفعات: المطلوب سداده للموردين خلال 7 أيام و30 يوم من مواعيد الاستحقاق، والمتأخر والرصيد السابق داخلين في الاتنين.'],

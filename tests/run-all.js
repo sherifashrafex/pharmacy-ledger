@@ -357,7 +357,7 @@ ok('reports grouped', shell.includes('data-appnav="reports"') && shell.includes(
 ok('ret quick button', appCore.includes('data-qt="ret"') && appCore.includes("['ret','+ مرتجع'"));
 ok('day kind filter', appCore.includes('id="dKind"') && appCore.includes('موردين أخرى بس'));
 ok('oth name everywhere', !appCore.includes('حسابات أخرى') && !appCore.includes('حساب أخرى'));
-ok('login themes', appCore.includes('loginThemeHtml') && appCore.includes('data-ltheme'));
+ok('no theme picker on login', !appCore.includes('loginThemeHtml') && !appCore.includes('data-ltheme') && !appCore.includes('data-lmode'));
 ok('palette example labelled', appCore.includes('إجمالي المديونية (مثال)'));
 ok('no attachments', !/مرفقات|attachment/i.test(appCore.replace('من غير مرفقات','')));
 { const d={accounts:[{id:'a',name:'م',tx:[{id:'i1',type:'inv',no:'1',date:'2026-12-20',amount:100,ts:1}]}]};

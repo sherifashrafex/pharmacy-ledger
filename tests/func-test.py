@@ -117,10 +117,7 @@ var steps=[
  function(){ok('no topbar logout',!document.getElementById('logout'));var lo=innerWidth<=1100?null:document.querySelector('.railout');if(lo)lo.click();else{nav('more');var o=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='out'})[0];if(o)o.click()} 
   var go=$$('.dbtn button').filter(function(x){return /خروج|تأكيد|نعم/.test(x.textContent)})[0];
   if(go)go.click();else{var bs=$$('.dbtn button');if(bs.length)bs[bs.length-1].click()}},
- function(){ok('login pick themes',$$('[data-ltheme]').length===10);
-  var b=$$('[data-ltheme]')[1];b.click();
-  ok('login theme applied',document.documentElement.getAttribute('data-palette')===b.dataset.ltheme);
-  ok('login mode seg',$$('[data-lmode]').length===3)},
+ function(){ok('no login theme picker',$$('[data-ltheme]').length===0&&$$('[data-lmode]').length===0&&!$('.lthemes'))},
  function(){var u=$('[data-pick="own"]');if(u)u.click();
   ok('pw screen',!!$('#lp'));ok('eye present',!!$('.peye'));
   var eye=$('.peye'),inp=$('#lp'),er=eye.getBoundingClientRect(),ir=inp.getBoundingClientRect();
