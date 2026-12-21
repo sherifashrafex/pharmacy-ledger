@@ -3,7 +3,7 @@
 import pathlib, subprocess, re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 html = (ROOT / 'dist/index.html').read_text(encoding='utf-8')
-assert "APPV='1.0.0-dev'" in html
+assert "APPV='1.0.0'" in html
 SEED = """<script>
 (function(){
  function d(off){var t=new Date();t.setDate(t.getDate()-off);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
@@ -26,7 +26,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'شريف',emps:[{id:'emp1',user:'ahmed',name:'أحمد محمود',salt:'y',hash:'h2',perms:{tx:1}},{id:'emp2',user:'sara',name:'سارة خالد',salt:'z',hash:'h3',perms:{}}]}));
  %SESSION%
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.0.0-dev');
+ localStorage.setItem('ledger-seen-ver','1.0.0');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;

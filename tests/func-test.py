@@ -27,7 +27,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.0.0-dev');
+ localStorage.setItem('ledger-seen-ver','1.0.0');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;

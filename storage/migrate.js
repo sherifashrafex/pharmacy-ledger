@@ -63,7 +63,7 @@
       return o;
     });
     var data = {
-      version: '1.0.0-dev', migratedFrom: 'legacy',
+      version: '1.0.0', migratedFrom: 'legacy',
       pname: legacy.pname || '', grace: typeof legacy.grace === 'number' ? legacy.grace : 7,
       accounts: accounts, sel: null,
       users: { rev: +lu.rev || Date.now(), mname: lu.mname || 'مدير الحسابات',

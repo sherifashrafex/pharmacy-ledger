@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version dev', cfg.version, '1.0.0-dev');
+eq('version 1.0.0', cfg.version, '1.0.0');
 ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
   cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
 const syncCfgTxt = fs.readFileSync(__dirname + '/../ui/sync-config.js', 'utf8');

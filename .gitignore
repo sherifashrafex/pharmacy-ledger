@@ -4,3 +4,9 @@ __pycache__/
 *.pyc
 *.muse-github-snapshot-sync.json
 *.muse-github-snapshot-sync.json.tmp-*
+desktop/build-app/
+desktop/sync-secret.js
+mobile/build/
+mobile/res/mipmap-*/
+mobile/*.keystore
+mobile/signing.properties

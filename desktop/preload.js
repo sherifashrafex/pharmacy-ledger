@@ -1,0 +1,35 @@
+const { ipcRenderer, contextBridge } = require('electron');
+contextBridge.exposeInMainWorld('pharmacyApp', {
+  version: () => ipcRenderer.invoke('app:version'),
+  info: () => ipcRenderer.invoke('app:info')
+});
+contextBridge.exposeInMainWorld('pharmacyBackup', {
+  info: () => ipcRenderer.invoke('backup:info'),
+  choose: () => ipcRenderer.invoke('backup:choose'),
+  save: (json, kind) => ipcRenderer.invoke('backup:save', json, kind),
+  list: () => ipcRenderer.invoke('backup:list'),
+  read: (name) => ipcRenderer.invoke('backup:read', name)
+});
+contextBridge.exposeInMainWorld('pharmacyDB', {
+  load: () => ipcRenderer.sendSync('db:load'),
+  loadAll: () => ipcRenderer.sendSync('db:loadAll'),
+  save: (json) => ipcRenderer.sendSync('db:save', json)
+});
+contextBridge.exposeInMainWorld('pharmacyPDF', {
+  save: (name) => ipcRenderer.invoke('pdf:save', name)
+});
+contextBridge.exposeInMainWorld('pharmacyZoom', {
+  get: () => ipcRenderer.invoke('zoom:get'),
+  set: (f) => ipcRenderer.invoke('zoom:set', f),
+  onChange: (cb) => ipcRenderer.on('zoom:changed', (e, d) => cb(d))
+});
+
+// OneDrive sync (v6): sign-in and every Graph call happen in the main process.
+// The page never sees a token, and only graph.microsoft.com URLs are allowed through.
+contextBridge.exposeInMainWorld('pharmacySync', {
+  status: () => ipcRenderer.invoke('sync:status'),
+  connect: () => ipcRenderer.invoke('sync:connect'),
+  reauth: () => ipcRenderer.invoke('sync:reauth'),
+  disconnect: () => ipcRenderer.invoke('sync:disconnect'),
+  graph: (req) => ipcRenderer.invoke('sync:graph', req)
+});
