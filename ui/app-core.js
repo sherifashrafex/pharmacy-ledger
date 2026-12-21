@@ -540,7 +540,79 @@ function renderBar(){
  if(tabs&&(cur==='co'||cur==='ot')&&!document.body.classList.contains('railmini')){tabs.hidden=false;if(ab)ab.setAttribute('aria-expanded','true')}
  paintRail()}
 var _alT;function schedAlerts(){clearTimeout(_alT);_alT=setTimeout(renderAlerts,60)}
-function render(){renderAccs();renderMain();renderBar();schedAlerts();dateReviewBanner()}
+function render(){renderAccs();renderMain();renderBar();schedAlerts();dateReviewBanner();navObserve()}
+/* ---------- زر رجوع الصفحات: سجل تنقل حقيقي خطوة خطوة ---------- */
+var navStack=[],navCur=null,navLock=false,navArmed=false;
+function navSetTab(){var b=sp&&sp.querySelector('[data-st].on');return b?b.dataset.st:'ph'}
+function navSnap(){
+ var setOpen=typeof sp!=='undefined'&&sp&&sp.style.display==='block';
+ var key=setOpen?'set:'+navSetTab():(db.sel?'acc:'+db.sel:'page:'+htab);
+ return {key:key,htab:htab,sel:db.sel||null,tab:tab,listKind:listKind,statementKind:statementKind,
+  from:from,to:to,hq:hq,hfl:hfl,hs:hs,hday:hday,hdt:hdt,hkind:hkind,
+  prF:(typeof prF!=='undefined'?prF:''),prT:(typeof prT!=='undefined'?prT:''),prK:(typeof prK!=='undefined'?prK:'pay'),
+  closeDaySel:(typeof closeDaySel!=='undefined'?closeDaySel:''),
+  set:setOpen?navSetTab():null,scroll:window.scrollY||0}}
+function navBtnSync(){
+ var b=document.getElementById('backBtn');if(!b)return;
+ var on=navStack.length>0&&!document.body.classList.contains('locked');
+ b.disabled=!on;
+ b.title=on?'رجوع للصفحة اللي قبلها':'مفيش صفحة قبل كده';
+ b.setAttribute('data-tip',b.title)}
+function navObserve(){
+ if(document.body.classList.contains('locked')){navBtnSync();return}
+ var snap=navSnap();
+ if(!navCur){navCur=snap;navBtnSync();return}
+ if(snap.key===navCur.key){var sc=navCur.scroll;navCur=snap;if(navLock)navCur.scroll=sc;navBtnSync();return}
+ if(!navLock){
+  var top=navStack[navStack.length-1];
+  if(!top||top.key!==navCur.key)navStack.push(navCur);
+  if(navStack.length>50)navStack.splice(0,navStack.length-50)}
+ navCur=snap;navBtnSync()}
+function navReset(){navStack=[];navCur=null;navBtnSync()}
+function navValid(snap){return !snap.sel||db.accounts.some(function(a){return a.id===snap.sel})}
+function goBack(){
+ if(document.body.classList.contains('locked'))return false;
+ var dlgOpen=typeof dlgEl!=='undefined'&&dlgEl&&dlgEl.style.display==='flex';
+ var sheet=document.getElementById('actSheet');
+ if(dlgOpen||(sheet&&sheet.classList.contains('open')))return false;
+ var snap=null;
+ while(navStack.length){snap=navStack.pop();if(navValid(snap))break;snap=null}
+ if(!snap){navBtnSync();return false}
+ navLock=true;
+ htab=snap.htab;db.sel=snap.sel;tab=snap.tab;listKind=snap.listKind;statementKind=snap.statementKind;
+ from=snap.from;to=snap.to;hq=snap.hq;hfl=snap.hfl;hs=snap.hs;
+ hday=snap.hday;hdt=snap.hdt;hkind=snap.hkind;
+ if(typeof prF!=='undefined'){prF=snap.prF;prT=snap.prT;prK=snap.prK}
+ if(typeof closeDaySel!=='undefined')closeDaySel=snap.closeDaySel;
+ editId=null;entryOpen=false;arrearsOpen=false;
+ if(typeof alp!=='undefined'&&alp)alp.style.display='none';
+ closeSheet();
+ if(snap.set){setSnapshot();sp.style.display='block';setTab(snap.set)}
+ else if(typeof sp!=='undefined'&&sp)sp.style.display='none';
+ var q=document.getElementById('hq');if(q)q.value=hq;
+ render();
+ navCur=navSnap();navCur.scroll=snap.scroll;
+ window.scrollTo(0,snap.scroll||0);
+ navLock=false;navBtnSync();
+ return true}
+function navArm(){
+ window.__navState=function(){return{stack:navStack.map(function(x){return x.key}),cur:navCur?navCur.key:null}};
+ if(navArmed)return;navArmed=true;
+ try{history.pushState({ledgerNav:1},'')}catch(e){}
+ window.addEventListener('popstate',function(){
+  if(document.body.classList.contains('locked'))return;
+  if(goBack()){try{history.pushState({ledgerNav:1},'')}catch(e){}}});
+ var b=document.getElementById('backBtn');
+ if(b)b.onclick=function(e){e.stopPropagation();goBack()};
+ document.addEventListener('keydown',function(e){
+  if(e.altKey&&e.key==='ArrowRight'&&!document.body.classList.contains('locked')){e.preventDefault();goBack()}});
+ var tick=false;
+ window.addEventListener('scroll',function(){
+  if(tick||navLock)return;tick=true;
+  requestAnimationFrame(function(){tick=false;if(navCur&&!navLock)navCur.scroll=window.scrollY||0})},{passive:true});
+ document.addEventListener('input',function(e){
+  if(e.target&&e.target.id==='hq'&&navCur)navCur.hq=e.target.value},true)}
+
 function dateReviewBanner(){
  var list=[];db.accounts.forEach(function(a){a.tx.forEach(function(t){if(t.dateReview||t.date>today())list.push([a,t])})});
  var old=document.getElementById('dateReviewBanner');if(!list.length||document.body.classList.contains('locked')){if(old)old.remove();return}
@@ -616,7 +688,7 @@ document.getElementById('main').onclick=function(e){
  if((x=cl('[data-entrytype]'))){if(!can('tx')){deny();return}var wasEdit=!!editId;editId=null;entryOpen=true;if(wasEdit)renderMain();setType(x.dataset.entrytype);var fd=document.getElementById('fDate');if(fd){fd.value=entryDate(ftype,acc());wdUpd(fd)}var en=document.getElementById('entry');if(en){en.hidden=false;en.scrollIntoView({block:'center'})}var fa=document.getElementById('fAmt');if(fa)setTimeout(function(){fa.focus()},200);return}
  if((x=cl('[data-mode]'))){fullMode=x.dataset.mode==='f';try{localStorage.setItem(FMK,fullMode?'f':'s')}catch(_){}renderMain();document.querySelector('[data-mode="'+(fullMode?'f':'s')+'"]').focus({preventScroll:true});return}
  if((x=cl('.hint'))){e.stopPropagation();dlg('شرح',esc(x.dataset.tip),[['فهمت','']]);return}
- if(d.go){htab=d.go;db.sel=null;renderMain();renderBar();window.scrollTo(0,0);return}
+ if(d.go){htab=d.go;db.sel=null;render();window.scrollTo(0,0);return}
  if(d.prk){prK=d.prk;renderMain();return}
  if(d.home){goHome();return}
  if(id==='clGo'){doCloseDay();return}
@@ -1040,7 +1112,7 @@ function applyPerms(){var b=document.body;PERMS.forEach(function(x){b.classList.
  var c=document.getElementById('usrChip');if(!c)return;if(!auth){c.style.display='none';return}c.style.display='';
  c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):esc(auth&&auth.mname?auth.mname:'مدير الحسابات'))+'</span>';
  c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'مدير الحسابات: '+auth.user}
-function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('ledger-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="ap"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStartQuiet()}catch(e){}}
+function unlock(){try{navArm()}catch(e){}lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('ledger-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="ap"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStartQuiet()}catch(e){}}
 var PK=null;
 function ini2(s){var w=String(s||'').trim().split(/\s+/)[0]||'';return w.slice(0,2)}
 function userList(){
@@ -1161,6 +1233,7 @@ function credReset(viaGoogle){
  var f=document.getElementById('rsP');if(f)f.focus();
 }
 function showLock(mode){
+ if(mode==='login'||mode==='setup'){try{navReset()}catch(e){}}
  try{syncStop()}catch(e){}
  try{if(ELEV)elevEnd(false)}catch(e){}
  if(mode==='login'){PK=null;renderPick();return}
@@ -1793,7 +1866,7 @@ function setTab(k){
  sp.querySelectorAll('[data-st]').forEach(function(x){x.classList.toggle('on',x.dataset.st===k);if(x.dataset.st===k&&x.scrollIntoView)x.scrollIntoView({block:'nearest',inline:'nearest'})});
  sp.querySelectorAll('.spg').forEach(function(q){q.classList.toggle('on',q.dataset.sp===k)});
  if(k==='dz')dzLock();
- var pg=sp.querySelector('.spg.on');if(pg)pg.scrollTop=0}
+ var pg=sp.querySelector('.spg.on');if(pg)pg.scrollTop=0;if(typeof navObserve==='function')navObserve()}
 sp.addEventListener('click',function(e){
  var b=e.target.closest('[data-st]');if(b){setTab(b.dataset.st);return}
  var ab=e.target.closest('[data-ab]');if(ab){sp.style.display='none';
@@ -2161,7 +2234,7 @@ function tourSet(t){return function(){dclose();alp.style.display='none';setSnaps
   /* الضغط على «التالي» بيقفل الإعدادات (قفلة الضغط بره)، فبنفتحها تاني بعد ما الضغطة تخلص */
   setTimeout(function(){if(tourEl.style.display==='block')sp.style.display='block'},0)}}
 var TOUR=[
- ['#topbar','الشريط العلوي','على الكمبيوتر اسم الصيدلية في القائمة الجانبية، وعلى الموبايل فوق، والشريط العلوي أيقونات بس: بحث ومساعدة وإشعارات وإعدادات ومزامنة. تسجيل الخروج مكانه كارت الموظف تحت القائمة الجانبية على الكمبيوتر، ومن «المزيد» على الموبايل. أيقونة المزامنة فوق هي مكان حالة المزامنة الوحيد، والضغط عليها يحدّثها، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
+ ['#topbar','الشريط العلوي','على الكمبيوتر اسم الصيدلية في القائمة الجانبية، وعلى الموبايل فوق، والشريط العلوي أيقونات بس: بحث ومساعدة وإشعارات وإعدادات ومزامنة. زرار السهم في أول الشريط بيرجعك للصفحة اللي دخلت منها خطوة خطوة. تسجيل الخروج مكانه كارت الموظف تحت القائمة الجانبية على الكمبيوتر، ومن «المزيد» على الموبايل. أيقونة المزامنة فوق هي مكان حالة المزامنة الوحيد، والضغط عليها يحدّثها، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
  ['.homeGrid','كروت الرئيسية','إجمالي المديونية للموردين والمتأخرات وموردين أخرى وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة.',tourHome],
  ['#qaBar, #fabAdd','التسجيل السريع','أزرار «+ فاتورة» و«+ دفع» و«+ مرتجع» و«+ مورد جديد» يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت بيفتح نفس الاختيارات. تختار الحساب وتكتب التاريخ والمبلغ، والدفع والمرتجع بيتوزعوا على أقدم فاتورة أولًا مع تعديل يدوي.',tourHome],
  ['.mode-seg','مختصر / كل التفاصيل','المفتاح المنزلق ده واحد في الرئيسية والموردين وموردين أخرى وبيتحفظ اختيارك. «كل التفاصيل» في الرئيسية تزود ترتيب أكبر المديونات وأحدث الحركات، وفي الموردين تزود 4 أعمدة.',tourHome],
@@ -2209,9 +2282,13 @@ function showAbout(){
  }catch(e){}
  var gb=document.getElementById('abGuide');
  if(gb)gb.onclick=function(){dclose();db.sel=null;htab='guide';render();window.scrollTo(0,0)}}
-function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','التقارير: إجمالي المديونية'],['Alt + 4','تقفيل اليوم'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
+function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','التقارير: إجمالي المديونية'],['Alt + 4','تقفيل اليوم'],['Alt + →','رجوع للصفحة اللي قبلها'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'1.2.1',date:'22 ديسمبر 2026',summary:'زر رجوع للصفحة السابقة وإلغاء أنيميشن التنقل لتسريع البرنامج.',
+  minor:[
+  'زر رجوع ثابت فوق بيرجعك للصفحة اللي دخلت منها خطوة خطوة، وبيفتكر البحث والفلتر وموضعك في الصفحة.',
+  'أنيميشن التنقل بين الصفحات اتلغى، فالصفحة تفتح على طول من غير حركة تستناها.']},
  {v:'1.2.0',date:'21 ديسمبر 2026',summary:'تكامل كامل: تقفيل يوم، سجل تدقيق، توزيع دفع على الفواتير، تقارير مجمعة وتوقع دفعات، وصفحة دخول بالثيمات.',
   major:[
   'تقفيل اليوم: مراجعة فواتير ودفع ومرتجع والناقص وفحص الصحة والمزامنة، والاعتماد يقفل إضافة وتعديل وحذف ونقل حركات يوم الشغل على كل الأجهزة بعد المزامنة. إعادة الفتح للمدير بس وبسبب مكتوب.',
@@ -2259,6 +2336,7 @@ function showNew(){
 function newCheck(){try{var k='ledger-seen-ver';if(localStorage.getItem(k)===APPV)return;localStorage.setItem(k,APPV);if(!localStorage.getItem('ledger-tour-v1'))return;if(dlgEl.style.display!=='flex')showNew()}catch(e){}}
 
 function guideHtml(){var G=[
+ ['زر الرجوع','زرار السهم اللي في أول الشريط العلوي بيرجعك للصفحة اللي دخلت منها خطوة خطوة: لو فتحت مورد من قائمة الموردين هترجع لنفس القائمة بنفس البحث والفلتر، ولو دخلت من البحث أو الرئيسية أو التقارير هترجع لمكان ما جيت. لو مفيش صفحة قبل كده الزرار بيبقى باهت. وزر الرجوع في الموبايل والمتصفح بيمشي بنفس السجل.'],
  ['البداية','من الرئيسية اضغط «+ مورد جديد»، واكتب اسم المورد. لو عليك له فلوس من قبل، اكتبها كرصيد سابق واختار «عليّا له». حسابات تحت التصريف والمستلزمات ضيفها من «موردين أخرى».'],
  ['تسجيل فاتورة أو دفع','أسرع طريقة: زرار «+ فاتورة» أو «+ دفع» من الرئيسية يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت. تختار المورد وتكتب التاريخ والمبلغ والرقم، أو افتح حساب المورد وسجّل من الخانة اللي فوق. التاريخ بيفتح جاهز: الفاتورة والمرتجع على امبارح (والشركة اللي مفعّل لها «فواتيرها بتاريخ اليوم» من بيانات الحساب فواتيرها على النهاردة) والدفع على النهاردة. في خانة التاريخ تقدر تكتب 24 بس ليوم 24 من الشهر ده، وفي خانة المبلغ تقدر تكتب عملية زي 1200+350.'],
  ['كروت الرئيسية','الرئيسية مالية الصفحة: إجمالي المديونية للموردين والمتأخرات جنبه، وموردين أخرى كارت عريض تحتهم، وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح صفحة الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة بزر إغلاق تحت. كروت اليوم بمنطق يوم الشغل: فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله، وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم. و«كل التفاصيل» تزود ترتيب أكبر المديونات (كل الموردين مرتبين) وأحدث الحركات، والمفتاح المنزلق واحد في الرئيسية والموردين وموردين أخرى وبيتحفظ اختيارك.'],
@@ -3052,7 +3130,7 @@ function panelSync(){
  var open=sp.style.display==='block'||alp.style.display==='block';
  document.body.classList.toggle('panel-open',open);
  document.querySelectorAll('[data-appnav="set"]').forEach(function(x){x.classList.toggle('on',sp.style.display==='block')});
- document.querySelectorAll('[data-appnav="al"]').forEach(function(x){x.classList.toggle('on',alp.style.display==='block')})}
+ document.querySelectorAll('[data-appnav="al"]').forEach(function(x){x.classList.toggle('on',alp.style.display==='block')});if(typeof navObserve==='function')navObserve()}
 document.body.appendChild(sp);document.body.appendChild(alp);
 new MutationObserver(panelSync).observe(sp,{attributes:true,attributeFilter:['style']});
 new MutationObserver(panelSync).observe(alp,{attributes:true,attributeFilter:['style']});

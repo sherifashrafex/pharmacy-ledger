@@ -1484,7 +1484,7 @@ body{background:
 button{transition:transform .12s ease,filter .12s ease,background .12s ease}
 button:active{transform:scale(.98)}
 @keyframes pageIn{from{transform:translateY(6px)}to{transform:none}}
-.page{animation:pageIn .28s cubic-bezier(.22,1,.36,1)}
+.page{animation:none}
 @media (prefers-reduced-motion:reduce){.page{animation:none}button{transition:none}button:active{transform:none}}
 
 /* العلامة */
@@ -1570,9 +1570,9 @@ td.bcol{background:color-mix(in srgb,var(--gold) 9%,transparent)}
 h1{letter-spacing:-.2px}
 /* بصمات مبدعة: خط ذهبي بيترسم، ختم بيظهر، خطوط دفتر في البطل */
 @keyframes goldDraw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.stat.main b::after{transform-origin:right;animation:goldDraw .7s .25s cubic-bezier(.22,1,.36,1) both}
+.stat.main b::after{transform-origin:right;animation:none}
 @keyframes stampIn{from{opacity:0;transform:rotate(-3deg) scale(1.35)}to{opacity:1;transform:rotate(-3deg) scale(1)}}
-.stamp{animation:stampIn .35s .3s cubic-bezier(.22,1,.36,1) both}
+.stamp{animation:none}
 .stat.main{background:
   repeating-linear-gradient(180deg,transparent 0 27px,rgba(243,233,207,.06) 27px 28px),
   linear-gradient(150deg,#0b6b52,#064e3b 72%,#04382b)}
@@ -1712,7 +1712,7 @@ main{min-width:0}
   .railbtn{color:var(--side-ink);min-height:52px}
   .railbtn:hover{background:rgba(255,255,255,.10)}
   .railbtn.on{background:rgba(255,255,255,.16);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(var(--accent2-rgb),.65)}
-  .railbtn .chev{margin-inline-start:auto;width:18px;height:18px;transition:transform .25s}
+  .railbtn .chev{margin-inline-start:auto;width:18px;height:18px;transition:transform .12s}
   .railbtn[aria-expanded=true] .chev{transform:rotate(180deg)}
   .railsub{display:flex;flex-direction:column;gap:4px;margin:2px 0 6px;padding-inline-start:20px}
   .railsub[hidden]{display:none}
@@ -1788,7 +1788,7 @@ main{min-width:0}
 
 /* ---------- مختصر / كل التفاصيل: مفتاح منزلق كريتف ---------- */
 .mode-seg{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:0;background:var(--surface2);border:1.5px solid var(--line);border-radius:999px;padding:4px;min-width:264px;box-shadow:inset 0 1px 4px rgba(var(--shadow-rgb),.12)}
-.mode-thumb{position:absolute;top:4px;bottom:4px;inset-inline-start:4px;width:calc(50% - 4px);border-radius:999px;background:var(--grad-btn);box-shadow:0 6px 16px rgba(var(--shadow-rgb),.35);transition:transform .32s cubic-bezier(.22,1,.36,1)}
+.mode-thumb{position:absolute;top:4px;bottom:4px;inset-inline-start:4px;width:calc(50% - 4px);border-radius:999px;background:var(--grad-btn);box-shadow:0 6px 16px rgba(var(--shadow-rgb),.35);transition:transform .15s ease}
 .mode-seg[data-active=f] .mode-thumb{transform:translateX(-100%)}
 .mode-seg button{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:6px 14px;border-radius:999px;background:transparent;color:var(--mute);box-shadow:none;font-size:14.5px;font-weight:800;white-space:nowrap}
 .mode-seg button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
@@ -1854,8 +1854,8 @@ main{min-width:0}
 @keyframes setFlash{0%,55%{box-shadow:0 0 0 4px rgba(var(--accent-rgb),.55),var(--sh);border-color:var(--gold)}100%{box-shadow:var(--sh)}}
 .switch-wrap{display:inline-flex;align-items:center;cursor:pointer}
 .switch-wrap input{position:absolute;opacity:0;width:1px;height:1px}
-.switch-wrap .switch{width:56px;height:32px;border-radius:999px;background:var(--surface2);border:1.5px solid var(--line);position:relative;transition:background .25s}
-.switch-wrap .switch::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:23px;height:23px;border-radius:50%;background:var(--card);box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .25s}
+.switch-wrap .switch{width:56px;height:32px;border-radius:999px;background:var(--surface2);border:1.5px solid var(--line);position:relative;transition:background .15s}
+.switch-wrap .switch::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:23px;height:23px;border-radius:50%;background:var(--card);box-shadow:0 2px 6px rgba(0,0,0,.25);transition:transform .15s}
 .switch-wrap input:checked+.switch{background:var(--grad-btn)}
 .switch-wrap input:checked+.switch::after{transform:translateX(-24px)}
 .switch-wrap input:focus-visible+.switch{outline:2.5px solid var(--gold);outline-offset:2px}
@@ -2453,3 +2453,10 @@ body.railmini .railfoot{gap:7px}
 @media (max-width:1100px){
  #alPanel{width:calc(100vw - 24px);border-radius:16px;max-height:calc(100dvh - 96px)}
 }
+
+/* زر رجوع الصفحات: أول الشريط العلوي (يمين في RTL)، مكانه محجوز دايمًا فمفيش قفزة */
+.topbar #backBtn{width:44px;height:44px;min-width:44px;min-height:44px;flex:none;margin-inline-end:10px}
+.topbar #backBtn:disabled{opacity:.32;cursor:default}
+.topbar #backBtn:disabled:hover{background:rgba(255,255,255,.13);border-color:rgba(var(--accent2-rgb),.35)}
+@media (max-width:1100px){.topbar .blogo{display:none}.topbar .bname{max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+@media (max-width:400px){.topbar .bname{max-width:150px}}
