@@ -1826,7 +1826,7 @@ function tourSet(t){return function(){dclose();alp.style.display='none';setSnaps
   /* الضغط على «التالي» بيقفل الإعدادات (قفلة الضغط بره)، فبنفتحها تاني بعد ما الضغطة تخلص */
   setTimeout(function(){if(tourEl.style.display==='block')sp.style.display='block'},0)}}
 var TOUR=[
- ['#topbar','الشريط العلوي','على الكمبيوتر اسم الصيدلية في القائمة الجانبية، وعلى الموبايل فوق، والشريط العلوي أيقونات بس: بحث ومساعدة وإشعارات وإعدادات وخروج، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
+ ['#topbar','الشريط العلوي','على الكمبيوتر اسم الصيدلية في القائمة الجانبية، وعلى الموبايل فوق، والشريط العلوي أيقونات بس: بحث ومساعدة وإشعارات وإعدادات ومزامنة وخروج. أيقونة المزامنة فوق هي مكان حالة المزامنة الوحيد، والضغط عليها يحدّثها، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
  ['.homeGrid','كروت الرئيسية','إجمالي المديونية للموردين والمتأخرات وموردين أخرى وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة.',tourHome],
  ['#qaBar, #fabAdd','التسجيل السريع','أزرار «+ فاتورة» و«+ دفع» و«+ مورد جديد» يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت بيفتح نفس الاختيارات. تختار الحساب وتكتب التاريخ والمبلغ.',tourHome],
  ['.mode-seg','مختصر / كل التفاصيل','المفتاح المنزلق ده واحد في الرئيسية والموردين وموردين أخرى وبيتحفظ اختيارك. «كل التفاصيل» في الرئيسية تزود ترتيب أكبر المديونات وأحدث الحركات، وفي الموردين تزود 4 أعمدة.',tourHome],
@@ -1924,7 +1924,7 @@ function guideHtml(){var G=[
  ['الإشعارات','الجرس فوق بيوريك نوعين بس: لو لسه ما اتدخلتش فواتير أو مدفوعات يوم الشغل بعد وقت الفحص (افتراضي 12 بالليل لحد تبديل اليوم 2 الفجر) والضغط عليه يفتح نموذج التسجيل، ولو مديونية مورد عدّت «حد تنبيه المديونية» اللي بتحدده له في بيانات الحساب والضغط عليه يفتح حسابه.'],
  ['الدفع','الدفع بيتسجل كاش أو تحويل. اضغط «+ دفع» في حساب المورد فيفتح كارت الإضافة على نوع «دفع» جاهز، وبعدها اختار طريقة الدفع. النوع بيتحدد من الأزرار بس ومش بيتغير من الكارت.'],
  ['الطباعة والواتساب','اضغط «حفظ PDF» في القائمة أو الحساب لحفظ الصفحة مباشرةً. من السهم جنبه اختار «طباعة» على طابعة، أو استخدم خيارات التصدير الموجودة. جوه حساب المورد تقدر تنسخ الكشف أو تبعته واتساب لو رقم التليفون متسجل.'],
- ['النسخ الاحتياطي','من الإعدادات ← المزامنة والنسخ تقدر تحفظ نسخة احتياطية بإيدك وتشوف حالة المزامنة وسجلها. استرجاع نسخة قديمة من «منطقة الخطر» آخر تبويب في الإعدادات ومقفولة بكلمة سر المدير.'],
+ ['المزامنة والنسخ الاحتياطي','حالة المزامنة في أيقونة الشريط العلوي بس، والضغط عليها يحدّث المزامنة. من الإعدادات ← المزامنة والنسخ تدير الاتصال والمزامنة التلقائية وتحفظ نسخة احتياطية بإيدك وتشوف سجل المزامنة. استرجاع نسخة قديمة من «منطقة الخطر» آخر تبويب في الإعدادات ومقفولة بكلمة سر المدير.'],
  ['الموظفين والصلاحيات','من الإعدادات ← الأمان ← الموظفين والصلاحيات تضيف أكتر من موظف، لكل واحد اسم وكلمة سر. الموظف الأساسي بيشوف بس من غير أي تعديل، وتقدر تدّي كل واحد صلاحيات معينة (تسجيل حركات، تعديل، حذف، إضافة موردين، حذف حسابات). اسم الموظف بيظهر فوق في الشاشة.'],
  ['يوم الشغل','يوم الشغل بيخلص 2 الفجر مش 12 بالليل: لو بتسجل فواتير بعد نص الليل التاريخ يفضل على يوم الشغل الحالي وما يتغيرش إلا بعد 2 الفجر. وقت تبديل يوم الشغل ووقت فحص إدخال اليوم قابلين للتعديل من الإعدادات ← الصيدلية.'],
  ['ثيمات الألوان','من الإعدادات ← المظهر تختار من 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي. الضغط على أي ثيم يطبّقه فورًا على البرنامج كله ويتحفظ اختيارك.'],
@@ -2393,9 +2393,9 @@ function syncAnnounce(st){
  syncChip();
 }
 function syTime(ts){if(!ts)return '';var d=new Date(ts);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
-/* مؤشر صغير في الشريط العلوي بدل رسالة «تم المزامنة»: نقطة واسم الحالة، مش بيمنع أي شغل. */
-/* حالة المزامنة بشكل ولون مختلفين لكل حالة، تتفرق من نظرة واحدة:
-   تمت = صح خضرا، مستنية = ساعة برتقالية، جارية = دوران، خطأ/مش متصل = علامة حمرا. */
+/* المزامنة في مكان واحد بس: أيقونة الشريط العلوي هي الحالة وزر التحديث.
+   إدارة الاتصال والنسخ والتعارض في الإعدادات، ومفيش حالة مكررة في الجانبي.
+   تمت = صح، مستنية = ساعة، جارية = دوران، خطأ/مفيش نت = علامة حمرا. */
 function syncStateInfo(){
  var p=(syncStatus&&syncStatus.phase)||'off',pend=!!(syncStatus&&syncStatus.pending),last=(syncStatus&&syncStatus.lastAt)?syTime(syncStatus.lastAt):'';
  var lastTxt=last?(' — آخر مزامنة '+last):' — لسه مفيش مزامنة ناجحة';
@@ -2408,12 +2408,9 @@ function syncStateInfo(){
  if(p==='ok'||p==='syncing')return{key:'ok',icon:'✓',txt:'متزامن'+(last?' '+last:''),tip:'المزامنة تمت وكل التغييرات وصلت'+lastTxt};
  return null}
 function syncChip(){
- paintRail();
- var el=document.getElementById('syncChip'),rb=document.getElementById('syncRefresh');
- if(!syncIsConfigured()||!syncIsOn()||!syncAccount){if(el)el.style.display='none';if(rb)rb.style.display='none';return}
- var st=syncStateInfo();if(!st){if(el)el.style.display='none';return}
- if(el){el.style.display='inline-flex';el.dataset.state=st.key;el.title=st.tip;el.setAttribute('data-tip',st.tip);
-  el.innerHTML='<i class="syic" aria-hidden="true">'+st.icon+'</i>'+esc(st.txt)}
+ var rb=document.getElementById('syncRefresh');
+ if(!syncIsConfigured()||!syncIsOn()||!syncAccount){if(rb)rb.style.display='none';return}
+ var st=syncStateInfo();if(!st){if(rb)rb.style.display='none';return}
  if(rb){rb.style.display='inline-flex';rb.dataset.state=st.key;
   rb.innerHTML='<svg class="sy-main" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg><i class="sy-badge" aria-hidden="true">'+st.icon+'</i>';
   rb.title=st.tip+' — اضغط للتحديث الآن';rb.setAttribute('data-tip',st.tip);rb.setAttribute('aria-label',st.tip+' — تحديث المزامنة الآن')}
@@ -2694,16 +2691,7 @@ if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
 /* 5.1.1: تنقّل حقيقي واحد — قائمة جانبية (كمبيوتر) وشريط سفلي + ورقة أفعال (موبايل) */
 function paintRail(){
  var u=document.getElementById('railUser'),uc=document.getElementById('usrChip');
- if(u&&uc&&uc.textContent.trim())u.textContent=uc.textContent.trim();
- var dot=document.getElementById('railSyncDot'),tx=document.getElementById('railSyncTxt'),btn=document.getElementById('railSyncBtn');
- if(!tx)return;
- var on=false;try{on=typeof syncIsConfigured==='function'&&syncIsConfigured()&&syncIsOn()&&!!syncAccount}catch(e){}
- if(!on){tx.textContent='المزامنة مش متصلة';if(dot)dot.style.background='#8aa79d';if(btn)btn.style.display='none';return}
- if(btn)btn.style.display='';
- var st=(typeof syncStateInfo==='function')?syncStateInfo():null;
- if(!st){tx.textContent='المزامنة مش متصلة';if(dot){dot.textContent='✕';dot.dataset.state='err'}return}
- tx.textContent=st.txt;tx.title=st.tip;
- if(dot){dot.textContent=st.icon;dot.dataset.state=st.key;dot.title=st.tip}}
+ if(u&&uc&&uc.textContent.trim())u.textContent=uc.textContent.trim()}
 function panelSync(){
  if(sp.style.display!=='block'&&typeof onSettingsClosed==='function')onSettingsClosed();
  var open=sp.style.display==='block'||alp.style.display==='block';
@@ -2751,8 +2739,6 @@ document.addEventListener('keydown',function(e){
  if(e.key!=='Escape')return;var tabs=document.getElementById('railAccTabs');
  if(tabs&&document.body.classList.contains('railmini'))tabs.hidden=true});
 var _sb2=document.getElementById('searchBtn');if(_sb2)_sb2.onclick=function(e){e.stopPropagation();gSearch()};
-var _rsb=document.getElementById('railSyncBtn');
-if(_rsb)_rsb.onclick=function(e){e.stopPropagation();var r=document.getElementById('syncRefresh');if(r)r.click();else notify('المزامنة مش متصلة')};
 /* ورقة الأفعال السريعة: نفس أفعال البرنامج الحقيقية حسب السياق */
 var ACTIC={
  inv:'<svg viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>',

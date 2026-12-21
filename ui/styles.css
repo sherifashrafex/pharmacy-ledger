@@ -105,7 +105,6 @@ main{min-width:0}
 }
 .topbar .syncrefresh{display:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid var(--line);background:transparent;border-radius:50%;font-size:14px;line-height:1;color:var(--mute);cursor:pointer;margin-inline-start:6px;vertical-align:middle}
 .topbar .syncrefresh.busy{opacity:.5}
-.syncchip{display:none;align-items:center;font-size:11.5px;line-height:1.6;color:var(--mute);white-space:nowrap;margin-inline-start:8px;vertical-align:middle}
 .topbar .brand i{
   width:28px;height:28px;border-radius:9px;flex:none;
   background:linear-gradient(135deg,var(--g2),var(--g));color:var(--onG);
@@ -817,8 +816,6 @@ button.del.ed:hover{background:color-mix(in srgb,var(--g) 18%,var(--card));color
   border-bottom:1px solid var(--line2);min-height:64px;flex-wrap:nowrap;
 }
 .topbar svg{stroke-width:2}
-.syncchip{background:var(--gl);color:var(--gd)!important;border-radius:999px;padding:4px 12px;font-weight:700;font-size:12.5px}
-:root[data-theme=dark] .syncchip{color:var(--g)!important}
 #pageTitle{display:none;font-size:19px;font-weight:800;color:var(--ink)}
 .hbar,.hhead,.htool{margin:0}
 .hbar .tabs{margin:0}
@@ -892,7 +889,7 @@ body.panel-open #panelScrim{display:block}
   }
   body{padding-inline-start:248px}
   .topbar{padding-inline:24px}
-  .topbar .brand,.topbar .nav,.topbar .tools .ib,.topbar #setBtn,.topbar #logout,.topbar #usrChip,.topbar #syncChip,.topbar #syncRefresh,.topbar #searchBtn,.topbar #sideBtn{display:none!important}
+  .topbar .brand,.topbar .nav,.topbar .tools .ib,.topbar #setBtn,.topbar #logout,.topbar #usrChip,.topbar #syncRefresh,.topbar #searchBtn,.topbar #sideBtn{display:none!important}
   #pageTitle{display:block}
   .app{padding:22px;gap:20px}
   aside.card{top:86px;border-radius:var(--r)}
@@ -915,9 +912,6 @@ body.panel-open #panelScrim{display:block}
   }
   .railfoot .rf-user{font-weight:800;font-size:14px;display:flex;align-items:center;gap:8px}
   .railfoot .rf-user svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .railfoot .rf-sync{display:flex;align-items:center;gap:8px;color:#cdeee2;font-size:12.5px}
-  .railfoot .rf-sync .rdot{width:9px;height:9px;border-radius:50%;background:#8aa79d;flex:none}
-  .railfoot .rf-sync button{background:rgba(255,255,255,.12);color:#eafff6;box-shadow:none;min-height:32px;padding:2px 10px;font-size:12px;border-radius:999px;margin-inline-start:auto}
   .railfoot small{color:#a9d8c8}
   #dlg{padding-inline-start:calc(248px + 16px)}
   #setPanel,#alPanel{top:84px;left:calc(248px + (100vw - 248px)/2);transform:translateX(-50%);width:580px;max-width:calc(100vw - 248px - 48px);max-height:calc(100vh - 116px)}
@@ -1405,8 +1399,6 @@ button.del.ed:hover{background:var(--gl);color:var(--gd)}
   body.railmini .railbtn .rbadge{position:absolute;top:6px;inset-inline-end:8px;margin:0}
   body.railmini .railfoot{padding:12px 10px;text-align:center;align-items:center}
   body.railmini .railfoot .rf-user{flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;overflow-wrap:break-word}
-  body.railmini .railfoot .rf-sync{flex-wrap:wrap;justify-content:center;font-size:11.5px;line-height:1.5}
-  body.railmini .railfoot .rf-sync button{margin-inline-start:0}
   body.railmini .railfoot small{line-height:1.5}
 }
 @media (max-width:1100px){
@@ -1702,7 +1694,6 @@ body.elev #elevBtn{display:none}
 body.elev #elevBar{display:inline-flex}
 #elevBar svg{width:17px;height:17px}
 #elevBar button{min-height:32px;padding:2px 12px;border-radius:999px;background:var(--grad-accent);color:var(--deep);font-size:12.5px}
-.topbar .syncchip{display:none!important}
 .topbar .syncrefresh{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.13);color:#fff;border:1.5px solid rgba(var(--accent2-rgb),.35);font-size:19px;align-items:center;justify-content:center}
 #tipBox{background:var(--deep2);color:#fff;border:1px solid rgba(var(--accent2-rgb),.65);border-radius:10px;font-weight:800;box-shadow:0 10px 24px rgba(var(--shadow-rgb),.4)}
 
@@ -1733,7 +1724,6 @@ main{min-width:0}
   .railtoggle:hover{background:rgba(255,255,255,.09)}
   .railtoggle svg{color:var(--gold2)}
   .railfoot{margin-top:10px;background:rgba(255,255,255,.08);border-color:rgba(var(--accent2-rgb),.3);color:var(--side-ink)}
-  .railfoot .rf-sync{color:var(--side-muted)}
   .railfoot small{color:var(--side-muted)}
   .railout{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:12px;background:transparent;color:var(--side-ink);box-shadow:none;font-weight:800;text-align:start}
   .railout:hover{background:rgba(255,255,255,.10)}
@@ -1751,8 +1741,6 @@ main{min-width:0}
   body.railmini .railsub button{color:var(--side-ink)}
   body.railmini .railfoot{padding:10px 6px;text-align:center;align-items:center}
   body.railmini .railfoot .rf-user{flex-direction:column;font-size:11.5px}
-  body.railmini .railfoot .rf-sync{justify-content:center;font-size:11px}
-  body.railmini .railfoot .rf-sync button{margin-inline-start:0}
   body.railmini .railout{justify-content:center}
   body.railmini .railout span{display:none}
   #setPanel{left:calc(264px + (100vw - 264px)/2);width:min(1020px,calc(100vw - 264px - 40px));max-width:none}
@@ -2163,22 +2151,12 @@ h1{font-size:20px}
 .printActions .printMore,.printActions.quiet .printMore{background:var(--grad-btn);color:#fff}
 
 /* أيقونة المزامنة: كل حالة بشكل ولون مختلفين */
-.syncchip{display:none;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 6px;font-weight:800;font-size:12.5px;white-space:nowrap}
-.syncchip .syic{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:13px;font-weight:900;color:#fff;flex:none}
-.syncchip[data-state=ok]{background:#e2f4e5;color:#1b6b2a!important}.syncchip[data-state=ok] .syic{background:#2e9e44}
-.syncchip[data-state=wait]{background:#fdf0d8;color:#8a5200!important}.syncchip[data-state=wait] .syic{background:#e8890c;font-size:15px}
-.syncchip[data-state=busy]{background:#e3e9fd;color:#2b3a9e!important}.syncchip[data-state=busy] .syic{background:#3b5bdb;animation:sySpin 1s linear infinite}
-.syncchip[data-state=err]{background:#fde3e0;color:#a11d12!important}.syncchip[data-state=err] .syic{background:#d92d20}
 @keyframes sySpin{to{transform:rotate(360deg)}}
 .topbar .syncrefresh{font-weight:900}
 .syncrefresh[data-state=ok]{background:#2e9e44!important;color:#fff!important;border-color:#2e9e44!important}
 .syncrefresh[data-state=wait]{background:#e8890c!important;color:#fff!important;border-color:#e8890c!important}
 .syncrefresh[data-state=busy]{background:#3b5bdb!important;color:#fff!important;border-color:#3b5bdb!important;animation:sySpin 1s linear infinite}
 .syncrefresh[data-state=err]{background:#d92d20!important;color:#fff!important;border-color:#d92d20!important}
-.rdot{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:900;color:#fff;flex:none}
-.rdot[data-state=ok]{background:#2e9e44}.rdot[data-state=wait]{background:#e8890c}.rdot[data-state=err]{background:#d92d20}
-.rdot[data-state=busy]{background:#3b5bdb;animation:sySpin 1s linear infinite}
-@media (max-width:1100px){.topbar .syncchip{display:none!important}}
 
 /* شريف 2026-12-21: أيقونة المزامنة على الموبايل من طبع البرنامج وثيماته،
    نفس قشرة أيقونات الشريط العلوي، والحالة شارة صغيرة بس مش لون صريح مالي الزر */
@@ -2239,10 +2217,7 @@ h1{font-size:20px}
 .topbar .syncrefresh[data-state=err]{border-color:color-mix(in srgb,var(--red) 68%,transparent)!important;animation:none}
 .topbar .syncrefresh[data-state=err] .sy-badge{background:#d92d20;color:#fff}
 /* علامة المزامنة في كارت الموظف: شارة صغيرة وزر تحديث من طبع الجانبي وثيمه */
-.railfoot .rf-sync .rdot{width:19px;height:19px;font-size:11px;border:1.5px solid rgba(var(--accent2-rgb),.45)}
-.railfoot .rf-sync button{background:rgba(255,255,255,.13);color:#fff;border:1.5px solid rgba(var(--accent2-rgb),.35);
   min-height:34px;padding:2px 14px;border-radius:999px;font-weight:800}
-.railfoot .rf-sync button:hover{background:rgba(255,255,255,.24);border-color:rgba(var(--accent2-rgb),.8)}
 /* 3) حفظ PDF + السهم: من عيلة أزرار الصف نفسه بالظبط (+فاتورة/+دفع):
    نفس الارتفاع 46 والزوايا 16 والخط 15.5/700 والحشو 22 والظل الخفيف،
    والسهم قطعة من نفس الزر بفاصل رفيع. على الموبايل 46 وخط 13.5 زي جيرانه. */
@@ -2331,3 +2306,49 @@ h1{font-size:20px}
 }
 /* أيقونة المزامنة تظهر على الكمبيوتر كمان لما المزامنة شغالة (JS بيتحكم في إخفائها) */
 .topbar #syncRefresh:not([style*="display:none"]){display:inline-flex!important}
+
+/* ============================================================================
+   شريف 2026-12-21: PDF والسهم من عيلة صف كل صفحة، والمزامنة فوق بس
+   السبب الجذري قبل كده كان ارتفاع/خط واحدًا 46/15.5 لكل الصفحات، بينما
+   جيران PDF مختلفون: الرئيسية 50، الموردين 56 كمبيوتر/50 موبايل،
+   الحساب وحركة يوم 50 كمبيوتر/52 موبايل، والإجمالي والتقرير والدليل 48.
+   كمان quiet كانت بتلغي فاصل السهم بخصوصية أعلى، والتدرج كان بيبدأ من
+   جديد في كل قطعة. الحل: حاوية واحدة بتدرج واحد ومتغيرات لكل سياق.
+   ========================================================================== */
+.printActions,.printActions.quiet{
+  --pdf-h:48px;--pdf-font:15px;--pdf-pad:20px;--pdf-arrow:40px;
+  display:inline-flex;align-items:stretch;gap:0;height:var(--pdf-h);min-height:var(--pdf-h);
+  border-radius:16px;background:var(--grad-btn);color:#fff;
+  box-shadow:0 1px 2px color-mix(in srgb,var(--g) 22%,transparent)}
+.printActions>button.pdfBtn,.printActions.quiet>button.pdfBtn,
+.printActions>button.printMore,.printActions.quiet>button.printMore{
+  height:100%;min-height:0;background:transparent;color:#fff;border:0;box-shadow:none;
+  font-size:var(--pdf-font);font-weight:700;line-height:1.35}
+.printActions>button.pdfBtn{flex:1;min-width:0;padding:8px var(--pdf-pad);border-radius:0;
+  border-start-start-radius:16px;border-end-start-radius:16px;white-space:nowrap}
+.printActions>button.printMore,.printActions.quiet>button.printMore{
+  flex:none;width:var(--pdf-arrow);padding:0;border-radius:0;
+  border-start-end-radius:16px;border-end-end-radius:16px;
+  border-inline-start:1px solid rgba(255,255,255,.35)}
+.printActions>button.printMore svg{width:19px;height:19px;display:block;margin:auto;color:#fff}
+.printActions:hover>button{filter:none}
+.printActions>button:hover{background:rgba(255,255,255,.08)}
+.printActions>button:active{background:rgba(255,255,255,.14)}
+/* الرئيسية: PDF جنب مختصر/كل التفاصيل (50)، وأزرار الإضافة في نفس الصف 50 */
+.homeBarEnd .printActions{--pdf-h:50px;--pdf-font:15.5px;--pdf-pad:22px}
+@media (min-width:1101px){.homeBar .qacts button{min-height:50px}}
+/* الموردين وموردين أخرى: الصف نفسه 56 على الكمبيوتر */
+.htool .printActions{--pdf-h:56px;--pdf-font:15px;--pdf-pad:20px;height:100%}
+/* حساب المورد وحركة يوم: أدواتهما 50 على الكمبيوتر */
+.accountTools .printActions,.dayTools .printActions{--pdf-h:50px;--pdf-font:15px;--pdf-pad:20px}
+@media (max-width:1100px){
+  .printActions,.printActions.quiet{--pdf-arrow:42px}
+  /* الرئيسية والموردين على الموبايل: مختصر/كل التفاصيل 50 */
+  .homeBarEnd .printActions,.htool .printActions{--pdf-h:50px;--pdf-font:14.5px;--pdf-pad:16px}
+  .htool .printActions{height:50px;min-height:50px}
+  /* الحساب وحركة يوم على الموبايل: أزرار الصف 52 */
+  .accountTools .printActions,.dayTools .printActions{--pdf-h:52px;--pdf-font:15px;--pdf-pad:20px}
+}
+/* كارت الموظف بعد حذف صف المزامنة: اسم وإصدار وخروج بس، من غير فراغ */
+.railfoot{gap:8px}
+body.railmini .railfoot{gap:7px}
