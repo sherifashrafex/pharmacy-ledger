@@ -18,7 +18,14 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
 eq('version dev', cfg.version, '1.0.0-dev');
-ok('sync disabled phase1', cfg.sync.enabled === false && cfg.sync.provider === null);
+ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
+  cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
+const syncCfgTxt = fs.readFileSync(__dirname + '/../ui/sync-config.js', 'utf8');
+ok('sync config new file/folder, old untouched', syncCfgTxt.includes("dataFile:'ledger-data.json'") &&
+  syncCfgTxt.includes("folderName:'دفتر الصيدلية — مزامنة'") &&
+  !syncCfgTxt.includes('pharmacy-data.json') && !syncCfgTxt.includes("folderName:'حسابات الصيدلية'"));
+ok('sync config google drive.file', syncCfgTxt.includes("provider:'google'") &&
+  syncCfgTxt.includes('auth/drive.file') && syncCfgTxt.includes('pharmacy-ledger/'));
 
 // ---- التاريخ الافتراضي لكل نوع + invToday ----
 eq('pay today', Dates.entryDate('pay', {}, T), T);
@@ -187,9 +194,12 @@ ok('migration report ok no diffs', mig.report.ok && mig.report.diffs.length === 
 eq('migration counts', [mig.report.after.suppliers, mig.report.after.others, mig.report.after.txTotal], [3, 1, 9]);
 eq('migration debt matches', mig.report.before.totalDebt, mig.report.after.totalDebt);
 eq('migration employees', mig.report.employees, 2);
-ok('migration no password material', !JSON.stringify(mig.data).includes('demo-hash') &&
-  mig.data.users.employees.every(e => e.passwordStatus === 'pending-decision'));
-ok('migration perms kept', mig.data.users.employees[0].perms.tx === 1);
+ok('migration keeps encrypted password hashes as-is',
+  mig.data.users.emps.length === 2 &&
+  mig.data.users.emps.every(e => e.salt === 'demo' && e.hash === 'demo-hash' && e.role === 'emp'));
+ok('migration users shape matches app', mig.data.users.mname === 'شريف' &&
+  typeof mig.data.users.rev === 'number');
+ok('migration perms kept', mig.data.users.emps[0].perms.tx === 1);
 const badMig = Migrate.migrateLegacy({ accounts: [{ id: 'z', name: 'ز', tx: [
   { id: 'bad1', type: 'inv', date: 'مش تاريخ', amount: 10 },
   { id: 'ok1', type: 'inv', no: '1', date: '2026-12-20', amount: 10 }] }] }, T);

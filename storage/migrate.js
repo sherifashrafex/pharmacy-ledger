@@ -1,7 +1,7 @@
 /* أداة نقل البيانات من القديم — قراءة بس، ما بتلمسش المصدر.
-   المرحلة الأولى: بيانات تجريبية بصيغة القديم. الموظفون وصلاحياتهم يتنقلوا
-   من غير كلمات سر مكشوفة ولا هاشات: passwordStatus معلّقة لقرار شريف
-   (هاشات مشفرة زي ما هي، ولا إعادة تعيين أول دخول). */
+   قرار شريف 2026-12-21: نفس كلمات السر زي ما هي، فهاشات الموظفين المشفرة
+   (salt/hash) بتتنقل حرفيًا من غير عرضها أو طباعتها في أي تقرير.
+   كلمة سر المدير ما بتسافرش في ملف البيانات أصلًا (قاعدة البرنامج). */
 (function (root) {
   var A = (typeof module !== 'undefined' && module.exports)
     ? require('../core/accounts/accounts.js') : root.PharmacyAccounts;
@@ -52,16 +52,31 @@
       (a.tx || []).forEach(function (t) { var c = cleanTx(t, dropped); if (c) o.tx.push(c); });
       return o;
     });
-    var emps = ((legacy.auth && legacy.auth.emps) || legacy.emps || []).map(function (e) {
-      return { id: String(e.id || e.user || ''), user: String(e.user || ''), name: String(e.name || ''),
-        perms: Object.assign({}, e.perms || {}), passwordStatus: 'pending-decision' };
+    var lu = legacy.users || legacy.auth || {};
+    var emps = (lu.emps || legacy.emps || []).map(function (e) {
+      var o = { id: String(e.id || e.user || ''), user: String(e.user || ''),
+        name: String(e.name || e.user || ''), role: 'emp',
+        perms: Object.assign({}, e.perms || {}) };
+      if (typeof e.salt === 'string' && e.salt && typeof e.hash === 'string' && e.hash) {
+        o.salt = e.salt; o.hash = e.hash;
+      }
+      return o;
     });
     var data = {
-      version: '1.0.0-dev', migratedFrom: 'legacy-demo',
+      version: '1.0.0-dev', migratedFrom: 'legacy',
       pname: legacy.pname || '', grace: typeof legacy.grace === 'number' ? legacy.grace : 7,
-      accounts: accounts, users: { managerName: (legacy.auth && legacy.auth.mname) || '', employees: emps },
-      trash: [], del: [], log: []
+      accounts: accounts, sel: null,
+      users: { rev: +lu.rev || Date.now(), mname: lu.mname || 'مدير الحسابات',
+        pwRev: +lu.pwRev || 0, emps: emps },
+      trash: Array.isArray(legacy.trash) ? legacy.trash : [],
+      del: Array.isArray(legacy.del) ? legacy.del : [],
+      log: Array.isArray(legacy.log) ? legacy.log : [],
+      archive: Array.isArray(legacy.archive) ? legacy.archive : [],
+      snooze: (legacy.snooze && typeof legacy.snooze === 'object' && !Array.isArray(legacy.snooze))
+        ? legacy.snooze : {}
     };
+    if (typeof legacy.logo === 'string' && legacy.logo.indexOf('data:image/') === 0)
+      data.logo = legacy.logo;
     var after = stats(accounts, today);
     var diffs = [];
     ['suppliers', 'others', 'txTotal', 'totalDebt', 'totalArrears'].forEach(function (k) {
