@@ -87,6 +87,34 @@
     ['inv', 'pay', 'ret'].forEach(function (k) { r[k] = Math.round(r[k] * 100) / 100; });
     return r;
   }
+  /* يوم الشغل بيقلب في وقت التبديل (افتراضي 02:00 الفجر): قبل الوقت ده
+     «النهاردة» هو اليوم التقويمي اللي قبله، ومن الوقت ده اليوم الجديد. */
+  function validClock(v, def) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(v == null ? '' : v).trim());
+    if (!m || +m[1] > 23 || +m[2] > 59) return def || '02:00';
+    return String(+m[1]).padStart(2, '0') + ':' + m[2];
+  }
+  function clockMinutes(v) {
+    var c = validClock(v, '02:00').split(':');
+    return +c[0] * 60 + +c[1];
+  }
+  function workday(now, dayStart) {
+    now = now || new Date();
+    var d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (now.getHours() * 60 + now.getMinutes() < clockMinutes(dayStart)) d.setDate(d.getDate() - 1);
+    return ymd(d);
+  }
+  /* إشعار نقص الإدخال: من وقت الفحص (افتراضي 00:00) لحد تبديل يوم الشغل.
+     بيتحسب بموضع الساعة جوه يوم الشغل، فقبل الفحص وبعد التبديل مفيش إشعار. */
+  function entryAlertDue(now, dayStart, dayEntryCheck) {
+    now = now || new Date();
+    var cur = now.getHours() * 60 + now.getMinutes();
+    var start = clockMinutes(dayStart);
+    var check = clockMinutes(validClock(dayEntryCheck, '00:00'));
+    var elapsed = (cur - start + 1440) % 1440;
+    var checkElapsed = (check - start + 1440) % 1440;
+    return checkElapsed > 0 && elapsed >= checkElapsed;
+  }
   /* بداية أسبوع الفواتير: الجمعة */
   function weekStart(s) {
     var d = pd(s), k = (d.getDay() - 5 + 7) % 7;
@@ -95,7 +123,8 @@
   }
   var api = { dig: dig, ymd: ymd, pd: pd, okDate: okDate, addDays: addDays, parseEntryDate: parseEntryDate,
     entryDate: entryDate, pastDate: pastDate, posted: postedTx, workdayTxDate: workdayTxDate, dayTransactions: dayTransactions,
-    dashToday: dashToday, weekStart: weekStart };
+    dashToday: dashToday, weekStart: weekStart, validClock: validClock,
+    clockMinutes: clockMinutes, workday: workday, entryAlertDue: entryAlertDue };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PharmacyDates = api;
 })(typeof window !== 'undefined' ? window : globalThis);

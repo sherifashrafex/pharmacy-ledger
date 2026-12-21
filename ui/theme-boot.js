@@ -1,1 +1,1 @@
-try{var _t=localStorage.getItem("ledger-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}
+try{var _t=localStorage.getItem("ledger-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t);var _p=localStorage.getItem("ledger-palette");if(_p&&/^[a-z-]+$/.test(_p))document.documentElement.setAttribute("data-palette",_p)}catch(e){}

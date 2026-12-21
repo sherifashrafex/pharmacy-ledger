@@ -75,7 +75,7 @@ window.PharmacyOps = (function () {
     (prev.del || []).forEach(function (x) { pd[x] = 1; });
     (next.del || []).forEach(function (x) { if (!pd[x]) ops.push({ op: 'delmark', r: x }); });
 
-    ['grace', 'pname', 'logo', 'snooze', 'archive', 'users'].forEach(function (f) {
+    ['grace', 'pname', 'logo', 'snooze', 'archive', 'users', 'settings'].forEach(function (f) {
       if (same(prev[f], next[f])) return;
       if (DELTA.doc[f] && num(prev[f]) && num(next[f])) ops.push({ op: 'delta', e: 'doc', f: f, o: clone(prev[f]), x: round(next[f] - prev[f]) });
       else ops.push({ op: 'set', e: 'doc', f: f, o: clone(prev[f]), n: clone(next[f]) });

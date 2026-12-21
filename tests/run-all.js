@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 1.0.0', cfg.version, '1.0.0');
+eq('version 1.1.0', cfg.version, '1.1.0');
 ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
   cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
 const syncCfgTxt = fs.readFileSync(__dirname + '/../ui/sync-config.js', 'utf8');
@@ -312,6 +312,40 @@ ok('ui has no entry-date copy', !appCore.includes("a.invToday))?today()") && app
 ok('ui move/search via core', appCore.includes('Accounts.moveTx') && appCore.includes('Accounts.search') &&
   appCore.includes('Accounts.duplicateNumber') && appCore.includes('Dates.dashToday') &&
   appCore.includes('Dates.dayTransactions'));
+
+// ---- 1.1.0: يوم الشغل بيقلب 2 الفجر وفحص إدخال اليوم ----
+eq('workday 23:59 same day', Dates.workday(new Date(2026,11,21,23,59),'02:00'), '2026-12-21');
+eq('workday 00:30 previous', Dates.workday(new Date(2026,11,22,0,30),'02:00'), '2026-12-21');
+eq('workday 01:59 previous', Dates.workday(new Date(2026,11,22,1,59),'02:00'), '2026-12-21');
+eq('workday 02:00 flips', Dates.workday(new Date(2026,11,22,2,0),'02:00'), '2026-12-22');
+eq('workday 02:01 new day', Dates.workday(new Date(2026,11,22,2,1),'02:00'), '2026-12-22');
+eq('workday month edge', Dates.workday(new Date(2027,0,1,1,0),'02:00'), '2026-12-31');
+eq('workday custom start', Dates.workday(new Date(2026,11,22,4,59),'05:00'), '2026-12-21');
+eq('validClock ok', Dates.validClock('23:45','02:00'), '23:45');
+eq('validClock bad', Dates.validClock('25:99','02:00'), '02:00');
+eq('entry alert before check', Dates.entryAlertDue(new Date(2026,11,21,23,59),'02:00','00:00'), false);
+eq('entry alert at check', Dates.entryAlertDue(new Date(2026,11,22,0,0),'02:00','00:00'), true);
+eq('entry alert 01:59', Dates.entryAlertDue(new Date(2026,11,22,1,59),'02:00','00:00'), true);
+eq('entry alert after flip', Dates.entryAlertDue(new Date(2026,11,22,2,0),'02:00','00:00'), false);
+eq('entry alert custom', Dates.entryAlertDue(new Date(2026,11,21,22,30),'02:00','22:00'), true);
+
+// ---- 1.1.0: بنية الواجهة (ثيمات/إعدادات/إشعارات/حد مديونية) ----
+const styles = fs.readFileSync(__dirname + '/../ui/styles.css', 'utf8');
+const syncOps = fs.readFileSync(__dirname + '/../ui/sync-ops.js', 'utf8');
+eq('10 themes', (appCore.match(/\{id:'[a-z-]+',name:/g) || []).length, 10);
+ok('base theme violet-gold', appCore.includes("id:'violet-gold'") && appCore.includes('base:true'));
+ok('palette saved ledger-', appCore.includes("'ledger-palette'"));
+ok('palette css vars', styles.includes("[data-palette='violet-gold']") && styles.includes("[data-palette='pharmacy-green']"));
+ok('settings 8 tabs', ['ph','ap','ac','sy','da','pr','ab','dz'].every(k => shell.includes('data-st="' + k + '"')));
+ok('danger zone last+locked', shell.indexOf('data-st="dz"') > shell.indexOf('data-st="ab"') && shell.includes('id="dzPw"'));
+ok('workday settings inputs', shell.includes('id="setDayStart"') && shell.includes('value="02:00"') && shell.includes('id="setDayEntryCheck"'));
+ok('alerts two kinds only', appCore.includes('entryAlertDue') && appCore.includes('debtLimit') &&
+  !appCore.includes('يجب دفعه خلال يومين') && !/function alertData[\s\S]{0,600}arrears/.test(appCore));
+ok('debtLimit survives cleanAcc', appCore.includes('o.debtLimit=r2(dl)'));
+ok('settings syncs', syncOps.includes("'settings'"));
+ok('whats-new ledger versions only', appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
+ok('no top5 chart', !appCore.includes('chartHtml') && appCore.includes('monthChart'));
+ok('mode seg shared', appCore.includes('mode-seg') && appCore.includes("'+2'") && appCore.includes("'+4'"));
 
 console.log('checks: ' + n + ' | passed: ' + (n - fails.length) + ' | failed: ' + fails.length);
 fails.forEach(f => console.log('FAIL ' + f));

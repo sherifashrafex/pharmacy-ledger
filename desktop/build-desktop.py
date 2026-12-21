@@ -1,84 +1,36 @@
 #!/usr/bin/env python3
-"""بناء مثبت Windows ل«دفتر الصيدلية» 1.0.0:
+"""بناء مثبت Windows ل«دفتر الصيدلية» 1.1.0:
 Electron runtime (نفس نسخة المعاينة المجرّبة) + موارد البرنامج الجديد + NSIS.
-الأيقونة icon.ico بهوية الدفتر والعلامة للمثبت والـEXE والاختصار.
+الأيقونة icon.ico البنفسجية للمثبت والـEXE والاختصار.
   python3 desktop/build-desktop.py
-الناتج: ~/workspace/your_files/PharmacyLedger-Setup-1.0.0.exe"""
-import json, os, pathlib, shutil, struct, subprocess, sys
-
-sys.path.insert(0, '/tmp/pylibs')
-import pefile
+الناتج: ~/workspace/your_files/PharmacyLedger-Setup-1.1.0.exe"""
+import json, os, pathlib, shutil, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DESK = ROOT / 'desktop'
 RUNTIME_SRC = pathlib.Path.home() / 'workspace/pharmacy-identity-preview-2026-12-20/desktop-preview/build-app'
 MAKENSIS = pathlib.Path.home() / '.cache/electron-builder/nsis-3.0.4.1/nsis-3.0.4.1-1mx3n/linux/makensis'
-OUT = pathlib.Path.home() / 'workspace/your_files/PharmacyLedger-Setup-1.0.0.exe'
+OUT = pathlib.Path.home() / 'workspace/your_files/PharmacyLedger-Setup-1.1.0.exe'
 BUILD = DESK / 'build-app'
 APP = BUILD / 'resources/app'
 EXE = BUILD / 'PharmacyLedger.exe'
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 
 
-def patch_icon(exe, ico_path):
-    ico = ico_path.read_bytes()
-    count = struct.unpack('<H', ico[4:6])[0]
-    entries = []
-    for i in range(count):
-        off = 6 + i * 16
-        w = ico[off] or 256
-        size, pos = struct.unpack('<II', ico[off + 8:off + 16])
-        entries.append((w, ico[pos:pos + size]))
-    entries.sort()
-    pe = pefile.PE(str(exe))
-    data = bytearray(exe.read_bytes())
-    icons = []
-    for e in pe.DIRECTORY_ENTRY_RESOURCE.entries:
-        if e.id == 3:  # RT_ICON
-            for e2 in e.directory.entries:
-                for e3 in e2.directory.entries:
-                    icons.append(e3)
-    icons.sort(key=lambda x: x.data.struct.Size)
-    assert len(icons) == len(entries), (len(icons), len(entries))
-    for (w, png), e3 in zip(entries, icons):
-        d = e3.data.struct
-        assert len(png) <= d.Size, f'{w}px icon larger than slot'
-        off = pe.get_offset_from_rva(d.OffsetToData)
-        data[off:off + len(png)] = png
-        struct.pack_into('<I', data, e3.data.struct.get_file_offset() + 4, len(png))
-    exe.write_bytes(bytes(data))
-    # تحقق: الأيقونات المستخرجة = أيقونة الهوية بالظبط
-    pe2 = pefile.PE(str(exe))
-    got = []
-    for e in pe2.DIRECTORY_ENTRY_RESOURCE.entries:
-        if e.id == 3:
-            for e2 in e.directory.entries:
-                for e3 in e2.directory.entries:
-                    d = e3.data.struct
-                    got.append(pe2.get_data(d.OffsetToData, d.Size))
-    got.sort(key=len)
-    want = sorted((d for _, d in entries), key=len)
-    assert got == want, 'icon verify failed'
-    print('icon patched + verified:', [len(g) for g in got])
-
-
-def patch_version_info(exe):
-    """بيانات إصدار الـEXE: الاسم الجديد والإصدار 1.0.0 بدل بيانات القالب القديم.
-    استبدال UTF-16 بنفس الطول أو أقصر (حشو مسافات) عشان بنية PE ما تتكسرش."""
-    data = bytearray(exe.read_bytes())
-    pairs = [
-        ('Pharmacy Accounts', 'Pharmacy Ledger'),
-        ('حسابات الصيدلية', 'دفتر الصيدلية'),
-        ('PharmacyAccounts', 'PharmacyLedger'),
-        ('3.0.4.0', '1.0.0.0'),
-    ]
-    for old, new in pairs:
-        o = old.encode('utf-16-le')
-        n = new.ljust(len(old)).encode('utf-16-le')
-        cnt = data.count(o)
-        data = bytearray(bytes(data).replace(o, n))
-        print('version-info', old, '->', new, 'x', cnt)
-    exe.write_bytes(bytes(data))
+def patch_exe(exe):
+    """أيقونة بنفسجية بكل المقاسات + بيانات إصدار نظيفة عبر ResEdit
+    (desktop/patch-exe.js) — الأيقونة الجديدة أكبر من خانات قالب Electron،
+    فالاستبدال لازم يوسّع قسم الموارد. التحقق جوه السكربت نفسه."""
+    tool = pathlib.Path('/tmp/resedit-tool/node_modules/resedit')
+    if not tool.exists():
+        subprocess.run(['npm', 'install', '--prefix', '/tmp/resedit-tool',
+                        'resedit@1.7.2', '--no-audit', '--no-fund'],
+                       check=True, capture_output=True, text=True)
+    r = subprocess.run(['node', str(DESK / 'patch-exe.js'), str(exe),
+                        str(DESK / 'icon.ico'), VERSION],
+                       capture_output=True, text=True)
+    print(r.stdout, r.stderr)
+    assert r.returncode == 0, 'patch-exe.js failed'
 
 
 def main():
@@ -88,8 +40,7 @@ def main():
     shutil.copytree(RUNTIME_SRC, BUILD, ignore=shutil.ignore_patterns(
         'resources', 'Uninstall.exe', 'app.ico', 'PharmacyAccounts.exe'))
     shutil.copy2(RUNTIME_SRC / 'PharmacyAccounts.exe', EXE)
-    patch_icon(EXE, DESK / 'icon.ico')
-    patch_version_info(EXE)
+    patch_exe(EXE)
 
     APP.mkdir(parents=True)
     shutil.copy2(ROOT / 'dist/index.html', APP / 'index.html')
