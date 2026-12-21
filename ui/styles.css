@@ -2179,3 +2179,22 @@ h1{font-size:20px}
 .rdot[data-state=ok]{background:#2e9e44}.rdot[data-state=wait]{background:#e8890c}.rdot[data-state=err]{background:#d92d20}
 .rdot[data-state=busy]{background:#3b5bdb;animation:sySpin 1s linear infinite}
 @media (max-width:1100px){.topbar .syncchip{display:none!important}}
+
+/* شريف 2026-12-21: أيقونة المزامنة على الموبايل من طبع البرنامج وثيماته،
+   نفس قشرة أيقونات الشريط العلوي، والحالة شارة صغيرة بس مش لون صريح مالي الزر */
+.syncrefresh .sy-main{display:none}
+.syncrefresh .sy-badge{font-style:normal}
+@media (max-width:1100px){
+  .topbar .syncrefresh{position:relative;width:40px;height:40px;min-width:40px;border-radius:12px;background:rgba(255,255,255,.13)!important;color:#fff!important;border:1.5px solid rgba(var(--accent2-rgb),.35)!important;box-shadow:none;overflow:visible}
+  .topbar .syncrefresh:active{background:rgba(255,255,255,.24)!important}
+  .topbar .syncrefresh .sy-main{display:block;width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .topbar .syncrefresh .sy-badge{position:absolute;top:-5px;inset-inline-end:-5px;width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:900;line-height:1;border:1.5px solid var(--deep2);background:var(--gold2);color:var(--deep)}
+  .topbar .syncrefresh[data-state=ok]{color:var(--gold2)!important;border-color:rgba(var(--accent2-rgb),.65)!important}
+  .topbar .syncrefresh[data-state=wait]{border-color:color-mix(in srgb,var(--am) 72%,transparent)!important}
+  .topbar .syncrefresh[data-state=wait] .sy-badge{background:#f2b25c;color:#3a2400;font-size:11px}
+  .topbar .syncrefresh[data-state=busy]{color:var(--gold2)!important;border-color:rgba(var(--accent2-rgb),.65)!important;animation:none}
+  .topbar .syncrefresh[data-state=busy] .sy-main{animation:sySpin 1s linear infinite}
+  .topbar .syncrefresh[data-state=busy] .sy-badge{display:none}
+  .topbar .syncrefresh[data-state=err]{border-color:color-mix(in srgb,var(--red) 68%,transparent)!important}
+  .topbar .syncrefresh[data-state=err] .sy-badge{background:#d92d20;color:#fff}
+}

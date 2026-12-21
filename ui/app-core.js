@@ -2414,7 +2414,8 @@ function syncChip(){
  var st=syncStateInfo();if(!st){if(el)el.style.display='none';return}
  if(el){el.style.display='inline-flex';el.dataset.state=st.key;el.title=st.tip;el.setAttribute('data-tip',st.tip);
   el.innerHTML='<i class="syic" aria-hidden="true">'+st.icon+'</i>'+esc(st.txt)}
- if(rb){rb.style.display='inline-flex';rb.dataset.state=st.key;rb.textContent=st.icon;
+ if(rb){rb.style.display='inline-flex';rb.dataset.state=st.key;
+  rb.innerHTML='<svg class="sy-main" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg><i class="sy-badge" aria-hidden="true">'+st.icon+'</i>';
   rb.title=st.tip+' — اضغط للتحديث الآن';rb.setAttribute('data-tip',st.tip);rb.setAttribute('aria-label',st.tip+' — تحديث المزامنة الآن')}
 }
 /* زرار التحديث: بيزامن فورًا، بيفك الوقفة زي «مزامنة الآن»، وبيقول النتيجة بالظبط. */
