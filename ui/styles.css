@@ -105,7 +105,7 @@ main{min-width:0}
 }
 .topbar .syncrefresh{display:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid var(--line);background:transparent;border-radius:50%;font-size:14px;line-height:1;color:var(--mute);cursor:pointer;margin-inline-start:6px;vertical-align:middle}
 .topbar .syncrefresh.busy{opacity:.5}
-.topbar .syncchip{display:none;align-items:center;font-size:11.5px;line-height:1.6;color:var(--mute);white-space:nowrap;margin-inline-start:8px;vertical-align:middle}
+.syncchip{display:none;align-items:center;font-size:11.5px;line-height:1.6;color:var(--mute);white-space:nowrap;margin-inline-start:8px;vertical-align:middle}
 .topbar .brand i{
   width:28px;height:28px;border-radius:9px;flex:none;
   background:linear-gradient(135deg,var(--g2),var(--g));color:var(--onG);
@@ -2093,3 +2093,89 @@ body.isemp #setPanel .set-row:has(#expLedger){display:none!important}
 .stat.main .shead,.hcard.hero .shead{color:#fff}
 .mobileRows td:first-child{overflow-wrap:normal;min-width:72px}
 @media (min-width:1101px){.htool{grid-template-columns:minmax(0,1.35fr) minmax(196px,.85fr) minmax(304px,1.1fr) auto}}
+/* شريف 2026-12-21: أماكن PDF والسهم زي 1.1.0 بالظبط، والقلبة البصرية بس اتصلحت:
+   زرين متلاصقين، تدوير الزوايا الخارجية بس، وفاصل بينهم، والسهم لتحت */
+.printActions{gap:0}
+.printActions .pdfBtn{border-radius:0;border-start-start-radius:18px;border-end-start-radius:18px}
+.printActions .printMore{border-radius:0;border-start-end-radius:18px;border-end-end-radius:18px;border-inline-start:1px solid color-mix(in srgb,var(--onG) 35%,transparent)}
+
+/* ============================================================================
+   شريف 2026-12-21: تقليل التزويم + إعدادات ومزيد مدمجين على الموبايل
+   ========================================================================== */
+body{font-size:14.5px}
+h1{font-size:20px}
+.topbar .top-btn{width:42px;height:42px;min-width:42px}
+.topbar .blogo{width:38px;height:38px}
+.hcard{padding:16px;min-height:104px}
+.hcard b{font-size:22px}
+.hcard.hero{min-height:132px}
+.hcard.hero b{font-size:34px}
+.qacts button,.accActs button{min-height:46px}
+.mode-seg button{min-height:40px}
+#setPanel .stabs button{min-height:48px}
+#setPanel .stabs .tab-ic{width:34px;height:34px}
+.settings-card{padding:16px}
+.set-head{padding:14px 18px}
+.settings-search input{min-height:44px}
+@media (max-width:1100px){
+  body{font-size:14px}
+  .topbar{min-height:56px;padding:6px 10px}
+  .topbar .top-btn{width:40px;height:40px;min-width:40px}
+  .topbar .blogo{width:34px;height:34px}
+  .topbar .bname{font-size:15px}
+  .app{padding:12px 12px calc(104px + env(safe-area-inset-bottom,0px))}
+  .hcard{padding:14px;min-height:92px}
+  .hcard b{font-size:20px}
+  .hcard.hero{min-height:118px}
+  .hcard.hero b{font-size:30px}
+  .homeGrid{gap:10px}
+  .qacts button,.accActs button{min-height:46px;font-size:13.5px}
+  .bottomnav{padding:6px 6px calc(8px + env(safe-area-inset-bottom,0px))}
+  .bbtn{min-height:50px;font-size:11px}
+  .bbtn svg{width:20px;height:20px}
+  .fab{width:54px;height:54px}
+  /* الإعدادات: شريط تبويبات أفقي واحد قابل للتمرير والمحتوى ظاهر تحته */
+  #setPanel{max-height:94vh}
+  .set-head{padding:12px 14px;gap:10px}
+  .set-title .t-ic{width:38px;height:38px;border-radius:12px}
+  .set-title h2{font-size:17px}
+  .set-title small{font-size:12px}
+  #setClose{width:40px;height:40px;min-width:40px}
+  .settings-search input{min-height:42px}
+  #setPanel .stabs{flex-wrap:nowrap;gap:6px;padding:8px 10px}
+  #setPanel .stabs button{flex:none;width:auto;min-height:44px;padding:6px 10px;gap:7px;border-radius:12px}
+  #setPanel .stabs .tab-ic{width:30px;height:30px;border-radius:9px}
+  #setPanel .stabs .tab-ic svg{width:17px;height:17px}
+  #setPanel .stabs .tab-tx b{font-size:13.5px;white-space:nowrap}
+  .set-pages{padding:12px}
+  .settings-card{padding:14px;border-radius:16px}
+  .set-row{padding:10px 0;margin-top:10px}
+  .palette-gallery{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  /* المزيد والإضافة: صفوف مدمجة بدل كروت ضخمة */
+  #actSheet .sheet{padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+  #actSheet h2{font-size:15px;margin-bottom:10px}
+  #actSheet .acts{grid-template-columns:1fr;gap:8px}
+  #actSheet .act{flex-direction:row;align-items:center;min-height:56px;padding:10px 14px;border-radius:16px;gap:12px;font-size:15px;text-align:start}
+  #actSheet .act .ic{width:36px;height:36px;border-radius:11px;flex:none}
+  #actSheet .act svg{width:19px;height:19px}
+  #actSheet .act small{margin-inline-start:auto;font-size:12px;text-align:end}
+}
+.printActions .printMore,.printActions.quiet .printMore{background:var(--grad-btn);color:#fff}
+
+/* أيقونة المزامنة: كل حالة بشكل ولون مختلفين */
+.syncchip{display:none;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 6px;font-weight:800;font-size:12.5px;white-space:nowrap}
+.syncchip .syic{width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-style:normal;font-size:13px;font-weight:900;color:#fff;flex:none}
+.syncchip[data-state=ok]{background:#e2f4e5;color:#1b6b2a!important}.syncchip[data-state=ok] .syic{background:#2e9e44}
+.syncchip[data-state=wait]{background:#fdf0d8;color:#8a5200!important}.syncchip[data-state=wait] .syic{background:#e8890c;font-size:15px}
+.syncchip[data-state=busy]{background:#e3e9fd;color:#2b3a9e!important}.syncchip[data-state=busy] .syic{background:#3b5bdb;animation:sySpin 1s linear infinite}
+.syncchip[data-state=err]{background:#fde3e0;color:#a11d12!important}.syncchip[data-state=err] .syic{background:#d92d20}
+@keyframes sySpin{to{transform:rotate(360deg)}}
+.topbar .syncrefresh{font-weight:900}
+.syncrefresh[data-state=ok]{background:#2e9e44!important;color:#fff!important;border-color:#2e9e44!important}
+.syncrefresh[data-state=wait]{background:#e8890c!important;color:#fff!important;border-color:#e8890c!important}
+.syncrefresh[data-state=busy]{background:#3b5bdb!important;color:#fff!important;border-color:#3b5bdb!important;animation:sySpin 1s linear infinite}
+.syncrefresh[data-state=err]{background:#d92d20!important;color:#fff!important;border-color:#d92d20!important}
+.rdot{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:900;color:#fff;flex:none}
+.rdot[data-state=ok]{background:#2e9e44}.rdot[data-state=wait]{background:#e8890c}.rdot[data-state=err]{background:#d92d20}
+.rdot[data-state=busy]{background:#3b5bdb;animation:sySpin 1s linear infinite}
+@media (max-width:1100px){.topbar .syncchip{display:none!important}}

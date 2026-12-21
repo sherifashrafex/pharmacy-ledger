@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# بناء APK «دفتر الصيدلية» 1.1.0 من غير Gradle:
+# بناء APK «دفتر الصيدلية» 1.1.1 من غير Gradle:
 # أيقونات من icon-512 -> aapt2 -> javac -> d8 -> zipalign -> apksigner
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -9,7 +9,7 @@ export JAVA_HOME="$TOOLCHAIN/jdk"
 export PATH="$JAVA_HOME/bin:$PATH"
 BT="$TOOLCHAIN/sdk/build-tools/34.0.0"
 ANDROID_JAR="$TOOLCHAIN/sdk/platforms/android-34/android.jar"
-OUT="$HOME/workspace/your_files/PharmacyLedger-1.1.0.apk"
+OUT="$HOME/workspace/your_files/PharmacyLedger-1.1.1.apk"
 WORK="$PWD/build"
 rm -rf "$WORK"
 mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex" "$(dirname "$OUT")"

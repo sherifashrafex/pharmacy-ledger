@@ -60,12 +60,15 @@ var steps=[
   ok('print called',window.__prints>=1)},
  function(){$('.pdfBtn').click();ok('pdf called',window.__prints>=2)},
  function(){$('#hb tr[data-id]').click();ok('supplier open',!!$('#entry'))},
- function(){var before=acc('s1').tx.length;$('#fType').value='inv';$('#fType').dispatchEvent(new Event('change',{bubbles:true}));
+ function(){var before=acc('s1').tx.length;$('[data-entrytype=inv]').click();
+  ok('type fixed invoice',$('#fType').tagName==='INPUT'&&$('#fType').readOnly&&$('#fType').value==='فاتورة');
   $('#fAmt').value='1000';$('#fNo').value='999';$('#saveAll').click();
   ok('invoice saved',acc('s1').tx.length===before+1)},
- function(){var before=acc('s1').tx.length;$('#fType').value='pay';$('#fType').dispatchEvent(new Event('change',{bubbles:true}));
+ function(){var before=acc('s1').tx.length;$('[data-entrytype=pay]').click();
+  ok('type fixed pay',$('#fType').readOnly&&$('#fType').value==='دفع');
   $('#fAmt').value='500';$('#saveAll').click();ok('pay saved',acc('s1').tx.length===before+1)},
- function(){var before=acc('s1').tx.length;$('#fType').value='ret';$('#fType').dispatchEvent(new Event('change',{bubbles:true}));
+ function(){var before=acc('s1').tx.length;$('[data-entrytype=ret]').click();
+  ok('type fixed return',$('#fType').readOnly&&$('#fType').value==='مرتجع');
   $('#fAmt').value='200';$('#fNo').value='88';$('#saveAll').click();ok('return saved',acc('s1').tx.length===before+1)},
  function(){var b=$$('.rowActions button').filter(function(x){return x.textContent==='تعديل'})[0];b.click();
   ok('edit fills form',!!$('#fAmt').value);$('#fAmt').value='1100';$('#saveAll').click();
