@@ -2198,3 +2198,136 @@ h1{font-size:20px}
   .topbar .syncrefresh[data-state=err]{border-color:color-mix(in srgb,var(--red) 68%,transparent)!important}
   .topbar .syncrefresh[data-state=err] .sy-badge{background:#d92d20;color:#fff}
 }
+
+/* ============================================================================
+   شريف 2026-12-21 (لقطات ويندوز): مزامنة من طبع البرنامج على الكمبيوتر،
+   اسم الصيدلية في مكان واحد، إعدادات جوه كروتها، وPDF متناسق مع جيرانه
+   ========================================================================== */
+/* 1) اسم الصيدلية في الجانبي بس على الكمبيوتر (اختيار شريف)؛ العلوي أيقونات بس.
+   على الموبايل مفيش جانبي، فالاسم يفضل في العلوي عشان ما يختفيش.
+   الجانبي المصغّر: اللوجو بس، والاسم يرجع مع التكبير. */
+@media (min-width:1101px){
+  .topbar .brand{display:none!important}
+  .railbrand{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:2px 6px 16px;text-align:center}
+  .railbrand .blogo{flex:none;width:46px;height:46px;border-radius:14px}
+  .railbrandTxt{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%;line-height:1.35;text-align:center}
+  .railbrand .bname2{font-size:15.5px;font-weight:900;color:var(--side-ink);
+    white-space:normal;overflow-wrap:break-word}
+  .railbrandTxt small{font-size:11.5px;font-weight:700;color:var(--gold2);
+    white-space:normal;overflow-wrap:break-word}
+  body.railmini .railbrand{justify-content:center;padding-inline:2px}
+  body.railmini .railbrandTxt{display:none}
+}
+/* 2) أيقونة المزامنة: نفس قشرة أيقونات الشريط العلوي على الكمبيوتر والموبايل،
+   والحالة شارة صغيرة بس (صح/ساعة/دوران/علامة) مش لون صريح مالي الزر */
+.topbar .syncrefresh{position:relative;width:42px;height:42px;min-width:42px;padding:0;border-radius:13px;
+  background:rgba(255,255,255,.13)!important;color:#fff!important;
+  border:1.5px solid rgba(var(--accent2-rgb),.35)!important;box-shadow:none;overflow:visible;
+  display:inline-flex;align-items:center;justify-content:center}
+.topbar .syncrefresh:hover{background:rgba(255,255,255,.24)!important;border-color:rgba(var(--accent2-rgb),.8)!important}
+.topbar .syncrefresh .sy-main{display:block;width:21px;height:21px;stroke:currentColor;fill:none;
+  stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.topbar .syncrefresh .sy-badge{position:absolute;top:-5px;inset-inline-end:-5px;width:17px;height:17px;
+  border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:900;line-height:1;
+  border:1.5px solid var(--deep2);background:var(--gold2);color:var(--deep)}
+.topbar .syncrefresh[data-state=ok]{color:var(--gold2)!important;border-color:rgba(var(--accent2-rgb),.65)!important;animation:none}
+.topbar .syncrefresh[data-state=wait]{border-color:color-mix(in srgb,var(--am) 72%,transparent)!important;animation:none}
+.topbar .syncrefresh[data-state=wait] .sy-badge{background:#f2b25c;color:#3a2400;font-size:11.5px}
+.topbar .syncrefresh[data-state=busy]{color:var(--gold2)!important;border-color:rgba(var(--accent2-rgb),.65)!important;animation:none}
+.topbar .syncrefresh[data-state=busy] .sy-main{animation:sySpin 1s linear infinite}
+.topbar .syncrefresh[data-state=busy] .sy-badge{display:none}
+.topbar .syncrefresh[data-state=err]{border-color:color-mix(in srgb,var(--red) 68%,transparent)!important;animation:none}
+.topbar .syncrefresh[data-state=err] .sy-badge{background:#d92d20;color:#fff}
+/* علامة المزامنة في كارت الموظف: شارة صغيرة وزر تحديث من طبع الجانبي وثيمه */
+.railfoot .rf-sync .rdot{width:19px;height:19px;font-size:11px;border:1.5px solid rgba(var(--accent2-rgb),.45)}
+.railfoot .rf-sync button{background:rgba(255,255,255,.13);color:#fff;border:1.5px solid rgba(var(--accent2-rgb),.35);
+  min-height:34px;padding:2px 14px;border-radius:999px;font-weight:800}
+.railfoot .rf-sync button:hover{background:rgba(255,255,255,.24);border-color:rgba(var(--accent2-rgb),.8)}
+/* 3) حفظ PDF + السهم: من عيلة أزرار الصف نفسه بالظبط (+فاتورة/+دفع):
+   نفس الارتفاع 46 والزوايا 16 والخط 15.5/700 والحشو 22 والظل الخفيف،
+   والسهم قطعة من نفس الزر بفاصل رفيع. على الموبايل 46 وخط 13.5 زي جيرانه. */
+.printActions,.printActions.quiet{display:inline-flex;align-items:stretch;gap:0;min-height:46px}
+.printActions>button.pdfBtn,.printActions.quiet>button.pdfBtn,
+.printActions>button.printMore,.printActions.quiet>button.printMore{
+  background:var(--grad-btn);color:#fff;border:0;
+  box-shadow:0 1px 2px color-mix(in srgb,var(--g) 22%,transparent);
+  min-height:46px;font-size:15.5px;font-weight:700}
+.printActions>button.pdfBtn{flex:1;min-width:0;padding:8px 22px;border-radius:0;
+  border-start-start-radius:16px;border-end-start-radius:16px;white-space:nowrap}
+.printActions>button.printMore{flex:none;width:40px;padding:0;border-radius:0;
+  border-start-end-radius:16px;border-end-end-radius:16px;
+  border-inline-start:1px solid rgba(255,255,255,.35)}
+.printActions>button.printMore svg{width:19px;height:19px;display:block;margin:auto;color:#fff}
+.printActions:hover>button{filter:brightness(1.06)}
+@media (max-width:1100px){
+  .printActions,.printActions.quiet{min-height:46px}
+  .printActions>button.pdfBtn,.printActions.quiet>button.pdfBtn,
+  .printActions>button.printMore,.printActions.quiet>button.printMore{
+    min-height:46px;font-size:13.5px}
+  .printActions>button.pdfBtn{padding:8px 16px}
+  .printActions>button.printMore{width:42px}
+}
+/* 4) الإعدادات: النافذة والتبويبات والكروت والصفوف جوه حدودها في كل عرض */
+@media (min-width:1101px){
+  /* النافذة متوسطة في مساحة المحتوى شمال الجانبي وتحت الشريط العلوي:
+     هوامش متساوية يمين وشمال، ومتوسطة رأسيًا تحت العلوي */
+  #setPanel{left:0;right:264px;top:68px;bottom:0;margin:auto;transform:none;
+    height:max-content;width:min(1060px,calc(100vw - 264px - 36px));
+    max-height:calc(100vh - 68px - 36px)}
+  body.railmini #setPanel{left:0;right:86px;
+    width:min(1060px,calc(100vw - 86px - 36px))}
+}
+#setPanel .set-head{gap:12px;padding:16px 20px}
+#setPanel .set-title{min-width:0;flex:none}
+#setPanel .settings-search{min-width:0}
+.set-body{grid-template-columns:252px minmax(0,1fr)}
+#setPanel .stabs{min-width:0}
+#setPanel .stabs button{min-width:0;min-height:54px}
+#setPanel .stabs .tab-tx{flex:1;min-width:0}
+#setPanel .stabs .tab-tx b,#setPanel .stabs .tab-tx small{
+  white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.set-pages{padding:18px;min-width:0}
+.settings-card{padding:18px;min-width:0}
+.set-card-head{min-width:0}
+.set-card-head h3,.set-card-head small{overflow-wrap:anywhere;line-height:1.55}
+.set-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,300px);
+  align-items:center;gap:18px;padding:13px 0;margin-top:13px;min-width:0}
+.set-row.col{grid-template-columns:minmax(0,1fr)}
+.set-rt{min-width:0}
+.set-rt b,.set-rt small{overflow-wrap:anywhere;line-height:1.6}
+.set-rc{min-width:0;width:100%}
+.set-rc>button,.set-rc input,.set-rc select{width:100%;min-width:0;min-height:48px;
+  white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.set-actions{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+.set-actions button{flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.set-note,.set-status{overflow-wrap:anywhere}
+#setPanel .seg{flex-wrap:wrap}
+#setPanel .seg button{flex:1 1 0;min-width:0;white-space:normal}
+.palette-gallery{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.settings-savebar{flex-wrap:wrap}
+.settings-savebar .sb-txt{min-width:0;overflow-wrap:anywhere}
+@media (min-width:1101px) and (max-width:1320px){
+  .set-body{grid-template-columns:224px minmax(0,1fr)}
+  .set-row{grid-template-columns:minmax(0,1fr) minmax(200px,252px);gap:14px}
+  .set-pages{padding:16px}
+  .settings-card{padding:16px}
+}
+@media (max-width:1100px){
+  .set-body{grid-template-columns:minmax(0,1fr)}
+  #setPanel .stabs button{flex:none;width:auto}
+  #setPanel .stabs .tab-tx b{white-space:nowrap}
+  .set-pages{padding:14px}
+  .settings-card{padding:15px;border-radius:17px}
+  .set-row{grid-template-columns:minmax(0,1fr);gap:10px;padding:12px 0;margin-top:12px}
+  .palette-gallery{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+}
+@media (min-width:1101px){body.railmini .railbrand{justify-content:center}}
+@media (min-width:1101px) and (max-width:1320px){
+  .set-body{grid-template-columns:248px minmax(0,1fr)}
+  #setPanel .stabs button{gap:9px;padding:8px 10px;min-height:52px}
+  #setPanel .stabs .tab-ic{width:36px;height:36px}
+  #setPanel .stabs .tab-tx b{font-size:14px}
+  #setPanel .stabs .tab-tx small{font-size:11px}
+}
+/* أيقونة المزامنة تظهر على الكمبيوتر كمان لما المزامنة شغالة (JS بيتحكم في إخفائها) */
+.topbar #syncRefresh:not([style*="display:none"]){display:inline-flex!important}

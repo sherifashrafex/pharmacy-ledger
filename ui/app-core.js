@@ -1678,7 +1678,7 @@ function onSettingsClosed(){if(_setDirty)setRevert();dzLock();
  if(q)q.value='';if(r)r.hidden=true}
 function setTab(k){
  if(k!=='dz')dzLock();
- sp.querySelectorAll('[data-st]').forEach(function(x){x.classList.toggle('on',x.dataset.st===k)});
+ sp.querySelectorAll('[data-st]').forEach(function(x){x.classList.toggle('on',x.dataset.st===k);if(x.dataset.st===k&&x.scrollIntoView)x.scrollIntoView({block:'nearest',inline:'nearest'})});
  sp.querySelectorAll('.spg').forEach(function(q){q.classList.toggle('on',q.dataset.sp===k)});
  if(k==='dz')dzLock();
  var pg=sp.querySelector('.spg.on');if(pg)pg.scrollTop=0}
@@ -1826,7 +1826,7 @@ function tourSet(t){return function(){dclose();alp.style.display='none';setSnaps
   /* الضغط على «التالي» بيقفل الإعدادات (قفلة الضغط بره)، فبنفتحها تاني بعد ما الضغطة تخلص */
   setTimeout(function(){if(tourEl.style.display==='block')sp.style.display='block'},0)}}
 var TOUR=[
- ['#topbar','الشريط العلوي','يمين اسم الصيدلية وتحته «الموردين والفواتير والدفعات»، وشمال أيقونات بس: بحث ومساعدة وإشعارات وإعدادات وخروج، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
+ ['#topbar','الشريط العلوي','على الكمبيوتر اسم الصيدلية في القائمة الجانبية، وعلى الموبايل فوق، والشريط العلوي أيقونات بس: بحث ومساعدة وإشعارات وإعدادات وخروج، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
  ['.homeGrid','كروت الرئيسية','إجمالي المديونية للموردين والمتأخرات وموردين أخرى وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة.',tourHome],
  ['#qaBar, #fabAdd','التسجيل السريع','أزرار «+ فاتورة» و«+ دفع» و«+ مورد جديد» يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت بيفتح نفس الاختيارات. تختار الحساب وتكتب التاريخ والمبلغ.',tourHome],
  ['.mode-seg','مختصر / كل التفاصيل','المفتاح المنزلق ده واحد في الرئيسية والموردين وموردين أخرى وبيتحفظ اختيارك. «كل التفاصيل» في الرئيسية تزود ترتيب أكبر المديونات وأحدث الحركات، وفي الموردين تزود 4 أعمدة.',tourHome],

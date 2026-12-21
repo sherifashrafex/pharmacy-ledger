@@ -27,7 +27,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.0.0');
+ localStorage.setItem('ledger-seen-ver','1.1.1');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;
@@ -46,7 +46,7 @@ var steps=[
  function(){ok('home rows',$$('#hb tr[data-id]').length===3);ok('dash cards',$$('.dstat').length===3);ok('extras hidden in summary',!$('.dashExtra'));ok('supplier heading',document.body.textContent.indexOf('تفاصيل الموردين')>-1);
   ok('avatar no letter',$$('.av').every(function(e){return !e.textContent.trim()}));
   var pdf=$('.pdfBtn');ok('pdf green home',getComputedStyle(pdf).backgroundImage.indexOf('gradient')>-1)},
- function(){var t=$('#railToggle');if(t&&t.offsetParent){t.click();ok('rail mini',document.body.classList.contains('railmini'));ok('brand visible mini',!!$('.bname2')&&$('.bname2').offsetParent!==null);t.click();ok('rail expanded',!document.body.classList.contains('railmini'))}else ok('rail toggle desktop only',true)},
+ function(){var t=$('#railToggle');if(t&&t.offsetParent){t.click();ok('rail mini',document.body.classList.contains('railmini'));ok('brand logo only mini',!!$('.railbrand .blogo')&&getComputedStyle($('.railbrandTxt')).display==='none'&&getComputedStyle($('.topbar .brand')).display==='none');t.click();ok('rail expanded',!document.body.classList.contains('railmini'));ok('brand name in rail expanded',!!$('.railbrand .bname2')&&getComputedStyle($('.railbrandTxt')).display!=='none'&&getComputedStyle($('.topbar .brand')).display==='none')}else ok('rail toggle desktop only',true)},
  function(){var q=$('#hq');q.value='النيل';q.dispatchEvent(new Event('input',{bubbles:true}));
   ok('search filter',$$('#hb tr[data-id]').length===1);q.value='';q.dispatchEvent(new Event('input',{bubbles:true}))},
  function(){var s=$('#hs');s.value=s.options[1].value;s.dispatchEvent(new Event('change',{bubbles:true}));ok('sort change',$$('#hb tr[data-id]').length===3)},
