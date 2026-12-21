@@ -12,7 +12,8 @@ ANDROID_JAR="$TOOLCHAIN/sdk/platforms/android-34/android.jar"
 OUT="$HOME/workspace/your_files/PharmacyLedger-1.2.0.apk"
 WORK="$PWD/build"
 rm -rf "$WORK"
-mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex" "$(dirname "$OUT")"
+mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex" "$WORK/assets" "$(dirname "$OUT")"
+cp ../dist/ShamelSans.ttf "$WORK/assets/ShamelSans.ttf"
 
 # أيقونة الدفتر والعلامة بكل الكثافات
 python3 - <<'PY'
@@ -47,6 +48,7 @@ fi
 "$BT/aapt2" link -o "$WORK/unsigned.apk" \
   -I "$ANDROID_JAR" \
   --manifest AndroidManifest.xml \
+  -A "$WORK/assets" \
   --java "$WORK/gen" \
   "$WORK/compiled.zip"
 

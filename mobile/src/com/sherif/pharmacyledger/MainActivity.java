@@ -6,10 +6,20 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Environment;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.DownloadListener;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
@@ -18,6 +28,11 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
 /**
@@ -30,14 +45,126 @@ public class MainActivity extends Activity {
     private static final String APP_URL = "https://sherifashrafex.github.io/pharmacy-ledger/";
     private static final int FILE_CHOOSER = 1001;
 
+    // نفس ثيمات البرنامج العشرة لصفحة البدء: id, deep, deep2, sideInk, sideMuted,
+    // light bg/surface2/ink/muted/accent, dark accent
+    private static final String[][] SPLASH_THEMES = {
+        {"violet-gold", "#24054d", "#4c1296", "#f5efff", "#d9c8f5", "#f7f1e5", "#f1e8d8", "#241536", "#665a7d", "#b8911f", "#d9b23c"},
+        {"ocean", "#04263b", "#075985", "#eef9ff", "#bae6fd", "#eef7fb", "#dff1f8", "#0b2a3a", "#3f6274", "#0284c7", "#38bdf8"},
+        {"burgundy-rose", "#3b0714", "#881337", "#fff1f2", "#fecdd3", "#fff5f6", "#ffe4e6", "#3d0a18", "#754354", "#e11d48", "#fb7185"},
+        {"petrol-mint", "#042f2e", "#0d6a61", "#ecfdf5", "#99f6e4", "#effaf7", "#d9f2ec", "#07332f", "#3d6862", "#14b8a6", "#2dd4bf"},
+        {"emerald-lime", "#052e16", "#116b32", "#f0fdf4", "#bbf7d0", "#f4fbf0", "#e2f5d8", "#12351d", "#49684f", "#65a30d", "#a3e635"},
+        {"sunset-violet", "#31135e", "#9a3412", "#fff7ed", "#fed7aa", "#fff7ed", "#ffedd5", "#3b1d12", "#73503f", "#ea580c", "#fb923c"},
+        {"charcoal-gold", "#111827", "#374151", "#f9fafb", "#e7d9a8", "#f5f3ee", "#e9e4d8", "#1c1917", "#5c554b", "#b8911f", "#d4af37"},
+        {"royal-turquoise", "#172554", "#1d4ed8", "#eff6ff", "#a5f3fc", "#eef6ff", "#dbeafe", "#172554", "#43597a", "#0891b2", "#22d3ee"},
+        {"berry-cream", "#4a044e", "#86198f", "#fdf4ff", "#f5d0fe", "#fdf4f8", "#fae3ee", "#43102f", "#71455e", "#db2777", "#f472b6"},
+        {"pharmacy-green", "#052e22", "#036b4e", "#ecfdf5", "#f5d97e", "#f2f8f1", "#e0efe0", "#123528", "#466556", "#b8911f", "#d4af37"}
+    };
     private WebView web;
+    private FrameLayout splash;
     private ValueCallback<Uri[]> fileCallback;
+
+
+    private String[] splashTheme() {
+        SharedPreferences p = getSharedPreferences("theme", MODE_PRIVATE);
+        String palette = p.getString("palette", null);
+        String mode = p.getString("mode", null);
+        String[] t = SPLASH_THEMES[0];
+        for (String[] x : SPLASH_THEMES) if (x[0].equals(palette)) t = x;
+        boolean dark;
+        if ("dark".equals(mode)) dark = true;
+        else if ("light".equals(mode)) dark = false;
+        else if (palette == null) dark = true; // مفيش اختيار محفوظ: بنفسجي ليلي وذهبي
+        else dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                == Configuration.UI_MODE_NIGHT_YES;
+        // bg1, bg2, ink, muted, logo, accent
+        return dark
+            ? new String[]{t[2], t[1], t[3], t[4], t[3], t[10], "dark"}
+            : new String[]{t[5], t[6], t[7], t[8], t[1], t[9], "light"};
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private FrameLayout makeSplash(String[] c) {
+        FrameLayout root = new FrameLayout(this);
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor(c[0]), Color.parseColor(c[1])});
+        root.setBackground(bg);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.setPadding(dp(24), dp(24), dp(24), dp(24));
+        Typeface font = null;
+        try { font = Typeface.createFromAsset(getAssets(), "ShamelSans.ttf"); } catch (Exception ignored) {}
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.mipmap.ic_launcher);
+        col.addView(icon, new LinearLayout.LayoutParams(dp(96), dp(96)));
+        TextView title = new TextView(this);
+        title.setText("دفتر الصيدلية");
+        title.setTextSize(34);
+        title.setTextColor(Color.parseColor(c[2]));
+        title.setGravity(Gravity.CENTER);
+        if (font != null) title.setTypeface(font, Typeface.BOLD);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        tp.topMargin = dp(14);
+        col.addView(title, tp);
+        TextView sub = new TextView(this);
+        sub.setText("بيفتح…");
+        sub.setTextSize(15);
+        sub.setTextColor(Color.parseColor(c[3]));
+        sub.setGravity(Gravity.CENTER);
+        if (font != null) sub.setTypeface(font);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.topMargin = dp(8);
+        col.addView(sub, sp);
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(true);
+        bar.getIndeterminateDrawable().setTint(Color.parseColor(c[5]));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(180), dp(6));
+        bp.topMargin = dp(16);
+        col.addView(bar, bp);
+        root.addView(col, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return root;
+    }
+
+    private void hideSplash() {
+        if (splash != null) { splash.setVisibility(View.GONE); splash = null; }
+    }
+
+    public class ThemeBridge {
+        @JavascriptInterface
+        public void save(String palette, String mode) {
+            boolean ok = false;
+            for (String[] x : SPLASH_THEMES) if (x[0].equals(palette)) ok = true;
+            if (!ok) palette = "violet-gold";
+            if (!"light".equals(mode) && !"dark".equals(mode)) mode = "auto";
+            getSharedPreferences("theme", MODE_PRIVATE).edit()
+                    .putString("palette", palette).putString("mode", mode).apply();
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        String[] sc = splashTheme();
+        getWindow().setStatusBarColor(Color.parseColor(sc[1]));
+        getWindow().setNavigationBarColor(Color.parseColor(sc[1]));
+        if ("light".equals(sc[6])) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
         web = new WebView(this);
-        setContentView(web);
+        web.setBackgroundColor(Color.parseColor(sc[1]));
+        FrameLayout root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        splash = makeSplash(sc);
+        root.addView(splash, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        new Handler(Looper.getMainLooper()).postDelayed(this::hideSplash, 8000);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -57,7 +184,13 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
+        web.addJavascriptInterface(new ThemeBridge(), "PharmacyAndroidTheme");
         web.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                hideSplash();
+            }
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();

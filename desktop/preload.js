@@ -1,4 +1,7 @@
 const { ipcRenderer, contextBridge } = require('electron');
+contextBridge.exposeInMainWorld('pharmacyTheme', {
+  save: (palette, mode) => ipcRenderer.invoke('theme:save', palette, mode)
+});
 contextBridge.exposeInMainWorld('pharmacyApp', {
   version: () => ipcRenderer.invoke('app:version'),
   info: () => ipcRenderer.invoke('app:info')

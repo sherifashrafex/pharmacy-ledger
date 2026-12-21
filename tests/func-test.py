@@ -114,7 +114,7 @@ var steps=[
   var nb=$$('.hlist button').filter(function(x){return x.textContent.indexOf('إيه الجديد')>-1})[0];if(nb)nb.click();
   ok('whats new 1.2.0',document.body.textContent.indexOf('1.2.0')>-1);
   var cb=dlgBtn('تمام');if(cb)cb.click()},
- function(){document.getElementById('logout').click();
+ function(){ok('no topbar logout',!document.getElementById('logout'));var lo=innerWidth<=1100?null:document.querySelector('.railout');if(lo)lo.click();else{nav('more');var o=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='out'})[0];if(o)o.click()} 
   var go=$$('.dbtn button').filter(function(x){return /خروج|تأكيد|نعم/.test(x.textContent)})[0];
   if(go)go.click();else{var bs=$$('.dbtn button');if(bs.length)bs[bs.length-1].click()}},
  function(){ok('login pick themes',$$('[data-ltheme]').length===10);

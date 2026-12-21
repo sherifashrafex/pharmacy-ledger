@@ -44,7 +44,7 @@ def main():
 
     APP.mkdir(parents=True)
     shutil.copy2(ROOT / 'dist/index.html', APP / 'index.html')
-    for f in ['main.js', 'preload.js', 'splash.html', 'sync-secret.js']:
+    for f in ['main.js', 'preload.js', 'splash.html', 'splash-themes.js', 'sync-secret.js']:
         shutil.copy2(DESK / f, APP / f)
     shutil.copy2(ROOT / 'dist/icon-512.png', APP / 'icon.png')
     shutil.copy2(ROOT / 'dist/ShamelSans.ttf', APP / 'ShamelSans.ttf')

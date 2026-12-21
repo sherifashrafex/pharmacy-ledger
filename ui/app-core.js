@@ -1251,7 +1251,14 @@ sb.onclick=function(e){e.stopPropagation();if(sp.style.display==='block'){sp.sty
 document.addEventListener('click',function(e){if(sp.style.display==='block'&&!sp.contains(e.target)&&e.target!==sb&&!e.target.closest('[data-appnav]'))sp.style.display='none'});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')sp.style.display='none'});
 var alp=document.getElementById('alPanel'),alb=document.getElementById('alBtn');
-alb.onclick=function(e){e.stopPropagation();sp.style.display='none';alp.style.display=alp.style.display==='block'?'none':'block'};
+function placeAlerts(){if(alp.style.display!=='block')return;var r=alb.getBoundingClientRect(),pad=12,gap=8;
+ var w=Math.min(420,Math.max(280,window.innerWidth-pad*2));alp.style.width=w+'px';
+ var left=Math.max(pad,Math.min(r.left,window.innerWidth-w-pad));
+ var top=Math.min(r.bottom+gap,Math.max(pad,window.innerHeight-120));
+ alp.style.left=Math.round(left)+'px';alp.style.top=Math.round(top)+'px';alp.style.right='auto';alp.style.bottom='auto';
+ alp.style.maxHeight=Math.max(160,window.innerHeight-top-pad)+'px'}
+alb.onclick=function(e){e.stopPropagation();sp.style.display='none';var open=alp.style.display!=='block';alp.style.display=open?'block':'none';if(open)placeAlerts()};
+window.addEventListener('resize',placeAlerts);window.addEventListener('scroll',placeAlerts,true);
 alp.onclick=function(e){
  var en=e.target.closest('[data-alentry]');
  if(en){alp.style.display='none';openQuickTx(en.dataset.alentry);return}
@@ -1259,7 +1266,7 @@ alp.onclick=function(e){
 document.addEventListener('click',function(e){if(alp.style.display==='block'&&!alp.contains(e.target)&&!alb.contains(e.target)&&!e.target.closest('[data-appnav]'))alp.style.display='none'});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')alp.style.display='none'});
 sb.addEventListener('click',function(){alp.style.display='none'});
-document.getElementById('logout').onclick=function(){sp.style.display='none';askExit(function(){clrSess();showLock('login')})};
+function doLogout(){sp.style.display='none';alp.style.display='none';askExit(function(){clrSess();showLock('login')})}
 
 var zoom=100,zoomAuto=true,ZK='ledger-zoom-v4',PZ=window.pharmacyZoom;
 function autoZoom(){if(window.innerWidth<=1100)return 95;var z=Math.min(window.innerWidth/1600,window.innerHeight/900);z=Math.max(.7,Math.min(.9,z));return Math.round(z*20)*5}
@@ -1572,7 +1579,11 @@ window.addEventListener('keydown',function(e){if(document.body.classList.contain
  else if(c&&k==='s'){e.preventDefault();if((entryOpen||editId)&&document.getElementById('fAmt'))saveAll()}
  else if(e.altKey&&'1234'.indexOf(e.key)>-1&&e.key){appNav({1:'home',2:'day',3:'sum',4:'close'}[e.key])}});
 function curTheme(){var t=document.documentElement.getAttribute('data-theme');return t==='dark'||t==='light'?t:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
-function setTheme(m){var r=document.documentElement;if(m==='auto'){r.removeAttribute('data-theme');try{localStorage.removeItem('ledger-theme')}catch(e){}}else{r.setAttribute('data-theme',m);try{localStorage.setItem('ledger-theme',m)}catch(e){}}thSync();renderPaletteGallery()}
+function syncNativeTheme(){try{var p=(typeof PALETTE!=='undefined'&&PALETTE)||localStorage.getItem('ledger-palette')||'violet-gold';
+ var m=localStorage.getItem('ledger-theme');m=(m==='light'||m==='dark')?m:'auto';
+ if(window.pharmacyTheme&&window.pharmacyTheme.save)window.pharmacyTheme.save(p,m);
+ if(window.PharmacyAndroidTheme&&window.PharmacyAndroidTheme.save)window.PharmacyAndroidTheme.save(p,m)}catch(e){}}
+function setTheme(m){var r=document.documentElement;if(m==='auto'){r.removeAttribute('data-theme');try{localStorage.removeItem('ledger-theme')}catch(e){}}else{r.setAttribute('data-theme',m);try{localStorage.setItem('ledger-theme',m)}catch(e){}}thSync();renderPaletteGallery();syncNativeTheme()}
 function thSync(){var sv=null;try{sv=localStorage.getItem('ledger-theme')}catch(e){}var cur=(sv==='light'||sv==='dark')?sv:'auto';document.querySelectorAll('#themeSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.th===cur)})}
 document.getElementById('themeSeg').onclick=function(e){var b=e.target.closest('[data-th]');if(b)setTheme(b.dataset.th)};
 /* ---- 10 ثيمات تدرجية كاملة (الأساسي بنفسجي ليلي وذهبي)، لكل ثيم نهاري وليلي.
@@ -1616,7 +1627,7 @@ function applyPalette(id,save){
  var t=themeById(id);PALETTE=t.id;
  document.documentElement.setAttribute('data-palette',t.id);
  if(save){try{localStorage.setItem('ledger-palette',t.id)}catch(e){}}
- renderPaletteGallery();return t}
+ renderPaletteGallery();syncNativeTheme();return t}
 function renderPaletteGallery(){
  var g=document.getElementById('paletteGallery');if(!g)return;
  var dark=curTheme()==='dark';
@@ -2175,7 +2186,7 @@ function tourSet(t){return function(){dclose();alp.style.display='none';setSnaps
   /* الضغط على «التالي» بيقفل الإعدادات (قفلة الضغط بره)، فبنفتحها تاني بعد ما الضغطة تخلص */
   setTimeout(function(){if(tourEl.style.display==='block')sp.style.display='block'},0)}}
 var TOUR=[
- ['#topbar','الشريط العلوي','على الكمبيوتر اسم الصيدلية في القائمة الجانبية، وعلى الموبايل فوق، والشريط العلوي أيقونات بس: بحث ومساعدة وإشعارات وإعدادات ومزامنة وخروج. أيقونة المزامنة فوق هي مكان حالة المزامنة الوحيد، والضغط عليها يحدّثها، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
+ ['#topbar','الشريط العلوي','على الكمبيوتر اسم الصيدلية في القائمة الجانبية، وعلى الموبايل فوق، والشريط العلوي أيقونات بس: بحث ومساعدة وإشعارات وإعدادات ومزامنة. تسجيل الخروج مكانه كارت الموظف تحت القائمة الجانبية على الكمبيوتر، ومن «المزيد» على الموبايل. أيقونة المزامنة فوق هي مكان حالة المزامنة الوحيد، والضغط عليها يحدّثها، واسم كل أيقونة يظهر لما تقف عليها.',tourHome],
  ['.homeGrid','كروت الرئيسية','إجمالي المديونية للموردين والمتأخرات وموردين أخرى وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة.',tourHome],
  ['#qaBar, #fabAdd','التسجيل السريع','أزرار «+ فاتورة» و«+ دفع» و«+ مرتجع» و«+ مورد جديد» يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت بيفتح نفس الاختيارات. تختار الحساب وتكتب التاريخ والمبلغ، والدفع والمرتجع بيتوزعوا على أقدم فاتورة أولًا مع تعديل يدوي.',tourHome],
  ['.mode-seg','مختصر / كل التفاصيل','المفتاح المنزلق ده واحد في الرئيسية والموردين وموردين أخرى وبيتحفظ اختيارك. «كل التفاصيل» في الرئيسية تزود ترتيب أكبر المديونات وأحدث الحركات، وفي الموردين تزود 4 أعمدة.',tourHome],
@@ -3009,6 +3020,7 @@ try{syncBoot()}catch(e){}
 render();
 try{usersAdopt();if(auth)usersPush()}catch(e){}
 if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
+(function(){var b=document.getElementById('bootSplash');if(b)b.remove()})();
 /* ===== hint bubble: anchored to its trigger, flipped to stay on screen, never drawn over the data ===== */
 (function(){
  var box=null,cur=null,GAP=7,PAD=8;
@@ -3080,7 +3092,7 @@ function appNav(k,e){
  if(k==='al'){closeSheet();alb.click();panelSync();return}
  if(k==='help'){closeSheet();document.getElementById('helpBtn').click();return}
  if(k==='search'){closeSheet();gSearch();return}
- if(k==='out'){closeSheet();document.getElementById('logout').click();return}
+ if(k==='out'){closeSheet();doLogout();return}
  if(k==='accs'){
   /* كمبيوتر: تبويبا الموردين/موردين أخرى تحت الحسابات (طافية في المصغّر) */
   if(window.innerWidth>1100){

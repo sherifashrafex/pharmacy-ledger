@@ -1,9 +1,14 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog, shell, screen } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, shell, screen, nativeTheme } = require('electron');
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 const path = require('path');
 const fs = require('fs');
 let win, splash;
+const { splashTheme } = require('./splash-themes');
+function themePath(){return path.join(app.getPath('userData'),'theme.json')}
+function savedTheme(){try{const t=JSON.parse(fs.readFileSync(themePath(),'utf8'));return t&&typeof t==='object'?t:{}}catch(e){return{}}}
+function resolvedSplash(){const t=savedTheme();const mode=t.mode==='light'||t.mode==='dark'?t.mode:(t.palette?(nativeTheme.shouldUseDarkColors?'dark':'light'):'dark');return splashTheme(t.palette||'violet-gold',mode)}
+ipcMain.handle('theme:save',(e,palette,mode)=>{try{const t=splashTheme(String(palette||''),mode==='light'?'light':'dark');const m=['light','dark','auto'].includes(mode)?mode:'auto';fs.mkdirSync(path.dirname(themePath()),{recursive:true});const tmp=themePath()+'.tmp';fs.writeFileSync(tmp,JSON.stringify({palette:t.id,mode:m}));fs.renameSync(tmp,themePath());return true}catch(x){return false}});
 const ICON = path.join(__dirname, 'icon.png');
 
 function cfgPath() { return path.join(app.getPath('userData'), 'backup-config.json'); }
@@ -489,15 +494,16 @@ function normalBounds(wa) {
   return { x: wa.x + Math.round((wa.width - W) / 2), y: wa.y + Math.round((wa.height - H) / 2), width: W, height: H };
 }
 function createSplash() {
+  const th = resolvedSplash();
   const b = screen.getPrimaryDisplay().bounds;
   splashAt = Date.now();
   splash = new BrowserWindow({
     x: b.x, y: b.y, width: b.width, height: b.height, frame: false, resizable: false, movable: false, skipTaskbar: true, alwaysOnTop: true, focusable: false,
-    backgroundColor: '#064e3b', icon: ICON,
+    backgroundColor: th.bg2, icon: ICON,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false }
   });
   splash.setMenuBarVisibility(false);
-  splash.loadFile(path.join(__dirname, 'splash.html'));
+  splash.loadFile(path.join(__dirname, 'splash.html'), { query: { palette: th.id, mode: th.mode } });
 }
 function closeSplash() { if (splash && !splash.isDestroyed()) splash.destroy(); splash = null; }
 let mainShown = false;
@@ -521,7 +527,7 @@ function createWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
   win = new BrowserWindow({
     ...normalBounds(wa), minWidth: Math.min(760, wa.width), minHeight: Math.min(520, wa.height),
-    title: 'دفتر الصيدلية', icon: ICON, autoHideMenuBar: true, show: false, backgroundColor: '#f7f5ef',
+    title: 'دفتر الصيدلية', icon: ICON, autoHideMenuBar: true, show: false, backgroundColor: resolvedSplash().bg2,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false }
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/wa\.me\/\d+/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
