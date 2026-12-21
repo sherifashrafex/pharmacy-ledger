@@ -53,7 +53,9 @@ window.PharmacyOps = (function () {
       Object.keys(nt).forEach(function (tid) {
         var t2 = nt[tid], t1 = pt[tid];
         if (!t1) { ops.push({ op: 'add', e: 'tx', a: id, r: tid, p: clone(t2) }); return; }
-        Object.keys(t2).forEach(function (f) {
+        var doneTx = {};
+        Object.keys(t2).concat(Object.keys(t1)).forEach(function (f) {
+          if (doneTx[f]) return; doneTx[f] = 1;
           if (same(t1[f], t2[f])) return;
           if (DELTA.tx[f] && num(t1[f]) && num(t2[f])) ops.push({ op: 'delta', e: 'tx', a: id, r: tid, f: f, o: clone(t1[f]), x: round(t2[f] - t1[f]) });
           else ops.push({ op: 'set', e: 'tx', a: id, r: tid, f: f, o: clone(t1[f]), n: clone(t2[f]) });
@@ -74,6 +76,21 @@ window.PharmacyOps = (function () {
     var pd = {};
     (prev.del || []).forEach(function (x) { pd[x] = 1; });
     (next.del || []).forEach(function (x) { if (!pd[x]) ops.push({ op: 'delmark', r: x }); });
+
+    /* تقفيل اليوم وسجل التدقيق: اتحاد بالمعرّف، بلا حذف وبلا تعارض يحتاج قرار.
+       سجل التقفيل يُرسل كاملًا عند أي تغيير، والتطبيق يختار الأعلى rev. */
+    (function () {
+      var p1 = {}, n1 = {};
+      list(prev.dayCloses).forEach(function (x) { if (x && x.day) p1[x.day] = x; });
+      list(next.dayCloses).forEach(function (x) { if (x && x.day) n1[x.day] = x; });
+      Object.keys(n1).forEach(function (k) {
+        if (!p1[k] || !same(p1[k], n1[k])) ops.push({ op: 'add', e: 'close', r: k, p: clone(n1[k]) });
+      });
+      var pa2 = {}, na2 = {};
+      list(prev.audit).forEach(function (x) { if (x && x.id) pa2[x.id] = x; });
+      list(next.audit).forEach(function (x) { if (x && x.id) na2[x.id] = x; });
+      Object.keys(na2).forEach(function (k) { if (!pa2[k]) ops.push({ op: 'add', e: 'audit', r: k, p: clone(na2[k]) }); });
+    })();
 
     ['grace', 'pname', 'logo', 'snooze', 'archive', 'users', 'settings'].forEach(function (f) {
       if (same(prev[f], next[f])) return;
@@ -156,6 +173,31 @@ window.PharmacyOps = (function () {
       if (o.op === 'delta') { if (deltaApplies(row[o.f], o, force)) { row[o.f] = round(row[o.f] + o.x); return true; } return false; }
       row[o.f] = o.n === undefined ? null : clone(o.n);
       return true;
+    }
+    if (o.e === 'close' || o.e === 'audit') {
+      var key2 = o.e === 'close' ? 'dayCloses' : 'audit';
+      doc[key2] = Array.isArray(doc[key2]) ? doc[key2] : [];
+      var at2 = -1;
+      for (i = 0; i < doc[key2].length; i++) {
+        var x2 = doc[key2][i] || {};
+        if ((o.e === 'close' ? x2.day : x2.id) === o.r) { at2 = i; break; }
+      }
+      if (o.op !== 'add' || !o.p) return false;
+      if (at2 < 0) { doc[key2].push(clone(o.p)); return true; }
+      if (o.e === 'audit') return false;   // موجود أصلًا: الاتحاد يكفي
+      var cur = doc[key2][at2], inc = o.p;
+      var cr = Number(cur.rev) || 0, ir = Number(inc.rev) || 0;
+      var win = ir > cr || (ir === cr && inc.status === 'closed' && cur.status !== 'closed');
+      /* تاريخ القفل/الفتح اتحاد حتى لو خسر السجل الوارد */
+      var hist = {}, merged = clone(win ? inc : cur);
+      [cur.history, inc.history].forEach(function (h) {
+        (Array.isArray(h) ? h : []).forEach(function (ev) { hist[JSON.stringify(ev)] = ev; });
+      });
+      var hk = Object.keys(hist);
+      if (hk.length) merged.history = hk.map(function (k) { return hist[k]; })
+        .sort(function (p, q) { return (p.at || 0) - (q.at || 0); }).slice(-50);
+      if (same(cur, merged)) return false;
+      doc[key2][at2] = merged; return true;
     }
     if (o.e === 'trash') {
       var key = 'trash';
@@ -241,7 +283,7 @@ window.PharmacyOps = (function () {
   }
 
   function entityMissing(doc, o) {
-    if (o.op === 'add' || o.op === 'del' || o.op === 'delmark' || o.e === 'doc' || o.e === 'trash') return false;
+    if (o.op === 'add' || o.op === 'del' || o.op === 'delmark' || o.e === 'doc' || o.e === 'trash' || o.e === 'close' || o.e === 'audit') return false;
     return currentValue(doc, { e: o.e, a: o.a, r: o.r }) === undefined;
   }
 

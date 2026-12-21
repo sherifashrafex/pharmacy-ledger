@@ -2352,3 +2352,103 @@ h1{font-size:20px}
 /* كارت الموظف بعد حذف صف المزامنة: اسم وإصدار وخروج بس، من غير فراغ */
 .railfoot{gap:8px}
 body.railmini .railfoot{gap:7px}
+
+/* ===== 1.2.0: دخول بالثيمات + تقفيل + صحة + توزيع + دقة كروت وعين ===== */
+/* علامة العين: هدف لمس 44، متوسطة بصريًا في الحقل بالظبط، والنص له مكانه */
+.pwrap{align-items:center}
+.pwrap>input{padding-left:56px!important}
+.peye{left:4px;top:50%;transform:translateY(-50%)!important;width:44px;height:44px;border-radius:10px}
+.peye svg{width:20px;height:20px}
+#lock .box .pwrap{margin-bottom:10px}
+#lock .box .pwrap>input{margin-bottom:0}
+.dbody .pwrap{margin-bottom:2px}
+.dbody .pwrap>input{margin-bottom:0}
+#setPanel .pwrap{margin-bottom:6px}
+#setPanel .pwrap>input{margin-bottom:0}
+/* صفحة الدخول تتغير حسب الثيم: الخلفية والكارت واللوجو من متغيرات الثيم */
+#lock{background:
+ radial-gradient(720px 420px at 85% -10%,rgba(var(--accent-rgb),.28),transparent 60%),
+ radial-gradient(640px 460px at 8% 110%,color-mix(in srgb,var(--purple2) 26%,transparent),transparent 62%),
+ linear-gradient(160deg,var(--bg),color-mix(in srgb,var(--purple2) 12%,var(--bg)))}
+#lock .box{background:linear-gradient(165deg,var(--card),color-mix(in srgb,var(--purple2) 5%,var(--card)));
+ border:1px solid var(--line2);max-height:calc(100dvh - 32px);overflow:auto}
+#lock .ulogo{background:linear-gradient(150deg,var(--rail1),var(--rail2));color:#fff;
+ box-shadow:0 12px 26px rgba(var(--shadow-rgb),.32)}
+#lock .ulogo svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#lock .ulogo svg .gold{stroke:var(--gold2)}
+.lthemes{margin:16px 0 4px;border-top:1px solid var(--line);padding-top:14px}
+.lt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.lt-head>span{font-size:13px;font-weight:800;color:var(--ink)}
+.lt-seg{flex:none}
+.lt-seg button{min-height:38px;padding:6px 12px;font-size:13px}
+.lt-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.ltheme{display:flex;flex-direction:column;gap:5px;align-items:stretch;padding:6px;min-height:44px;
+ background:var(--card);border:1.5px solid var(--line);border-radius:12px;color:var(--ink);box-shadow:none;text-align:center}
+.ltheme:hover{border-color:color-mix(in srgb,var(--purple2) 55%,var(--line));background:var(--hov);filter:none}
+.ltheme.on{border-color:var(--gold);box-shadow:0 0 0 2px rgba(var(--accent-rgb),.35)}
+.ltheme:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.lt-mini{display:flex;flex-direction:column;gap:3px;border-radius:8px;padding:5px;min-height:44px;justify-content:center}
+.lt-mini i{display:block;height:8px;border-radius:4px}
+.lt-mini b{display:block;font-size:10.5px;line-height:1.5;border-radius:5px;padding:1px 3px;white-space:nowrap;overflow:hidden}
+.lt-mini em{display:block;height:6px;width:55%;border-radius:3px;margin-inline:auto}
+.ltheme small{font-size:10.5px;line-height:1.45;color:var(--mute);font-weight:700;min-height:30px;
+ display:flex;align-items:flex-start;justify-content:center}
+.lt-note{display:block;margin-top:8px;font-size:11.5px;color:var(--mute);line-height:1.6;text-align:center}
+@media (max-width:520px){.lt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ltheme small{min-height:15px}}
+/* كروت متجاورة: نفس الارتفاع في الصف، محتوى لا يخرج، أرقام لا تنكسر */
+.stats{align-items:stretch}
+.stat{display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.stat b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat small{line-height:1.55}
+.hcard{overflow:hidden}
+.hcard b{overflow:hidden;text-overflow:ellipsis}
+.hcard small{line-height:1.55}
+.closeChecks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;align-items:stretch}
+.ccard{background:var(--card);border:1px solid var(--line2);border-radius:18px;box-shadow:var(--sh);padding:16px;min-width:0}
+.ccard h3{margin:0 0 8px;font-size:15px}
+.ccard p{margin:0 0 10px;line-height:1.8;color:var(--mute)}
+.ccard button{min-height:44px}
+.closeState{border-radius:14px;padding:13px 16px;line-height:1.85;border:1px solid var(--line2);background:var(--hov)}
+.closeState.isClosed{background:var(--al);border-color:color-mix(in srgb,var(--am) 40%,var(--line));color:var(--ink)}
+.healthList{margin:0;padding-inline-start:20px;line-height:1.9}
+.healthList .hb{color:var(--red)}
+.healthList .hw{color:var(--ink)}
+.healthOk{background:color-mix(in srgb,var(--g) 10%,var(--card));border:1px solid color-mix(in srgb,var(--g) 35%,var(--line));
+ border-radius:12px;padding:11px 14px;line-height:1.8}
+.okTxt{color:var(--g);font-weight:700}
+.allocInfo{display:block;font-size:12px;color:var(--mute);line-height:1.7;margin-top:2px;font-weight:400}
+.sensTag{background:var(--al);color:var(--am);border-radius:99px;padding:1px 8px;font-size:11px;font-weight:800;white-space:nowrap}
+.allocIn{text-align:center}
+@media (max-width:1100px){
+ .closeChecks{grid-template-columns:1fr}
+ .ccard button{min-height:48px}
+ .lt-seg button{min-height:44px}
+}
+@media print{.lthemes,.closeChecks .ccard button{display:none!important}}
+
+/* ===== إصلاحات تدقيق 1.2.0: أهداف لمس واتساق كروت ===== */
+@media(max-width:1100px){
+ .topbar .icon-btn,.topbar .ib{min-width:44px;min-height:44px}
+ #setClose{width:44px;height:44px;min-width:44px}
+ .modeSeg button{min-height:44px}
+ #setSearch{min-height:44px}
+ .hint{min-width:44px;min-height:44px}
+}
+.lt-mode button{white-space:nowrap}
+.ltheme small{font-size:11px;line-height:1.3;min-height:29px;display:flex;align-items:center;justify-content:center}
+.allocIn{width:150px;max-width:100%}
+@media(max-width:1100px){
+ .mode-seg button{min-height:44px}
+ .seg button{min-height:44px}
+ .bbtn{min-width:44px}
+}
+.ltheme{padding-inline:3px}
+.ltheme small{font-size:10.5px}
+@media(max-width:1100px){.bottomnav .bbtn{flex:1 1 0;min-width:44px}}
+.mode-seg button{padding-inline:10px}
+@media(max-width:1100px){.printMore{min-width:44px;width:44px}}
+#setPanel .pwrap{flex:1 1 auto;min-width:0}
+.peye{flex:none}
+.mode-seg button{gap:5px;padding-inline:8px}
+@media(max-width:1100px){.printActions>button.printMore{width:44px;min-width:44px}}
+#setPanel .peye{width:44px;height:44px;min-width:44px;min-height:44px}

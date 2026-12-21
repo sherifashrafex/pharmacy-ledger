@@ -65,7 +65,15 @@
   </div>
  </div>
  <button class="railbtn" data-appnav="day"><svg viewBox="0 0 24 24"><path d="M8 2v3M16 2v3"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg><span>حركة يوم</span></button>
- <button class="railbtn" data-appnav="sum"><svg viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>إجمالي المديونية</span></button>
+ <div class="railacc" id="railRep">
+  <button class="railbtn" data-appnav="reports" id="railRepBtn" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg><span>التقارير</span><svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+  <div class="railsub" id="railRepTabs" hidden>
+   <button type="button" data-reppage="sum"><span>إجمالي المديونية</span></button>
+   <button type="button" data-reppage="pr"><span>تقرير فترة</span></button>
+   <button type="button" data-reppage="fc"><span>توقع الدفعات</span></button>
+  </div>
+ </div>
+ <button class="railbtn" data-appnav="close"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="m9.5 16 2 2 3.5-3.5"/></svg><span>تقفيل اليوم</span></button>
  <button class="railbtn railtoggle" id="railToggle" type="button" aria-expanded="true" data-tip="تصغير القائمة"><svg viewBox="0 0 24 24"><path d="m11 17 5-5-5-5M18 17l5-5-5-5" transform="translate(-5 0)"/></svg><span>تصغير القائمة</span></button>
  <div class="railfoot"><div class="rf-user"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span id="railUser">@@APP_NAME@@</span></div><small>الإصدار <span class="num">@@APP_VERSION@@</span></small><button class="railout" data-appnav="out" type="button"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>خروج</span></button></div>
 </nav>
@@ -85,6 +93,7 @@
 <script>@@core/dates/dates.js@@</script>
 <script>@@core/accounts/accounts.js@@</script>
 <script>@@reports/reports.js@@</script>
+<script>@@core/integration/integration.js@@</script>
 <script>@@app-core.js@@</script>
 </body>
 </html>

@@ -21,6 +21,7 @@ MODULES = [
     ('core/dates/dates.js', 'core/dates/dates.js'),
     ('core/accounts/accounts.js', 'core/accounts/accounts.js'),
     ('reports/reports.js', 'reports/reports.js'),
+    ('core/integration/integration.js', 'core/integration/integration.js'),
     ('app-core.js', 'ui/app-core.js'),
 ]
 
