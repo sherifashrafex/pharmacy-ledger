@@ -1112,7 +1112,7 @@ function applyPerms(){var b=document.body;PERMS.forEach(function(x){b.classList.
  var c=document.getElementById('usrChip');if(!c)return;if(!auth){c.style.display='none';return}c.style.display='';
  c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):esc(auth&&auth.mname?auth.mname:'مدير الحسابات'))+'</span>';
  c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'مدير الحسابات: '+auth.user}
-function unlock(){try{navArm()}catch(e){}lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('ledger-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="ap"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStartQuiet()}catch(e){}}
+function unlock(){try{navArm()}catch(e){}lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('ledger-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="ap"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStartQuiet()}catch(e){}try{syncEarlyArm()}catch(e){}}
 var PK=null;
 function ini2(s){var w=String(s||'').trim().split(/\s+/)[0]||'';return w.slice(0,2)}
 function userList(){
@@ -1297,7 +1297,7 @@ lockEl.onclick=function(e){
  var pk=e.target.closest?e.target.closest('[data-pick]'):null;
  if(pk){PK=pk.getAttribute('data-pick');renderPw();return}
  var i=e.target.id;
- if(i==='lgo')submitLock();
+ if(i==='lgo'){try{syncEarlyAttempt('gesture')}catch(e){}submitLock();}
  else if(i==='lrec'){tries=0;lockUntil=0;lockN=0;lkSave();googleRecover()}
  else if(i==='lbk'){PK=null;renderPick()}
  else if(i==='lcan'||i==='lok')unlock()};
@@ -2285,6 +2285,10 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','التقارير: إجمالي المديونية'],['Alt + 4','تقفيل اليوم'],['Alt + →','رجوع للصفحة اللي قبلها'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'1.2.3',date:'22 ديسمبر 2026',summary:'على الموبايل، دخول Google بيتحاول وقت صفحة البدء عشان المزامنة تجهز من غير ما تدوس أيقونة المزامنة.',
+  minor:[
+  'أول ما تفتح البرنامج على الموبايل وتظهر صفحة البدء (Load)، البرنامج بيحاول يجدد دخول Google ويجهز المزامنة لوحده، من غير ما يعطّل الفتح.',
+  'لو Google احتاج لمسة، التجديد بيكمل تلقائيًا مع ضغطة «دخول» أو أول لمسة، ومش بيكرر شاشة Google.']},
  {v:'1.2.2',date:'22 ديسمبر 2026',summary:'موردين أخرى كل حركتها بتاريخ النهاردة، والموردون العاديون زي ما هما.',
   minor:[
   'فاتورة ومرتجع ودفع موردين أخرى بيتسجلوا بتاريخ النهاردة على طول، من غير تاريخ امبارح.',
@@ -2362,7 +2366,7 @@ function guideHtml(){var G=[
  ['التقارير وتوقع الدفعات','«التقارير» في القائمة الجانبية أو «المزيد» فيها إجمالي المديونية وتقرير فترة وتوقع الدفعات: المطلوب سداده للموردين خلال 7 أيام و30 يوم من مواعيد الاستحقاق، والمتأخر والرصيد السابق داخلين في الاتنين.'],
  ['سجل التدقيق وفحص الصحة','من الإعدادات ← البيانات: فحص صحة البيانات بيوريك أي مشكلة روابط أو تكرار أو أرقام أو تواريخ أو توزيع أو تقفيل أو مزامنة من غير إصلاح تلقائي، وسجل التدقيق (للمدير) بيوري مين عمل إيه ومتى وقبل وبعد.'],
  ['التحديثات','من الإعدادات ← حول البرنامج تقدر تفحص التحديثات. التحديث يدوي دايمًا وبعد نسخة احتياطية، ومفيش تحديث صامت.'],
- ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وبتتزامن على Google Drive بتاعك في مجلد «دفتر الصيدلية — مزامنة» بسجل عمليات لكل جهاز وملف بيانات مرآة ونسخ احتياطية — مفيش سيرفر تاني للبرنامج. وعلى نسخة الكمبيوتر فيه نسخ احتياطية على الجهاز نفسه في مجلد PharmacyBackups جوه Documents. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع.'],
+ ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وبتتزامن على Google Drive بتاعك في مجلد «دفتر الصيدلية — مزامنة» بسجل عمليات لكل جهاز وملف بيانات مرآة ونسخ احتياطية — مفيش سيرفر تاني للبرنامج. وعلى نسخة الكمبيوتر فيه نسخ احتياطية على الجهاز نفسه في مجلد PharmacyBackups جوه Documents. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع. على الموبايل، لو المزامنة مفعلة ومتصلة بحساب Google ودخوله انتهى، البرنامج بيحاول يجدد الدخول وقت صفحة البدء من غير ما يعطّل الفتح؛ ولو Google منع النافذة من غير لمسة، بيحاول مرة واحدة مع ضغطة «دخول» أو أول لمسة لو تسجيل الدخول محفوظ.'],
  ['إقفال السنة','في أول السنة، من الإعدادات ← منطقة الخطر ← إقفال سنة (بكلمة سر المدير). البرنامج بيرحّل رصيد كل حساب، وبينقل حركات السنة القديمة للأرشيف، وتقدر تشوفها في أي وقت من «أرشيف السنين» في تبويب البيانات.']];
  return '<div class="page guide"><div class="card"><div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">دليل استخدام البرنامج</h1><div style="display:flex;gap:8px"><button class="sec" data-home="1">رجوع</button>'+printMenu('pagePrint')+'</div></div><h1 class="pr">دليل استخدام برنامج @@APP_NAME@@</h1>'+G.map(function(g,i){return '<section><h2><span class="num">'+(i+1)+'</span>. '+g[0]+'</h2><p>'+g[1]+'</p></section>'}).join('')+'</div>'}
 
@@ -2523,6 +2527,7 @@ var SYNC_ON_KEY='ledger-sync-on',SYNC_STATE_KEY='ledger-sync-state',SYNC_DEV_KEY
 var syncCfg=(window.PHARMACY_SYNC_CONFIG||{}),syncBridge=window.pharmacySync||null;
 var syncGoogle=(syncCfg.provider==='google'),syncLabel='Google Drive';
 var syncEngine=null,syncAuth=null,syncStatus={phase:'off'},syncAccount=null,syncAnnounced='';
+var syncEarly={load:false,gesture:false,pending:null,done:false,armed:false};
 
 function syncTouch(){if(syncEngine)try{syncEngine.touch()}catch(e){}}
 function syncSerialize(){var o={};Object.keys(db).forEach(function(k){if(k!=='sel')o[k]=db[k]});return JSON.stringify(o)}
@@ -2721,7 +2726,7 @@ function syncAccountNow(){
 function syncTokenFresh(){
  try{var t=JSON.parse(localStorage.getItem('ledger-sync-tokens')||'null');return !!(t&&t.expires_at&&t.expires_at>Date.now())}catch(e){return false}
 }
-/* مفيش طلب توكن من غير لمسة صريحة: الزرار اللي بيجدد الدخول هو «مزامنة الآن» أو ⟳. */
+/* طلب التوكن العادي محتاج لمسة صريحة؛ الاستثناء الوحيد محاولة Load المبكرة. */
 function syncArmGesture(){return false}
 function syncGesture(){
  try{
@@ -2732,13 +2737,67 @@ function syncGesture(){
  }catch(e){}
 }
 function syncGestureOff(){try{if(syncAuth){syncAuth._gesture=false;if(syncGesture._t)clearTimeout(syncGesture._t)}}catch(e){}}
-/* تجديد صامت للتوكن من غير لمسة: نفس الطلب اللي جوجل بترجّعه صامت طول ما الجلسة شغالة. */
-function syncTrySilent(){
- return new Promise(function(res){
-  var a=null;try{a=syncMakeAuth()}catch(x){}
-  if(!a||!a.silent)return res(false);
-  try{a.silent().then(function(t){res(!!t)}).catch(function(){res(false)})}catch(e){res(false)}
+/* تجديد Google المبكر وقت Load (طلب شريف): محاولة واحدة أثناء صفحة البدء،
+   ولو Google منع النافذة من غير لمسة، محاولة أخيرة واحدة مع ضغطة «دخول»
+   أو أول لمسة لو الدخول محفوظ. مفيش انتظار: الفتح بيكمل سواء نجحت أو فشلت،
+   والمزامنة نفسها ما بتبدأش غير بعد فك قفل البرنامج زي ما هي.
+   التجديد لحساب متصل أصلًا بس؛ الاتصال الجديد وقطع الاتصال للمدير من الإعدادات. */
+function syncEarlyEligible(){
+ if(syncBridge||!syncGoogle||!syncIsConfigured()||!syncIsOn()||syncTokenFresh())return false;
+ try{return !!syncMakeAuth().account()}catch(e){return false}
+}
+function syncEarlyFinish(ok){
+ if(ok){
+  syncEarly.done=true;
+  try{syncAccount=syncMakeAuth().account()||syncAccount}catch(e){}
+  if(!document.body.classList.contains('locked')){try{syncStartQuiet()}catch(e){}}
+ }else if(!document.body.classList.contains('locked')){
+  try{syncEarlyArm()}catch(e){}
+ }
+ try{syRender();syncChip()}catch(e){}
+}
+function syncEarlyAttempt(source){
+ if(syncEarly.done||syncTokenFresh()){syncEarly.done=true;return Promise.resolve(true)}
+ if(source==='load'){if(syncEarly.load)return syncEarly.pending||Promise.resolve(false)}
+ else if(syncEarly.gesture)return syncEarly.pending||Promise.resolve(false);
+ if(!syncEarlyEligible())return Promise.resolve(false);
+ if(source==='load')syncEarly.load=true;
+ else{syncEarly.gesture=true;syncGesture()}
+ if(syncEarly.pending)return syncEarly.pending;
+ var raw;
+ try{raw=Promise.resolve(syncMakeAuth().silent(source==='load'))}
+ catch(e){raw=Promise.resolve(null)}
+ var settled=raw.then(function(t){
+   var ok=!!t&&syncTokenFresh();
+   if(syncEarly.pending===settled||syncEarly.pending===timed)syncEarly.pending=null;
+   syncEarlyFinish(ok);
+   return ok;
+ }).catch(function(){
+   if(syncEarly.pending===settled||syncEarly.pending===timed)syncEarly.pending=null;
+   syncEarlyFinish(false);
+   return false;
  });
+ /* لو GIS علّق (نافذة ممنوعة أو شبكة بطيئة) ما نحبسش محاولة اللمسة وراه:
+    بعد 10 ثواني بنعتبر محاولة Load ما خلصتش، والطلب الأصلي لو نجح بعدها
+    بيكمّل لوحده من غير نافذة تانية (GisAuth بيشارك نفس الطلب). */
+ var timed=source==='load'
+  ?Promise.race([settled,new Promise(function(res){setTimeout(function(){res(false)},10000)})])
+     .then(function(ok){if(syncEarly.pending===timed)syncEarly.pending=null;return ok})
+  :settled;
+ syncEarly.pending=timed;
+ return timed;
+}
+function syncEarlyArm(){
+ if(syncEarly.armed||syncEarly.done||syncEarly.gesture||!syncEarlyEligible())return;
+ syncEarly.armed=true;
+ var h=function(){
+  document.removeEventListener('pointerdown',h,true);
+  document.removeEventListener('keydown',h,true);
+  syncEarly.armed=false;
+  try{syncEarlyAttempt('gesture')}catch(e){}
+ };
+ document.addEventListener('pointerdown',h,true);
+ document.addEventListener('keydown',h,true);
 }
 function syncStartQuiet(){
  if(!syncIsConfigured()||!syncIsOn()){syRender();return Promise.resolve(false)}
@@ -2748,8 +2807,9 @@ function syncStartQuiet(){
   if(!syncStatus||syncStatus.phase==='off')syncStatus={phase:'idle'};
   /* الكمبيوتر (bridge) مالوش نوافذ، وكذلك مزامنة مايكروسوفت: بيبدأوا على طول. */
   if(syncBridge||!syncGoogle||syncTokenFresh())return syncStart();
-  /* على الموبايل التوكن بيموت كل ساعة، ومفيش تجديد من غير لمسة: بنقول «محتاج دخول»
-     وبنستنى «مزامنة الآن» بدل ما نفتح نافذة دخول جوجل لوحدنا مع كل محاولة. */
+  /* على الموبايل التوكن بيموت كل ساعة: التجديد المبكر وقت Load/أول لمسة
+     بيحصل في syncEarlyAttempt، ولو فشل بنقول «محتاج دخول» والمحرك بيستنى
+     من غير ما يفتح نافذة Google من محاولات المزامنة الدورية. */
   syncStatus={phase:'auth',code:'auth',error:'',lastResult:'none',pending:false};
   var e=syncBuild();if(!e)return false;
   e.enabled=true;syRender();syncChip();
@@ -3045,7 +3105,7 @@ function syncBoot(){
  var ttl=document.getElementById('syTitle'),c=document.getElementById('syConnect'),nt=document.getElementById('syNote');
  if(ttl)ttl.textContent='مزامنة Google Drive';
  if(c){c.onclick=syncConnect;c.textContent='الاتصال بحساب '+(syncGoogle?'Google':'Microsoft')}
- if(nt)nt.textContent='الملف بيتحفظ جوه Google Drive في مجلد «@@APP_NAME@@». البرنامج بيشوف بس الملفات اللي عملها بنفسه.';
+ if(nt)nt.textContent='الملف بيتحفظ جوه Google Drive في مجلد «@@APP_NAME@@». البرنامج بيشوف بس الملفات اللي عملها بنفسه. على الموبايل، لو دخول Google انتهى والمزامنة مفعلة، التجديد بيتحاول وقت صفحة البدء، ولو احتاج لمسة بيحصل مع «دخول» أو أول لمسة.';
  var s=document.getElementById('syOn');if(s)s.onchange=function(){
   if(s.checked){syncSetOn(true);syncGesture();syncStart().then(function(ok){if(!ok)syRender()})}
   else{syncSetOn(false);if(syncEngine)syncEngine.setEnabled(false);syRender()}
@@ -3053,6 +3113,8 @@ function syncBoot(){
  var n=document.getElementById('syNow');if(n)n.onclick=syncNow;
  var rf=document.getElementById('syncRefresh');if(rf)rf.onclick=syncRefreshNow;
  var o=document.getElementById('syOff');if(o)o.onclick=syncDisconnect;
+ /* أثناء صفحة Load وقبل إخفائها، من غير انتظار النتيجة. */
+ try{syncEarlyAttempt('load')}catch(e){}
  syRender();
  if(!syncBridge&&window.PharmacySync&&syncIsConfigured()){
   if(syncGoogle)return;

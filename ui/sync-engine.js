@@ -1565,7 +1565,11 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
       if (root.google && root.google.accounts && root.google.accounts.oauth2) return resolve();
       if (!root.document) return reject(SyncError('auth', 'no browser'));
       var existing = root.document.querySelector('script[data-gis]');
-      if (existing) { existing.addEventListener('load', function () { resolve(); }); return; }
+      if (existing) {
+        existing.addEventListener('load', function () { resolve(); });
+        existing.addEventListener('error', function () { reject(SyncError('auth', 'could not load Google sign-in')); });
+        return;
+      }
       var s = root.document.createElement('script');
       s.src = self.script; s.async = true; s.setAttribute('data-gis', '1');
       s.onload = function () { resolve(); };
@@ -1575,8 +1579,11 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
   };
 
   GisAuth.prototype._request = async function (prompt) {
-    await this._load();
+    /* طلب واحد بس في نفس الوقت: محاولة Load ولمسة الدخول ما يفتحوش نافذتين Google. */
+    if (this._pending) return this._pending;
     var self = this;
+    this._pending = (async function () {
+    await self._load();
     return new Promise(function (resolve, reject) {
       var hint = null;
       try { var t0 = self._read(); hint = (t0 && t0.account && t0.account.email) || null; } catch (e) { hint = null; }
@@ -1595,6 +1602,9 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
       try { client.requestAccessToken({ prompt: prompt || '' }); }
       catch (e) { reject(e); }
     });
+    })();
+    try { return await this._pending; }
+    finally { this._pending = null; }
   };
 
   GisAuth.prototype._read = function () {
@@ -1638,18 +1648,20 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
   GisAuth.prototype.token = async function (force) {
     var t = this._read();
     if (!force && t && t.expires_at && t.expires_at > Date.now()) return t.access_token;
-    /* Never from a timer or a page load: when Google needs a person, it opens a login
-       window, and that is only fair as an answer to a tap the person made. */
-    if (!this._gesture) throw SyncError('auth', 'محتاج تدوس «مزامنة الآن» عشان تجدد الدخول');
+    /* التجديد المبكر وقت Load بيعدي من silent(true) بس؛ أي طلب عادي من المحرك
+       لسه محتاج لمسة، عشان نافذة Google ما تفتحش من مؤقّت أو محاولة مزامنة. */
+    if (!this._gesture) throw SyncError('auth', 'محتاج لمسة عشان تجدد دخول Google');
     var r = await this._request('');                       // silent when his Google session is live
     return (await this._save(r, t)).access_token;
   };
 
   /* تجديد صامت: بيرجّع توكن جديد لو Google مش محتاج يسأل، وغير كده null بدل ما يرمي */
-  GisAuth.prototype.silent = async function () {
+  /* early=true هي محاولة Load الوحيدة اللي شريف طلبها مع فتح البرنامج؛
+     غيرها التجديد الصامت محتاج لمسة حقيقية. */
+  GisAuth.prototype.silent = async function (early) {
     var t = this._read();
     if (t && t.expires_at && t.expires_at > Date.now()) return t.access_token;
-    if (!this._gesture) return null;                       // no tap behind it: do not ask Google
+    if (!this._gesture && !early) return null;
     try { var r = await this._request(''); return (await this._save(r, t)).access_token; }
     catch (e) { return null; }
   };

@@ -24,7 +24,7 @@ const seed=`<script>(function(){var q=new URLSearchParams(location.search);
  localStorage.setItem('ledger-accounts-v1',JSON.stringify({sel:null,grace:7,pname:'صيدلية تجريبية',accounts:accs,trash:[],del:[],log:[],dayCloses:[],audit:[]}));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','1.2.2');localStorage.setItem('ledger-zoom-v4','100');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','1.2.3');localStorage.setItem('ledger-zoom-v4','100');
  localStorage.setItem('ledger-theme',q.get('theme')||'dark');localStorage.removeItem('ledger-palette');
  localStorage.setItem('ledger-rail-mini',q.get('mini')==='1'?'1':'0');
  window.__PHARMACY_TEST__=1})();</script>`;
