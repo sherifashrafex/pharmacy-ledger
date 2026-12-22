@@ -215,7 +215,7 @@ states.push(
   { name: 'emp-home-mobile', q: 'seed=emp&theme=light', w: 390, h: 844 },
   { name: 'emp-close-desktop', q: 'seed=emp&theme=light', w: 1440, h: 900, act: NAV('close') },
   { name: 'supplier-entry-pay-desktop', q: 'theme=light', w: 1440, h: 900, act: SUP + `;setTimeout(()=>document.querySelector('[data-entrytype="pay"]').click(),220)` },
-  { name: 'supplier-docs-mobile', q: 'theme=light', w: 390, h: 844, act: SUP + `;setTimeout(()=>document.querySelector('[data-tab="docs"]').click(),220)` },
+  { name: 'supplier-invoices-mobile', q: 'theme=light', w: 390, h: 844, act: SUP + `;setTimeout(()=>var f=document.querySelector('#aFilter');f.value='inv';f.dispatchEvent(new Event('change',{bubbles:true})),220)` },
   { name: 'supplier-monthly-desktop', q: 'theme=dark', w: 1280, h: 800, act: SUP + `;setTimeout(()=>document.querySelector('[data-tab="mo"]').click(),220)` },
   { name: 'day-oth-mobile', q: 'theme=light', w: 390, h: 844, act: NAV('day') + `;setTimeout(()=>{const k=document.querySelector('#dKind');k.value='oth';k.dispatchEvent(new Event('change',{bubbles:true}))},160)` },
 );
