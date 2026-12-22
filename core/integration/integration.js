@@ -55,14 +55,15 @@
   /* ---------- يوم الشغل والتقفيل ---------- */
 
   /* يوم الشغل الذي تنتمي له الحركة، بنفس منطق الكروت وحركة يوم:
-     فاتورة عادية date+1، مستثناة invToday في date، مرتجع date+1 حتى
-     للمستثناة، دفع date. الرصيد السابق والمحتاج مراجعة وغير الصالح بلا يوم. */
+     للموردين فاتورة عادية date+1، مستثناة invToday في date، مرتجع date+1 حتى
+     للمستثناة، دفع date. موردين أخرى كل حركتها في date. الرصيد السابق
+     والمحتاج مراجعة وغير الصالح بلا يوم. */
   function txWorkday(account, tx) {
     if (!isObj(tx) || tx.dateReview || !Dates.okDate(tx.date)) return null;
+    if (tx.type !== 'inv' && tx.type !== 'ret' && tx.type !== 'pay') return null;
+    if ((account && account.kind === 'oth') || tx.type === 'pay') return tx.date;
     if (tx.type === 'inv') return account && account.invToday ? tx.date : Dates.addDays(tx.date, 1);
-    if (tx.type === 'ret') return Dates.addDays(tx.date, 1);
-    if (tx.type === 'pay') return tx.date;
-    return null;
+    return Dates.addDays(tx.date, 1);
   }
   function closeList(db) { return db && Array.isArray(db.dayCloses) ? db.dayCloses : []; }
   function revOf(rec) { var n = Number(rec && rec.rev); return isFinite(n) ? n : 0; }

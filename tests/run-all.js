@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 1.2.1', cfg.version, '1.2.1');
+eq('version 1.2.2', cfg.version, '1.2.2');
 ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
   cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
 const syncCfgTxt = fs.readFileSync(__dirname + '/../ui/sync-config.js', 'utf8');
@@ -34,6 +34,9 @@ eq('ret yesterday', Dates.entryDate('ret', {}, T), '2026-12-20');
 eq('invToday inv today', Dates.entryDate('inv', { invToday: true }, T), T);
 eq('invToday ret yesterday', Dates.entryDate('ret', { invToday: true }, T), '2026-12-20');
 eq('invToday pay today', Dates.entryDate('pay', { invToday: true }, T), T);
+eq('oth inv today', Dates.entryDate('inv', { kind: 'oth' }, T), T);
+eq('oth ret today', Dates.entryDate('ret', { kind: 'oth' }, T), T);
+eq('oth pay today', Dates.entryDate('pay', { kind: 'oth' }, T), T);
 
 // ---- إدخال التاريخ الخاص بصيغه ----
 eq('parse 20', Dates.parseEntryDate('20', T), '2026-12-20');
@@ -77,6 +80,29 @@ eq('dash pay today', [dash.pay, dash.payN], [60, 1]);
 eq('dash ret yesterday only', [dash.ret, dash.retN], [30, 2]);
 const dayRows = Dates.dayTransactions(accs, T);
 ok('day rows carry own date', dayRows.every(r => r.date === r.tx.date));
+
+// ---- مثال شريف الصريح: يوم شغل 22، موردين أخرى طبيعي بتاريخ النهاردة ----
+const othExample = [
+  { id: 'n22', name: 'مورد عادي', tx: [
+    { id: 'n-inv21', ts: 1, type: 'inv', date: '2026-12-21', amount: 100 },
+    { id: 'n-ret21', ts: 2, type: 'ret', date: '2026-12-21', amount: 10 },
+    { id: 'n-pay22', ts: 3, type: 'pay', date: '2026-12-22', amount: 60 } ] },
+  { id: 'x22', name: 'مستثناة', invToday: true, tx: [
+    { id: 'x-inv22', ts: 1, type: 'inv', date: '2026-12-22', amount: 200 },
+    { id: 'x-ret21', ts: 2, type: 'ret', date: '2026-12-21', amount: 20 } ] },
+  { id: 'o22', name: 'مورد أخرى', kind: 'oth', tx: [
+    { id: 'o-inv21', ts: 1, type: 'inv', date: '2026-12-21', amount: 1000 },
+    { id: 'o-ret21', ts: 2, type: 'ret', date: '2026-12-21', amount: 100 },
+    { id: 'o-inv22', ts: 3, type: 'inv', date: '2026-12-22', amount: 300 },
+    { id: 'o-ret22', ts: 4, type: 'ret', date: '2026-12-22', amount: 30 },
+    { id: 'o-pay22', ts: 5, type: 'pay', date: '2026-12-22', amount: 70 } ] }
+];
+eq('workday 22 exact rows', Dates.dayTransactions(othExample, '2026-12-22').map(r => r.tx.id).sort(),
+  ['n-inv21', 'n-pay22', 'n-ret21', 'o-inv22', 'o-pay22', 'o-ret22', 'x-inv22', 'x-ret21']);
+eq('oth 21 rows belong to 21 only', Dates.dayTransactions(othExample, '2026-12-21').map(r => r.tx.id).sort(),
+  ['o-inv21', 'o-ret21']);
+eq('oth excluded from home dash', Dates.dashToday(othExample, '2026-12-22'),
+  { inv: 300, invN: 2, pay: 60, payN: 1, ret: 30, retN: 2 });
 
 // ---- أرصدة وحركة مستقبلية/مراجعة ----
 const bal = { id: 'b', name: 'ب', tx: [
@@ -343,7 +369,7 @@ ok('alerts two kinds only', appCore.includes('entryAlertDue') && appCore.include
   !appCore.includes('يجب دفعه خلال يومين') && !/function alertData[\s\S]{0,600}arrears/.test(appCore));
 ok('debtLimit survives cleanAcc', appCore.includes('o.debtLimit=r2(dl)'));
 ok('settings syncs', syncOps.includes("'settings'"));
-ok('whats-new ledger versions only', appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
+ok('whats-new ledger versions only', appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
 ok('no top5 chart', !appCore.includes('chartHtml') && appCore.includes('monthChart'));
 ok('mode seg shared', appCore.includes('mode-seg') && appCore.includes("'+2'") && appCore.includes("'+4'"));
 

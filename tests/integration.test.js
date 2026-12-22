@@ -23,11 +23,16 @@ function countCode(result, code) { return codes(result).filter(c => c === code).
 /* ---------- يوم الشغل: مستثناة ومرتجع ---------- */
 const normal = { id: 'a1', name: 'عادي', tx: [] };
 const todayAcc = { id: 'a2', name: 'مستثنى', invToday: true, tx: [] };
+const othDateAcc = { id: 'a3', name: 'مورد أخرى', kind: 'oth', tx: [] };
 eq(I.txWorkday(normal, { type: 'inv', date: '2026-12-20' }), '2026-12-21', 'فاتورة عادية ليوم الشغل التالي');
 eq(I.txWorkday(todayAcc, { type: 'inv', date: '2026-12-21' }), '2026-12-21', 'فاتورة مستثناة في نفس اليوم');
 eq(I.txWorkday(todayAcc, { type: 'ret', date: '2026-12-20' }), '2026-12-21', 'مرتجع مستثناة زي الكل date+1');
 eq(I.txWorkday(normal, { type: 'ret', date: '2026-12-20' }), '2026-12-21', 'مرتجع عادي date+1');
 eq(I.txWorkday(normal, { type: 'pay', date: '2026-12-21' }), '2026-12-21', 'دفع في نفس اليوم');
+eq(I.txWorkday(othDateAcc, { type: 'inv', date: '2026-12-22' }), '2026-12-22', 'فاتورة موردين أخرى في نفس اليوم');
+eq(I.txWorkday(othDateAcc, { type: 'ret', date: '2026-12-22' }), '2026-12-22', 'مرتجع موردين أخرى في نفس اليوم');
+eq(I.txWorkday(othDateAcc, { type: 'pay', date: '2026-12-22' }), '2026-12-22', 'دفع موردين أخرى في نفس اليوم');
+eq(I.txWorkday(othDateAcc, { type: 'inv', date: '2026-12-21' }), '2026-12-21', 'فاتورة موردين أخرى قديمة تفضل ليومها');
 eq(I.txWorkday(normal, { type: 'open', date: '2026-12-01' }), null, 'رصيد سابق بلا يوم شغل');
 eq(I.txWorkday(normal, { type: 'inv', date: '2026-12-20', dateReview: true }), null, 'محتاج مراجعة بلا يوم');
 eq(I.txWorkday(normal, { type: 'inv', date: '2026-02-30' }), null, 'تاريخ غير صالح بلا يوم');
@@ -49,6 +54,8 @@ ok(again === rec1 && rec1.closedAt === 1000 && rec1.rev === 1 && db.dayCloses.le
 eq(I.canMutateTx(db, normal, { type: 'inv', date: '2026-12-19' }), { ok: false, day: '2026-12-20', reason: 'closed' },
   'فاتورة يومها المقفول ممنوعة');
 eq(I.canMutateTx(db, todayAcc, { type: 'inv', date: '2026-12-20' }).ok, false, 'فاتورة مستثناة في يوم مقفول ممنوعة');
+eq(I.canMutateTx(db, othDateAcc, { type: 'inv', date: '2026-12-20' }).ok, false, 'فاتورة موردين أخرى في يومها المقفول ممنوعة');
+eq(I.canMutateTx(db, othDateAcc, { type: 'ret', date: '2026-12-19' }).ok, true, 'مرتجع موردين أخرى قبل اليوم المقفول مسموح');
 eq(I.canMutateTx(db, normal, { type: 'pay', date: '2026-12-21' }), { ok: true, day: '2026-12-21', reason: '' },
   'دفع في يوم مفتوح مسموح');
 eq(I.canMutateTx(db, normal, { type: 'open', date: '2026-12-20' }).ok, true, 'رصيد سابق بره قفل اليوم');

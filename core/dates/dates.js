@@ -1,6 +1,7 @@
-/* قواعد التواريخ الخاصة — نفس سلوك البرنامج القديم بالحرف، منطق نقي قابل للاختبار.
-   الدفع النهاردة، الفاتورة والمرتجع امبارح، والمورد المستثنى invToday فواتيره النهاردة
-   ومرتجعه امبارح زي الكل. يوم الشغل D: عادية ومرتجعات D-1، مستثناة ودفع D. */
+/* قواعد التواريخ الخاصة، منطق نقي قابل للاختبار.
+   الموردون: الدفع النهاردة، الفاتورة والمرتجع امبارح، والمستثنى invToday فواتيره
+   النهاردة ومرتجعه امبارح. موردين أخرى طبيعي خالص: كل حركتها بتاريخ يوم الشغل.
+   يوم الشغل D للموردين: عادية ومرتجعات D-1، مستثناة ودفع D؛ ولأخرى: الكل D. */
 (function (root) {
   function dig(v) {
     return String(v == null ? '' : v)
@@ -46,17 +47,18 @@
     } else return v;
     return mk(y, m, d) || v;
   }
+  function isOther(account) { return !!account && account.kind === 'oth'; }
   function entryDate(type, account, ref) {
     var td = ref || ymd(new Date());
-    return (type === 'pay' || (type === 'inv' && account && account.invToday)) ? td : addDays(td, -1);
+    return (isOther(account) || type === 'pay' || (type === 'inv' && account && account.invToday)) ? td : addDays(td, -1);
   }
   function pastDate(d, ref) { return okDate(d) && d <= (ref || ymd(new Date())); }
   /* تاريخ الحركة المطلوب عشان تظهر في يوم الشغل workday، أو null لو النوع بره اليوم */
   function workdayTxDate(type, account, workday) {
+    if (type !== 'inv' && type !== 'ret' && type !== 'pay') return null;
+    if (isOther(account) || type === 'pay') return workday;
     if (type === 'inv') return account && account.invToday ? workday : addDays(workday, -1);
-    if (type === 'ret') return addDays(workday, -1);
-    if (type === 'pay') return workday;
-    return null;
+    return addDays(workday, -1);
   }
   function postedTx(account, cutoff) {
     return (account.tx || []).filter(function (t) { return !t.dateReview && t.date <= cutoff; });

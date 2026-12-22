@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.1. بلا مزامنة وبلا بيانات حقيقية."""
+"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.2. بلا مزامنة وبلا بيانات حقيقية."""
 import pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED = """<script>
@@ -27,7 +27,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.1');
+ localStorage.setItem('ledger-seen-ver','1.2.2');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;
@@ -72,6 +72,27 @@ var steps=[
   ok('ret alloc dialog',!!$('.allocIn'));dlgBtn('حفظ بالتوزيع').click();
   ok('return saved',acc('s1').tx.length===before+1)},
  function(){ok('remaining shown',document.body.textContent.indexOf('المتبقي')>-1||document.body.textContent.indexOf('موزع على')>-1)},
+ function(){nav('accs');var b=$('[data-accpage="ot"]');
+  if(b)b.click();else{var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='ot'})[0];if(s)s.click()}},
+ function(){var t=$('[data-htab="ot"]');if(t&&!$('#hb tr[data-id="o1"]'))t.click();
+  var row=$('#hb tr[data-id="o1"]');ok('oth row',!!row);if(row)row.click();
+  var d=new Date();if(d.getHours()*60+d.getMinutes()<120)d.setDate(d.getDate()-1);
+  window.__wd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  ok('oth account open',!!$('.accActs'))},
+ function(){$('[data-entrytype=inv]').click();ok('oth inv date today',$('#fDate').value===window.__wd);
+  $('[data-entrytype=ret]').click();ok('oth ret date today',$('#fDate').value===window.__wd);
+  $('[data-entrytype=pay]').click();ok('oth pay date today',$('#fDate').value===window.__wd)},
+ function(){var qb=$$('button').filter(function(x){return x.textContent.indexOf('إدخال سريع')>-1})[0];ok('oth bulk button',!!qb);if(qb)qb.click();
+  ok('oth bulk inv date today',!!$('#qDate')&&$('#qDate').value===window.__wd);
+  var qt=$('#qType');qt.value='ret';qt.dispatchEvent(new Event('change',{bubbles:true}));
+  ok('oth bulk ret date today',$('#qDate').value===window.__wd);
+  qt.value='pay';qt.dispatchEvent(new Event('change',{bubbles:true}));
+  ok('oth bulk pay date today',$('#qDate').value===window.__wd);
+  var qc=$('#qClose');if(qc)qc.click()},
+ function(){nav('home');$('[data-qt="inv"]').click();ok('quick dialog for oth date',!!$('#qtAcc'));
+  $('#qtAcc').value='o1';$('#qtAcc').dispatchEvent(new Event('change',{bubbles:true}));
+  ok('oth quick inv date today',$('#qtDate').value===window.__wd);
+  var cb=dlgBtn('إلغاء');if(cb)cb.click()},
  function(){nav('day');ok('day page',document.body.textContent.indexOf('حركة يوم')>-1);ok('day kind filter',!!$('#dKind'));
   var k=$('#dKind');k.value='oth';k.dispatchEvent(new Event('change',{bubbles:true}));
   k.value='';k.dispatchEvent(new Event('change',{bubbles:true}));ok('day scope back',true)},
@@ -112,7 +133,7 @@ var steps=[
  function(){document.getElementById('helpBtn').click();
   ok('help dialog',document.body.textContent.indexOf('إيه الجديد')>-1);
   var nb=$$('.hlist button').filter(function(x){return x.textContent.indexOf('إيه الجديد')>-1})[0];if(nb)nb.click();
-  ok('whats new 1.2.1',document.body.textContent.indexOf('1.2.1')>-1&&document.body.textContent.indexOf('زر رجوع')>-1);
+  ok('whats new 1.2.2',document.body.textContent.indexOf('1.2.2')>-1&&document.body.textContent.indexOf('موردين أخرى')>-1);
   var cb=dlgBtn('تمام');if(cb)cb.click()},
  function(){ok('no topbar logout',!document.getElementById('logout'));var lo=innerWidth<=1100?null:document.querySelector('.railout');if(lo)lo.click();else{nav('more');var o=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='out'})[0];if(o)o.click()} 
   var go=$$('.dbtn button').filter(function(x){return /خروج|تأكيد|نعم/.test(x.textContent)})[0];
