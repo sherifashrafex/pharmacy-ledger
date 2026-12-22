@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 1.2.4', cfg.version, '1.2.4');
+eq('version 1.2.5', cfg.version, '1.2.5');
 ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
   cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
 const syncCfgTxt = fs.readFileSync(__dirname + '/../ui/sync-config.js', 'utf8');
@@ -369,15 +369,17 @@ ok('alerts two kinds only', appCore.includes('entryAlertDue') && appCore.include
   !appCore.includes('يجب دفعه خلال يومين') && !/function alertData[\s\S]{0,600}arrears/.test(appCore));
 ok('debtLimit survives cleanAcc', appCore.includes('o.debtLimit=r2(dl)'));
 ok('settings syncs', syncOps.includes("'settings'"));
-ok('whats-new ledger versions only', appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
+ok('whats-new ledger versions only', appCore.includes("v:'1.2.5'") && appCore.indexOf("v:'1.2.5'") < appCore.indexOf("v:'1.2.4'") && appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
 ok('no top5 chart', !appCore.includes('chartHtml') && appCore.includes('monthChart'));
 ok('mode seg shared', appCore.includes('mode-seg') && appCore.includes("'+2'") && appCore.includes("'+4'"));
 
-// ---- 1.2.0: تكامل (تقفيل/تدقيق/توزيع/تقارير/دخول بالثيمات) ----
+// ---- 1.2.0: تكامل (تقفيل/تدقيق/تقارير/دخول بالثيمات) ----
 const Integ = require('../core/integration/integration.js');
 ok('integration module wired', appCore.includes('PharmacyIntegration') && shell.includes('core/integration/integration.js'));
 ok('close+audit sync entities', syncOps.includes("e: 'close'") && syncOps.includes("e: 'audit'"));
-ok('alloc survives cleanTx', appCore.includes('o.alloc=al'));
+ok('legacy alloc survives cleanTx', appCore.includes('o.alloc=al'));
+ok('allocation UI removed', !appCore.includes('allocDialog') && !appCore.includes('allocIn') && !appCore.includes('المسدد بالتوزيع') && !appCore.includes('موزع على:'));
+ok('allocation core removed', !('suggestAlloc' in Integ) && !('validateAlloc' in Integ) && !('openItems' in Integ));
 ok('dayCloses+audit survive cleanDb', appCore.includes('d.dayCloses=') && appCore.includes('d.audit='));
 ok('reports grouped', shell.includes('data-appnav="reports"') && shell.includes('data-reppage="fc"') && shell.includes('data-appnav="close"'));
 ok('ret quick button', appCore.includes('data-qt="ret"') && appCore.includes("['ret','+ مرتجع'"));
@@ -391,10 +393,9 @@ ok('no attachments', !/مرفقات|attachment/i.test(appCore.replace('من غي
   ok('closed blocks mutate', !Integ.canMutateTx(d,d.accounts[0],d.accounts[0].tx[0]).ok);
   ok('reopen needs manager+reason', !Integ.reopenDay(d,'2026-12-21',{manager:false,reason:'x'}).ok && !Integ.reopenDay(d,'2026-12-21',{manager:true,reason:''}).ok);
   ok('reopen ok', Integ.reopenDay(d,'2026-12-21',{manager:true,reason:'تصحيح'}).ok); }
-{ const a={id:'a',name:'م',tx:[{id:'i1',type:'inv',no:'1',date:'2026-12-01',amount:100,ts:1},{id:'i2',type:'inv',no:'2',date:'2026-12-10',amount:50,ts:2}]};
-  const sg=Integ.suggestAlloc(a,120,'2026-12-21',null);
-  eq('alloc oldest first', sg.alloc, [{tx:'i1',amt:100},{tx:'i2',amt:20}]); }
-
+{ const d={accounts:[{id:'a',name:'م',tx:[{id:'i1',type:'inv',no:'1',date:'2026-12-20',amount:100,ts:1},{id:'p1',type:'pay',date:'2026-12-21',amount:80,ts:2,alloc:[{tx:'ghost',amt:999}]}]}],dayCloses:[],audit:[]};
+  const h=Integ.health(d,{today:'2026-12-21',forClose:true,sync:{phase:'synced',pending:0},backupDays:1});
+  ok('legacy alloc health ignored', h.ok&&h.issues.length===0&&d.accounts[0].tx[1].alloc[0].amt===999); }
 console.log('checks: ' + n + ' | passed: ' + (n - fails.length) + ' | failed: ' + fails.length);
 fails.forEach(f => console.log('FAIL ' + f));
 process.exit(fails.length ? 1 : 0);

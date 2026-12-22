@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.4. بلا مزامنة وبلا بيانات حقيقية."""
+"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.5. بلا مزامنة وبلا بيانات حقيقية."""
 import pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED = """<script>
@@ -9,8 +9,8 @@ SEED = """<script>
   {id:'s1',name:'شركة النيل للأدوية',term:2,phone:'01001234567',rep:'أستاذ كريم',tx:[
    {id:'a1',ts:1,type:'open',no:'',date:d(60),amount:50000,note:''},
    {id:'a2',ts:2,type:'inv',no:'101',date:d(40),amount:184250,note:''},
-   {id:'a3',ts:3,type:'pay',no:'',date:d(5),amount:50000,note:'تحويل',pm:'trf'},
-   {id:'a4',ts:4,type:'ret',no:'55',date:d(3),amount:4320,note:''},
+   {id:'a3',ts:3,type:'pay',no:'',date:d(5),amount:50000,note:'تحويل',pm:'trf',alloc:[{tx:'ghost',amt:999999}]},
+   {id:'a4',ts:4,type:'ret',no:'55',date:d(3),amount:4320,note:'',alloc:'legacy-bad'},
    {id:'a5',ts:5,type:'inv',no:'102',date:d(1),amount:18450,note:''}]},
   {id:'s2',name:'المتحدة للتوريدات الطبية',term:4,tx:[
    {id:'b1',ts:1,type:'inv',no:'77',date:d(35),amount:96480,note:''},
@@ -27,7 +27,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.4');
+ localStorage.setItem('ledger-seen-ver','1.2.5');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;
@@ -63,15 +63,14 @@ var steps=[
   ok('audit add',db().audit.some(function(x){return x.act.indexOf('إضافة')===0}))},
  function(){var before=acc('s1').tx.length;$('[data-entrytype=pay]').click();
   ok('type fixed pay',$('#fType').readOnly&&$('#fType').value==='دفع');
-  $('#fAmt').value='500';$('#saveAll').click();ok('alloc dialog',!!$('.allocIn'));
-  dlgBtn('حفظ بالتوزيع').click();
+  $('#fAmt').value='500';$('#saveAll').click();
   var pay=acc('s1').tx.filter(function(t){return t.type==='pay'}).pop();
-  ok('pay saved with alloc',acc('s1').tx.length===before+1&&pay.alloc&&pay.alloc.length>=1)},
+  ok('pay saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in pay))},
  function(){var before=acc('s1').tx.length;$('[data-entrytype=ret]').click();
   $('#fAmt').value='200';$('#fNo').value='88';$('#saveAll').click();
-  ok('ret alloc dialog',!!$('.allocIn'));dlgBtn('حفظ بالتوزيع').click();
-  ok('return saved',acc('s1').tx.length===before+1)},
- function(){ok('remaining shown',document.body.textContent.indexOf('المتبقي')>-1||document.body.textContent.indexOf('موزع على')>-1)},
+  var ret=acc('s1').tx.filter(function(t){return t.type==='ret'}).pop();
+  ok('return saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in ret))},
+ function(){ok('legacy alloc hidden',document.getElementById('main').textContent.indexOf('المسدد بالتوزيع')===-1&&document.getElementById('main').textContent.indexOf('موزع على')===-1&&acc('s1').tx.filter(function(t){return t.id==='a3'})[0].alloc[0].amt===999999)},
  function(){nav('accs');var b=$('[data-accpage="ot"]');
   if(b)b.click();else{var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='ot'})[0];if(s)s.click()}},
  function(){var t=$('[data-htab="ot"]');if(t&&!$('#hb tr[data-id="o1"]'))t.click();
@@ -133,7 +132,7 @@ var steps=[
  function(){document.getElementById('helpBtn').click();
   ok('help dialog',document.body.textContent.indexOf('إيه الجديد')>-1);
   var nb=$$('.hlist button').filter(function(x){return x.textContent.indexOf('إيه الجديد')>-1})[0];if(nb)nb.click();
-  ok('whats new 1.2.4',document.body.textContent.indexOf('1.2.4')>-1&&document.body.textContent.indexOf('تقفيل اليوم')>-1&&document.body.textContent.indexOf('1.2.3')>-1);
+  ok('whats new 1.2.5',document.body.textContent.indexOf('1.2.5')>-1&&document.body.textContent.indexOf('إلغاء توزيع')>-1&&document.body.textContent.indexOf('1.2.4')>-1);
   var cb=dlgBtn('تمام');if(cb)cb.click()},
  function(){ok('no topbar logout',!document.getElementById('logout'));var lo=innerWidth<=1100?null:document.querySelector('.railout');if(lo)lo.click();else{nav('more');var o=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='out'})[0];if(o)o.click()} 
   var go=$$('.dbtn button').filter(function(x){return /خروج|تأكيد|نعم/.test(x.textContent)})[0];

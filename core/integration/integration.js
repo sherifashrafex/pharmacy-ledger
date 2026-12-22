@@ -1,8 +1,9 @@
-/* منطق تكامل 1.2.0 النقي: تقفيل اليوم، سجل تدقيق، توزيع دفع على فواتير،
-   توقع دفعات، فحص صحة، ومقارنة إصدارات. بلا واجهة وبلا إصلاح تلقائي.
+/* منطق تكامل 1.2.0 النقي: تقفيل اليوم، سجل تدقيق، توقع دفعات، فحص صحة،
+   ومقارنة إصدارات. بلا واجهة وبلا إصلاح تلقائي.
    القرارات (2026-12-21): التقفيل يقفل حركات يوم الشغل وإعادة الفتح للمدير
-   بسبب مكتوب، التوزيع أقدم فاتورة أولًا مع تعديل يدوي، فحص الصحة تنبيه
-   لا منع إلا لمشاكل مزامنة/بنية عند التقفيل، ولا مرفقات. */
+   بسبب مكتوب، فحص الصحة تنبيه لا منع إلا لمشاكل مزامنة/بنية عند التقفيل،
+   ولا مرفقات. حقل alloc القديم يفضل محفوظًا في البيانات للتوافق، لكنه
+   متجاهل في الحساب والعرض وفحص الصحة بعد إلغاء توزيع الدفع والمرتجع. */
 (function (root) {
   var Dates = (typeof module !== 'undefined' && module.exports)
     ? require('../dates/dates.js') : root.PharmacyDates;
@@ -285,116 +286,7 @@
     return out;
   }
 
-  /* ---------- توزيع الدفع على الفواتير ---------- */
-
-  function allocTarget(e) { return isObj(e) ? str(e.tx != null ? e.tx : (e.txid != null ? e.txid : e.id)) : ''; }
-  function allocAmt(e) {
-    if (!isObj(e)) return NaN;
-    var v = e.amt != null ? e.amt : e.amount;
-    return typeof v === 'number' ? v : Number(v);
-  }
   function cutoffOr(cutoff) { return Dates.okDate(cutoff) ? cutoff : Dates.ymd(new Date()); }
-  function dueOf(account, tx) {
-    if (!account || account.kind === 'oth' || tx.type === 'open') return '';
-    if (Accounts.termU(account) === 'd') return Dates.addDays(tx.date, Accounts.termN(account));
-    return Dates.addDays(Dates.weekStart(tx.date), 7 * Accounts.termN(account));
-  }
-  /* كل البنود القابلة للتوزيع (فاتورة/رصيد سابق موجب) وباقي كل واحد بعد
-     توزيعات الدفع والمرتجع المرحّلة حتى cutoff. excludeTxId يستبعد توزيع
-     دفعة تُعدَّل الآن حتى لا تحجز نفسها. */
-  function allItems(account, cutoff, excludeTxId) {
-    if (!isObj(account)) return [];
-    var cut = cutoffOr(cutoff);
-    var posted = Dates.posted(account, cut);
-    var allocBy = {};
-    posted.forEach(function (t) {
-      if ((t.type !== 'pay' && t.type !== 'ret') || !Array.isArray(t.alloc)) return;
-      if (excludeTxId && t.id === excludeTxId) return;
-      t.alloc.forEach(function (e) {
-        var target = allocTarget(e), amt = allocAmt(e);
-        if (target && isFinite(amt)) allocBy[target] = (allocBy[target] || 0) + amt;
-      });
-    });
-    var items = [];
-    posted.forEach(function (t) {
-      var allocatable = t.type === 'inv' || t.type === 'open';
-      if (!allocatable || !Dates.okDate(t.date)) return;
-      if (typeof t.amount !== 'number' || !isFinite(t.amount) || t.amount <= 0) return;
-      var amount = r2(t.amount);
-      var allocated = r2(Math.min(Math.max(allocBy[t.id] || 0, 0), amount));
-      items.push({
-        tx: t, amount: amount, allocated: allocated,
-        remaining: r2(amount - allocated), due: dueOf(account, t)
-      });
-    });
-    items.sort(function (x, y) {
-      var ox = x.tx.type === 'open' ? 0 : 1, oy = y.tx.type === 'open' ? 0 : 1;
-      if (ox !== oy) return ox - oy;
-      if (x.tx.date !== y.tx.date) return x.tx.date < y.tx.date ? -1 : 1;
-      return timeVal(x.tx.ts) - timeVal(y.tx.ts) || str(x.tx.id).localeCompare(str(y.tx.id));
-    });
-    return items;
-  }
-  /* البنود المفتوحة فقط (باقيها أكبر من صفر)، الأقدم أولًا والرصيد السابق قبل الكل.
-     موردين أخرى بلا تاريخ استحقاق لكن الباقي والتوزيع يعملان عادي. */
-  function openItems(account, cutoff) {
-    return allItems(account, cutoff, null).filter(function (it) { return it.remaining > EPS; });
-  }
-  function validAmount(amount) {
-    var n = typeof amount === 'number' ? amount : Number(amount);
-    return isFinite(n) ? r2(n) : 0;
-  }
-  /* توزيع مقترح أقدم أولًا؛ الزيادة عن كل الباقي تبقى غير موزعة (رصيد لصالحك). */
-  function suggestAlloc(account, amount, cutoff, excludeTxId) {
-    var total = validAmount(amount);
-    var leftCents = Math.max(Math.round(total * 100), 0);
-    var alloc = [], allocatedCents = 0;
-    allItems(account, cutoff, excludeTxId).forEach(function (it) {
-      if (leftCents <= 0 || it.remaining <= EPS) return;
-      var take = Math.min(Math.round(it.remaining * 100), leftCents);
-      if (take <= 0) return;
-      alloc.push({ tx: it.tx.id, amt: take / 100 });
-      allocatedCents += take;
-      leftCents -= take;
-    });
-    return {
-      alloc: alloc,
-      allocated: allocatedCents / 100,
-      unallocated: r2(Math.max(total, 0) - allocatedCents / 100)
-    };
-  }
-  /* فحص توزيع يدوي قبل الحفظ: مجهول/مكرر/سالب/أكبر من باقي فاتورته/مجموع
-     أكبر من مبلغ الدفعة، كلها أخطاء بأكواد ثابتة للواجهة. */
-  function validateAlloc(account, amount, alloc, cutoff, excludeTxId) {
-    var errors = [];
-    var total = validAmount(amount);
-    if (!isFinite(Number(amount)) || total < 0) errors.push({ code: 'invalid-amount' });
-    if (alloc == null) alloc = [];
-    if (!Array.isArray(alloc)) {
-      return { ok: false, errors: [{ code: 'invalid-alloc' }], allocated: 0, unallocated: r2(Math.max(total, 0)) };
-    }
-    var byId = {};
-    allItems(account, cutoff, excludeTxId).forEach(function (it) { byId[it.tx.id] = it; });
-    var seen = {}, sum = 0;
-    alloc.forEach(function (e) {
-      var target = allocTarget(e), amt = allocAmt(e);
-      if (!target || !byId[target]) { errors.push({ code: 'unknown-tx', tx: target }); return; }
-      if (seen[target]) { errors.push({ code: 'duplicate-tx', tx: target }); return; }
-      seen[target] = 1;
-      if (!isFinite(amt) || amt === 0) { errors.push({ code: 'invalid-amt', tx: target }); return; }
-      if (amt < 0) { errors.push({ code: 'negative-amt', tx: target, amt: r2(amt) }); return; }
-      sum += amt;
-      if (r2(amt) > byId[target].remaining + EPS) {
-        errors.push({ code: 'exceeds-remaining', tx: target, amt: r2(amt), remaining: byId[target].remaining });
-      }
-    });
-    sum = r2(sum);
-    if (sum > total + EPS) errors.push({ code: 'exceeds-amount', allocated: sum, amount: total });
-    return {
-      ok: errors.length === 0, errors: errors, allocated: sum,
-      unallocated: r2(Math.max(total - sum, 0))
-    };
-  }
 
   /* ---------- توقع الدفعات ---------- */
 
@@ -493,8 +385,7 @@
         block('account-tx-structure', 'حركات حساب غير صالحة البنية', aid);
         return;
       }
-      var txById = {}, seenNumber = {}, allocToInvoice = {};
-      a.tx.forEach(function (t) { if (isObj(t) && str(t.id)) txById[str(t.id)] = t; });
+      var seenNumber = {};
       a.tx.forEach(function (t) {
         if (!isObj(t)) { block('tx-structure', 'حركة غير صالحة البنية', aid); return; }
         var txid = str(t.id);
@@ -518,31 +409,6 @@
           if (seenNumber[noKey]) warn('number-duplicate', 'رقم مكرر لنفس الحساب والنوع: ' + no, aid, txid);
           else seenNumber[noKey] = 1;
         }
-        if (t.alloc != null && t.type !== 'pay' && t.type !== 'ret') {
-          warn('alloc-unexpected', 'توزيع على حركة ليست دفعًا أو مرتجعًا', aid, txid);
-        }
-        if (t.type === 'pay' || t.type === 'ret') {
-          if (t.alloc != null && !Array.isArray(t.alloc)) {
-            warn('alloc-invalid', 'توزيع دفع غير صالح البنية', aid, txid);
-          } else if (Array.isArray(t.alloc)) {
-            var sum = 0, seenTarget = {};
-            t.alloc.forEach(function (e) {
-              var target = allocTarget(e), amt = allocAmt(e);
-              var dest = txById[target];
-              var destOk = dest && (dest.type === 'inv' ||
-                (dest.type === 'open' && typeof dest.amount === 'number' && dest.amount > 0));
-              if (!isFinite(amt) || amt <= 0) { warn('alloc-invalid', 'مبلغ توزيع غير صالح', aid, txid); return; }
-              sum += amt;
-              if (!destOk) { warn('alloc-unknown', 'توزيع على فاتورة مجهولة', aid, txid); return; }
-              if (seenTarget[target]) warn('alloc-duplicate', 'توزيع مكرر على نفس الفاتورة', aid, txid);
-              seenTarget[target] = 1;
-              if (!t.dateReview) allocToInvoice[target] = (allocToInvoice[target] || 0) + amt;
-            });
-            if (typeof t.amount === 'number' && isFinite(t.amount) && r2(sum) > r2(t.amount) + EPS) {
-              warn('alloc-exceeds-payment', 'مجموع التوزيع أكبر من مبلغ الدفعة', aid, txid);
-            }
-          }
-        }
         var day = txWorkday(a, t);
         if (day && closedByDay[day]) {
           var closedAt = timeVal(closedByDay[day].closedAt);
@@ -550,13 +416,6 @@
           if (closedAt && changedAt > closedAt) {
             warn('closed-day-changed', 'حركة في يوم مقفول أُنشئت أو عُدّلت بعد التقفيل، محتاجة مراجعة', aid, txid, day);
           }
-        }
-      });
-      Object.keys(allocToInvoice).forEach(function (target) {
-        var dest = txById[target];
-        if (dest && typeof dest.amount === 'number' &&
-            r2(allocToInvoice[target]) > r2(dest.amount) + EPS) {
-          warn('alloc-exceeds-invoice', 'التوزيع على فاتورة أكبر من مبلغها', aid, target);
         }
       });
       if (opts.negativeWarn) {
@@ -652,7 +511,6 @@
     closedDays: closedDays, canMutateTx: canMutateTx, closeDay: closeDay,
     reopenDay: reopenDay, mergeDayCloses: mergeDayCloses,
     auditEntry: auditEntry, appendAudit: appendAudit, mergeAudit: mergeAudit,
-    openItems: openItems, suggestAlloc: suggestAlloc, validateAlloc: validateAlloc,
     forecast: forecast, health: health,
     compareVersion: compareVersion, isNewer: isNewer
   };
