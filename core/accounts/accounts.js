@@ -95,7 +95,9 @@
   }
   var seq = 0;
   /* نقل حركة لمورد تاني: نفس التاريخ والمبلغ والرقم والملاحظة، معرّف جديد،
-     وعلامة حذف للقديمة عشان المزامنة ما ترجعهاش. يرجع undo للتراجع الفوري. */
+     وعلامة حذف للقديمة عشان المزامنة ما ترجعهاش. يرجع undo للتراجع الفوري.
+     movedFrom/movedFromAcc هوية الأصل الثابتة: بيها المزامنة تعرف إن النسخة
+     الجديدة هي نفس الحركة المنقولة، فتعديل الأصل على جهاز تاني ما يضاعفهاش. */
   function moveTx(accounts, fromId, toId, txId, user, opts) {
     opts = opts || {};
     if (!Perms.canMove(user)) return { ok: false, reason: 'permission' };
@@ -105,7 +107,8 @@
     var i = from.tx.findIndex(function (t) { return t.id === txId; });
     if (i < 0 || from.tx[i].type === 'open') return { ok: false, reason: 'tx' };
     var old = from.tx[i];
-    var moved = Object.assign({}, old, { id: opts.id || ('mv' + Date.now().toString(36) + (++seq)) });
+    var moved = Object.assign({}, old, { id: opts.id || ('mv' + Date.now().toString(36) + (++seq)),
+      movedFrom: old.id, movedFromAcc: fromId });
     if (opts.up) moved.up = opts.up;
     from.tx.splice(i, 1); to.tx.push(moved);
     var dup = duplicateNumber(to, moved.type, moved.no, moved.id);

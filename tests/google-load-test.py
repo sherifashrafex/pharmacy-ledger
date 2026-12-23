@@ -15,7 +15,7 @@ SEED = """<script>
  if(cfg.session)localStorage.setItem('ledger-session-v1',JSON.stringify(cfg.session));
  else localStorage.removeItem('ledger-session-v1');
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.5');
+ localStorage.setItem('ledger-seen-ver','1.2.6');
  if(cfg.syncOn)localStorage.setItem('ledger-sync-on','1');else localStorage.removeItem('ledger-sync-on');
  if(cfg.token)localStorage.setItem('ledger-sync-tokens',JSON.stringify(cfg.token));
  else localStorage.removeItem('ledger-sync-tokens');

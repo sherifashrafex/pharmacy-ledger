@@ -233,7 +233,6 @@
     if (isPlain(a)) a[key] = out.slice();
     if (isPlain(b)) b[key] = out.slice();
   }
-  function rowId(x) { return isPlain(x) && x.id != null ? String(x.id) : stableKey(x); }
   function rawId(x) { return x == null ? '' : String(x); }
 
   function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }

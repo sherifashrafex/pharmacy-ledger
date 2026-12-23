@@ -20,7 +20,7 @@ SEED = r"""<script>
    {id:'i2',ts:3,type:'inv',no:'204213',date:d(29),amount:1000,note:''},
    {id:'p1',ts:4,type:'pay',no:'',date:d(0),amount:4000,note:'دفعة أولى'},
    {id:'p2',ts:5,type:'pay',no:'',date:d(0),amount:3000,note:'دفعة ثانية'}]}];
-  for(var i=0;i<14;i++)audit.push({id:'au'+i,ts:i,act:'حذف حركة',by:'مدير تجريبي',aid:'s1',txid:'x'+i,sensitive:true,reason:''});
+  for(var i=0;i<15;i++)audit.push({id:'au'+i,ts:Date.now()-i*3600000,act:i%2?'تعديل حركة':'حذف حركة',u:'مدير تجريبي',acc:'مورد تجريبي',aid:'s1',txid:'x'+i,sensitive:true,reason:'',before:{type:'inv',no:'204213',date:d(30),amount:1000+i}});
  }else{
   accounts=[
    {id:'s1',name:'مورد عادي',term:1,tx:[
@@ -46,7 +46,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.5');
+ localStorage.setItem('ledger-seen-ver','1.2.6');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
@@ -71,18 +71,24 @@ TEST = r"""<script>
   ok('action-visible',!!document.getElementById('clGo'));
   ok('no-horizontal-overflow',document.documentElement.scrollWidth<=innerWidth+1);
   if(cfg.scenario==='payonly'){
-   ok('pay-only-net',txt.indexOf('-7,000.00')>-1&&txt.indexOf('دفعت أكتر من فواتير اليوم')>-1);
+   ok('pay-only-net',txt.indexOf('-7,000.00')>-1&&txt.indexOf('مديونية الموردين قلت 7,000.00')>-1);
    ok('debt-before-after',txt.indexOf('22,000.00')>-1&&txt.indexOf('15,000.00')>-1);
    ok('missing-invoices',txt.indexOf('لسه ما اتدخلتش فواتير يوم الشغل')>-1);
-   ok('audit-grouped-once',document.querySelectorAll('.healthGroup').length===2&&txt.indexOf('اتكرر 14 مرة')>-1);
+   ok('audit-grouped-once',document.querySelectorAll('.healthGroup').length===2&&txt.indexOf('اتكرر 15 مرة')>-1);
+   ok('dup-detail-useful',txt.indexOf('مورد تجريبي · فاتورة رقم 204213 اتكررت 2 مرات')>-1&&txt.indexOf('بمبلغ 1000.00')>-1);
+   ok('audit-details-distinct',txt.indexOf('حذف حركة · حساب مورد تجريبي')>-1&&txt.indexOf('تعديل حركة · حساب مورد تجريبي')>-1&&txt.indexOf('بواسطة مدير تجريبي')>-1);
+   ok('solve-buttons',document.querySelectorAll('[data-health-act="dup"],[data-health-act="audit"]').length===16);
    ok('health-details-closed',![].some.call(document.querySelectorAll('.healthDetails'),function(x){return x.open}));
   }else{
    ok('full-totals',txt.indexOf('3,700.00')>-1&&txt.indexOf('400.00')>-1&&txt.indexOf('1,000.00')>-1&&txt.indexOf('2,300.00')>-1);
    ok('supplier-debt-before-after',txt.indexOf('15,000.00')>-1&&txt.indexOf('16,900.00')>-1&&txt.indexOf('زادت 1,900.00')>-1);
    ok('account-balances',txt.indexOf('10,600.00')>-1&&txt.indexOf('6,300.00')>-1&&txt.indexOf('1,400.00')>-1);
    ok('groups-separated',txt.indexOf('الموردين')>-1&&txt.indexOf('موردين أخرى')>-1);
-   ok('next-day-excluded',txt.indexOf('9,999.00')===-1&&txt.indexOf('777.00')===-1);
+   ok('next-day-settlement',txt.indexOf('بنود تسوية مع الرئيسية')>-1&&txt.indexOf('9,999.00')>-1&&txt.indexOf('777.00')>-1&&txt.indexOf('9,222.00')>-1&&txt.indexOf('26,122.00')>-1);
   }
+  document.querySelectorAll('.healthDetails').forEach(function(x){x.open=true});
+  var hs=document.querySelector('.closeHealth');
+  if(hs&&cfg.scenario==='payonly'){var mainEl=document.getElementById('main');mainEl.insertBefore(hs,mainEl.firstChild);window.scrollTo(0,0)}
  }catch(e){R.push('FAIL exc '+e.message)}
  var d=document.createElement('div');d.id='closetest';d.textContent='CLOSETEST '+R.join(' | ');document.body.appendChild(d);
 })();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.5. بلا مزامنة وبلا بيانات حقيقية."""
+"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.6. بلا مزامنة وبلا بيانات حقيقية."""
 import pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED = """<script>
@@ -27,7 +27,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.5');
+ localStorage.setItem('ledger-seen-ver','1.2.6');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;
@@ -46,7 +46,9 @@ window.__prints=0;window.print=function(){window.__prints++};
 var steps=[
  function(){ok('home cards',$$('.hcard').length===6);
   ok('home total suppliers only',document.body.textContent.indexOf('إجمالي المديونية (للموردين)')>-1);
-  ok('ret quick button',!!$('[data-qt="ret"]'));ok('pdf present',!!$('.pdfBtn'))},
+  ok('ret quick button',!!$('[data-qt="ret"]'));
+  /* PDF والتصدير بره الرئيسية (تصفح): التصدير في القوائم وإجمالي المديونية */
+  ok('home no pdf',!$('#main [data-act="pdf"]'));ok('home no export',!$('#homeExp'))},
  function(){var t=$('#railToggle');if(t&&t.offsetParent){t.click();ok('rail mini',document.body.classList.contains('railmini'));
   ok('brand hidden mini',getComputedStyle($('.railbrandTxt')).display==='none');t.click();
   ok('rail expanded',!document.body.classList.contains('railmini'))}else ok('rail desktop only',true)},
@@ -99,7 +101,11 @@ var steps=[
   if(b&&b.offsetParent)b.click();else{var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='sum'})[0];if(s)s.click()}
   ok('sum page',document.body.textContent.indexOf('إجمالي المديونية كاملة')>-1);
   ok('oth name in sum',$('#main').textContent.indexOf('موردين أخرى')>-1&&$('#main').textContent.indexOf('حسابات أخرى')===-1)},
- function(){var b=$('[data-go="pr"]');if(b)b.click();ok('period page',/تقرير/.test(document.body.textContent))},
+ function(){nav('reports');var b=$('[data-reppage="pr"]');
+  if(b&&b.offsetParent)b.click();else{nav('more');
+   var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='sum'})[0];if(s)s.click();
+   var s2=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='pr'})[0];if(s2)s2.click()}
+  ok('period page',/تقرير/.test(document.body.textContent))},
  function(){nav('reports');var b=$('[data-reppage="fc"]');
   if(b&&b.offsetParent)b.click();else{nav('more');
    var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='sum'})[0];if(s)s.click();
@@ -132,7 +138,7 @@ var steps=[
  function(){document.getElementById('helpBtn').click();
   ok('help dialog',document.body.textContent.indexOf('إيه الجديد')>-1);
   var nb=$$('.hlist button').filter(function(x){return x.textContent.indexOf('إيه الجديد')>-1})[0];if(nb)nb.click();
-  ok('whats new 1.2.5',document.body.textContent.indexOf('1.2.5')>-1&&document.body.textContent.indexOf('إلغاء توزيع')>-1&&document.body.textContent.indexOf('1.2.4')>-1);
+  ok('whats new 1.2.6',document.body.textContent.indexOf('1.2.6')>-1&&document.body.textContent.indexOf('إصلاح شامل')>-1&&document.body.textContent.indexOf('1.2.5')>-1);
   var cb=dlgBtn('تمام');if(cb)cb.click()},
  function(){ok('no topbar logout',!document.getElementById('logout'));var lo=innerWidth<=1100?null:document.querySelector('.railout');if(lo)lo.click();else{nav('more');var o=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='out'})[0];if(o)o.click()} 
   var go=$$('.dbtn button').filter(function(x){return /خروج|تأكيد|نعم/.test(x.textContent)})[0];

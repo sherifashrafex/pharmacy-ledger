@@ -140,11 +140,12 @@
       if (meta.summary != null) existing.summary = clone(meta.summary);
       else delete existing.summary;
       delete existing.reopenedAt; delete existing.reopenedBy; delete existing.reopenReason;
-      pushHistory(existing, { act: 'close', at: ts, by: by });
+      pushHistory(existing, { act: 'close', at: ts, by: by, summary: meta.summary != null ? clone(meta.summary) : undefined });
       return existing;
     }
     var rec = { id: 'close-' + day, day: day, status: 'closed', rev: 1, closedAt: ts, closedBy: by };
     if (meta.summary != null) rec.summary = clone(meta.summary);
+    pushHistory(rec, { act: 'close', at: ts, by: by, summary: meta.summary != null ? clone(meta.summary) : undefined });
     list.push(rec);
     return rec;
   }
@@ -231,6 +232,7 @@
       sensitive: !!meta.sensitive
     };
     if (meta.device != null && str(meta.device)) e.device = str(meta.device);
+    if (meta.refId != null && str(meta.refId)) e.refId = str(meta.refId);
     return e;
   }
   /* إضافة للسجل من غير تكرار معرّف. عند تجاوز الحد يُحذف الأقدم غير الحساس
@@ -296,7 +298,7 @@
   function forecast(accounts, today) {
     var td = cutoffOr(today);
     var d7Limit = Dates.addDays(td, 7), d30Limit = Dates.addDays(td, 30);
-    var rows = [], t7 = 0, t30 = 0, tArrears = 0, total = 0;
+    var rows = [], t7 = 0, t30 = 0, tArrears = 0, total = 0, gross = 0, credit = 0;
     (Array.isArray(accounts) ? accounts : []).forEach(function (a) {
       if (!isObj(a) || a.kind === 'oth') return;
       var ag = Accounts.aging(a, td);
@@ -308,18 +310,22 @@
         else if (w.due <= d30Limit) d30 += w.rem;
       });
       var balance = Accounts.totals(a, td).b;
+      var hasOpen = (ag.weeks || []).some(function (w) { return w.open && w.rem > EPS; });
+      var nearestKind = hasOpen ? 'open' : nearestDue ? 'due' : balance < 0 ? 'credit' : '';
       var row = {
         account: a, d7: r2(d7), d30: r2(d30), arrears: r2(ag.arrears),
-        balance: balance, nearestDue: nearestDue
+        balance: balance, nearestDue: nearestDue, hasOpen: hasOpen, nearestKind: nearestKind
       };
       rows.push(row);
       t7 += row.d7; t30 += row.d30; tArrears += row.arrears; total += balance;
+      gross += Math.max(balance, 0); credit += Math.max(-balance, 0);
     });
     rows.sort(function (x, y) {
       return y.d30 - x.d30 || y.arrears - x.arrears || y.balance - x.balance ||
         str(x.account.name).localeCompare(str(y.account.name), 'ar');
     });
-    return { d7: r2(t7), d30: r2(t30), arrears: r2(tArrears), total: r2(total), rows: rows };
+    return { d7: r2(t7), d30: r2(t30), arrears: r2(tArrears), total: r2(total),
+      gross: r2(gross), credit: r2(credit), rows: rows };
   }
 
   /* ---------- فحص صحة البيانات ---------- */
@@ -331,14 +337,61 @@
     opts = opts || {};
     var today = cutoffOr(opts.today);
     var issues = [];
-    function add(level, code, text, aid, txid, day) {
-      issues.push({
+    function add(level, code, text, aid, txid, day, detail, extra) {
+      var issue = {
         level: level, code: code, text: text,
-        aid: str(aid), txid: str(txid), day: str(day)
-      });
+        aid: str(aid), txid: str(txid), day: str(day), detail: str(detail)
+      };
+      if (extra) Object.keys(extra).forEach(function (k) { issue[k] = extra[k]; });
+      issues.push(issue);
     }
-    function warn(code, text, aid, txid, day) { add('warning', code, text, aid, txid, day); }
-    function block(code, text, aid, txid, day) { add('blocker', code, text, aid, txid, day); }
+    function warn(code, text, aid, txid, day, detail, extra) { add('warning', code, text, aid, txid, day, detail, extra); }
+    function block(code, text, aid, txid, day, detail, extra) { add('blocker', code, text, aid, txid, day, detail, extra); }
+    var TYPE_NAME = { inv: 'فاتورة', ret: 'مرتجع', pay: 'دفع', open: 'رصيد سابق' };
+    function money(v) {
+      return (typeof v === 'number' && isFinite(v)) ? r2(v).toFixed(2) : str(v);
+    }
+    function tsText(v) {
+      var n = timeVal(v);
+      if (!n) return '';
+      var d = new Date(n), p = function (x) { return String(x).padStart(2, '0'); };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
+        ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    function accLabel(a) {
+      if (!isObj(a)) return '';
+      return str(a.name).trim() || ('حساب بلا اسم' + (str(a.id) ? ' (' + str(a.id) + ')' : ''));
+    }
+    function txLabel(a, t) {
+      if (!isObj(t)) return accLabel(a);
+      var parts = [];
+      if (accLabel(a)) parts.push(accLabel(a));
+      parts.push(TYPE_NAME[t.type] || ('نوع غير معروف: ' + str(t.type)));
+      if (str(t.no).trim()) parts.push('رقم ' + str(t.no).trim());
+      if (str(t.date)) parts.push('بتاريخ ' + str(t.date));
+      if (t.amount != null && t.amount !== '') parts.push('بمبلغ ' + money(t.amount));
+      if (str(t.note).trim()) parts.push('ملاحظة: ' + str(t.note).trim());
+      return parts.join(' · ');
+    }
+    function snapLabel(v) {
+      if (!isObj(v)) return '';
+      if (v.type || v.amount != null || v.date) return txLabel(null, v);
+      if (v.day) return 'يوم الشغل ' + str(v.day) + (v.status ? ' · الحالة ' + str(v.status) : '');
+      return '';
+    }
+    function auditLabel(e, accById) {
+      var parts = [];
+      if (str(e.act)) parts.push(str(e.act));
+      var acc = str(e.acc).trim() || accLabel(accById[str(e.aid)]);
+      if (acc) parts.push('حساب ' + acc);
+      var before = snapLabel(e.before), after = snapLabel(e.after);
+      if (before && after && before !== after) parts.push('قبل: ' + before + ' ← بعد: ' + after);
+      else if (before || after) parts.push(before || after);
+      if (tsText(e.ts)) parts.push('في ' + tsText(e.ts));
+      var user = str(e.u || e.by).trim();
+      if (user) parts.push('بواسطة ' + user);
+      return parts.join(' · ');
+    }
 
     var accounts = [];
     if (!isObj(db) || !Array.isArray(db.accounts)) {
@@ -355,10 +408,16 @@
       if (!isObj(rec) || !Dates.okDate(rec.day) ||
           (rec.status !== 'closed' && rec.status !== 'open') ||
           !(Number(rec.rev) >= 1)) {
-        warn('dayclose-invalid', 'سجل تقفيل يوم غير صالح', '', '', isObj(rec) ? rec.day : '');
+        warn('dayclose-invalid', 'سجل تقفيل يوم غير صالح', '', '', isObj(rec) ? rec.day : '',
+          isObj(rec) ? ['اليوم: ' + (str(rec.day) || 'غير مكتوب'),
+            'الحالة: ' + (str(rec.status) || 'غير مكتوبة'),
+            'رقم النسخة: ' + (rec.rev == null ? 'غير مكتوب' : str(rec.rev))].join(' · ') : '');
         return;
       }
-      if (seenCloseDay[rec.day]) warn('dayclose-duplicate', 'سجل تقفيل مكرر لنفس اليوم', '', '', rec.day);
+      if (seenCloseDay[rec.day]) warn('dayclose-duplicate', 'سجل تقفيل مكرر لنفس اليوم', '', '', rec.day,
+        'يوم الشغل ' + rec.day + ' · الحالة ' + str(rec.status) +
+        (rec.closedBy ? ' · قفّله ' + str(rec.closedBy) : '') +
+        (tsText(rec.closedAt) ? ' · في ' + tsText(rec.closedAt) : ''));
       seenCloseDay[rec.day] = 1;
       if (rec.status === 'closed') closedByDay[rec.day] = betterClose(closedByDay[rec.day], rec);
     });
@@ -367,75 +426,97 @@
       if (!isClosed(db, day)) delete closedByDay[day];
     });
 
-    var seenAccountId = {}, seenName = {}, seenTxId = {};
+    var seenAccountId = {}, seenName = {}, seenTxId = {}, accById = {};
+    accounts.forEach(function (a) { if (isObj(a) && str(a.id)) accById[str(a.id)] = a; });
     accounts.forEach(function (a) {
       if (!isObj(a)) { block('account-structure', 'حساب غير صالح البنية'); return; }
       var aid = str(a.id);
-      if (!aid) block('account-id-missing', 'حساب بلا معرّف', '', '', '');
-      else if (seenAccountId[aid]) block('account-id-duplicate', 'معرّف حساب مكرر', aid);
-      else seenAccountId[aid] = 1;
+      if (!aid) block('account-id-missing', 'حساب بلا معرّف', '', '', '', accLabel(a));
+      else if (seenAccountId[aid]) block('account-id-duplicate', 'معرّف حساب مكرر', aid, '', '',
+        accLabel(a) + ' · نفس معرّف حساب ' + accLabel(seenAccountId[aid]));
+      else seenAccountId[aid] = a;
       var name = str(a.name).trim().replace(/\s+/g, ' ');
-      if (!name) warn('account-name-empty', 'اسم حساب فارغ', aid);
+      if (!name) warn('account-name-empty', 'اسم حساب فارغ', aid, '', '', accLabel(a));
       else {
         var nameKey = name.toLowerCase();
-        if (seenName[nameKey]) warn('account-name-duplicate', 'اسم حساب مكرر: ' + name, aid);
-        else seenName[nameKey] = 1;
+        if (seenName[nameKey]) warn('account-name-duplicate', 'اسم حساب مكرر', aid, '', '',
+          'الاسم «' + name + '» مستخدم في حسابين');
+        else seenName[nameKey] = a;
       }
       if (!Array.isArray(a.tx)) {
-        block('account-tx-structure', 'حركات حساب غير صالحة البنية', aid);
+        block('account-tx-structure', 'حركات حساب غير صالحة البنية', aid, '', '', accLabel(a));
         return;
       }
-      var seenNumber = {};
+      var seenNumber = {}, dupNumbers = [];
       a.tx.forEach(function (t) {
         if (!isObj(t)) { block('tx-structure', 'حركة غير صالحة البنية', aid); return; }
         var txid = str(t.id);
-        if (!txid) block('tx-id-missing', 'حركة بلا معرّف', aid);
-        else if (seenTxId[txid]) block('tx-id-duplicate', 'معرّف حركة مكرر', aid, txid);
-        else seenTxId[txid] = 1;
+        if (!txid) block('tx-id-missing', 'حركة بلا معرّف', aid, '', '', txLabel(a, t));
+        else if (seenTxId[txid]) block('tx-id-duplicate', 'معرّف حركة مكرر', aid, txid, '',
+          txLabel(a, t) + ' · نفس معرّف حركة ' + seenTxId[txid]);
+        else seenTxId[txid] = txLabel(a, t);
         var knownType = t.type === 'inv' || t.type === 'ret' || t.type === 'pay' || t.type === 'open';
-        if (!knownType) warn('tx-type-unknown', 'نوع حركة غير معروف', aid, txid);
+        if (!knownType) warn('tx-type-unknown', 'نوع حركة غير معروف', aid, txid, '', txLabel(a, t));
         if (typeof t.amount !== 'number' || !isFinite(t.amount)) {
-          warn('amount-invalid', 'مبلغ حركة غير صالح', aid, txid);
+          warn('amount-invalid', 'مبلغ حركة غير صالح', aid, txid, '', txLabel(a, t));
         } else if (t.type !== 'open' && t.amount <= 0) {
-          warn('amount-invalid', 'مبلغ حركة صفر أو سالب', aid, txid);
+          warn('amount-invalid', 'مبلغ حركة صفر أو سالب', aid, txid, '', txLabel(a, t));
         }
-        if (!Dates.okDate(t.date)) warn('date-invalid', 'تاريخ حركة غير صالح', aid, txid);
-        else if (t.date > today) warn('date-future', 'تاريخ حركة في المستقبل', aid, txid);
-        if (t.dateReview) warn('date-review', 'حركة محتاجة مراجعة تاريخ', aid, txid);
+        if (!Dates.okDate(t.date)) warn('date-invalid', 'تاريخ حركة غير صالح', aid, txid, '', txLabel(a, t));
+        else if (t.date > today) warn('date-future', 'تاريخ حركة في المستقبل', aid, txid, '', txLabel(a, t));
+        if (t.dateReview) warn('date-review', 'حركة محتاجة مراجعة تاريخ', aid, txid, '', txLabel(a, t));
         var no = str(t.no).trim();
-        if (t.type === 'inv' && !no) warn('invoice-no-number', 'فاتورة بلا رقم', aid, txid);
+        if (t.type === 'inv' && !no) warn('invoice-no-number', 'فاتورة بلا رقم', aid, txid, '', txLabel(a, t));
         if (no && t.type !== 'open') {
           var noKey = t.type + '|' + no;
-          if (seenNumber[noKey]) warn('number-duplicate', 'رقم مكرر لنفس الحساب والنوع: ' + no, aid, txid);
-          else seenNumber[noKey] = 1;
+          if (!seenNumber[noKey]) seenNumber[noKey] = { no: no, type: t.type, list: [] };
+          if (seenNumber[noKey].list.length === 1) dupNumbers.push(seenNumber[noKey]);
+          seenNumber[noKey].list.push(t);
         }
         var day = txWorkday(a, t);
         if (day && closedByDay[day]) {
           var closedAt = timeVal(closedByDay[day].closedAt);
           var changedAt = Math.max(timeVal(t.ts), timeVal(t.up));
           if (closedAt && changedAt > closedAt) {
-            warn('closed-day-changed', 'حركة في يوم مقفول أُنشئت أو عُدّلت بعد التقفيل، محتاجة مراجعة', aid, txid, day);
+            warn('closed-day-changed', 'حركة في يوم مقفول أُنشئت أو عُدّلت بعد التقفيل، محتاجة مراجعة', aid, txid, day,
+              txLabel(a, t) + ' · يوم الشغل ' + day +
+              (tsText(changedAt) ? ' · آخر تعديل ' + tsText(changedAt) : '') +
+              (tsText(closedAt) ? ' · التقفيل كان ' + tsText(closedAt) : ''));
           }
         }
       });
+      dupNumbers.forEach(function (g) {
+        warn('number-duplicate', 'رقم مكرر لنفس الحساب والنوع', aid, str(g.list[1] && g.list[1].id), '',
+          accLabel(a) + ' · ' + (TYPE_NAME[g.type] || g.type) + ' رقم ' + g.no + ' اتكررت ' +
+          g.list.length + ' مرات: ' + g.list.map(function (x) {
+            return 'بتاريخ ' + str(x.date) + ' بمبلغ ' + money(x.amount) +
+              (str(x.note).trim() ? ' (' + str(x.note).trim() + ')' : '');
+          }).join('، و'), { refs: g.list.map(function (x) { return str(x.id); }) });
+      });
       if (opts.negativeWarn) {
         var balance = Accounts.totals(a, today).b;
-        if (balance < -EPS) warn('negative-balance', 'رصيد لصالحك: ' + r2(-balance), aid);
+        if (balance < -EPS) warn('negative-balance', 'رصيد لصالحك', aid, '', '',
+          accLabel(a) + ' · لصالحك ' + money(-balance));
       }
     });
 
     if (isObj(db) && db.audit != null && !Array.isArray(db.audit)) {
       block('audit-structure', 'بنية سجل التدقيق غير صالحة');
     }
-    var seenAuditId = {};
+    var seenAuditId = {}, auditResolved = {};
+    (isObj(db) && Array.isArray(db.audit) ? db.audit : []).forEach(function (e) {
+      if (isObj(e) && str(e.refId) && str(e.reason).trim()) auditResolved[str(e.refId)] = 1;
+    });
     (isObj(db) && Array.isArray(db.audit) ? db.audit : []).forEach(function (e) {
       if (!isObj(e)) { warn('audit-invalid', 'سجل تدقيق غير صالح'); return; }
       var id = str(e.id);
-      if (!id) warn('audit-id-missing', 'سجل تدقيق بلا معرّف', e.aid, e.txid);
-      else if (seenAuditId[id]) warn('audit-duplicate', 'معرّف سجل تدقيق مكرر', e.aid, e.txid);
-      else seenAuditId[id] = 1;
-      if (e.sensitive && !str(e.reason).trim()) {
-        warn('audit-sensitive-no-reason', 'عملية حساسة في سجل التدقيق بلا سبب مكتوب', e.aid, e.txid);
+      if (!id) warn('audit-id-missing', 'سجل تدقيق بلا معرّف', e.aid, e.txid, '', auditLabel(e, accById));
+      else if (seenAuditId[id]) warn('audit-duplicate', 'معرّف سجل تدقيق مكرر', e.aid, e.txid, '',
+        auditLabel(e, accById) + ' · نفس معرّف سجل ' + seenAuditId[id]);
+      else seenAuditId[id] = auditLabel(e, accById);
+      if (e.sensitive && !str(e.reason).trim() && !auditResolved[id]) {
+        warn('audit-sensitive-no-reason', 'عملية حساسة في سجل التدقيق بلا سبب مكتوب', e.aid, e.txid, '',
+          auditLabel(e, accById), { ref: id });
       }
     });
 
@@ -445,19 +526,23 @@
       var conflict = !!sync.conflict || sync.phase === 'conflict';
       var pending = (typeof sync.pending === 'number' ? sync.pending > 0 : !!sync.pending) ||
         sync.phase === 'pending';
+      var syncDetail = str(sync.name || (isObj(sync.conflict) ? sync.conflict.name : '')).trim();
       if (conflict) {
-        if (forClose) block('sync-conflict', 'تعارض مزامنة لم يُحسم');
-        else warn('sync-conflict', 'تعارض مزامنة لم يُحسم');
+        if (forClose) block('sync-conflict', 'تعارض مزامنة لم يُحسم', '', '', '', syncDetail);
+        else warn('sync-conflict', 'تعارض مزامنة لم يُحسم', '', '', '', syncDetail);
       }
       if (pending) {
-        if (forClose) block('sync-pending', 'مزامنة معلقة لم تكتمل');
-        else warn('sync-pending', 'مزامنة معلقة لم تكتمل');
+        var pendDetail = typeof sync.pending === 'number' && sync.pending > 0
+          ? sync.pending + ' تغيير لسه ما اتزامنش' : '';
+        if (forClose) block('sync-pending', 'مزامنة معلقة لم تكتمل', '', '', '', pendDetail);
+        else warn('sync-pending', 'مزامنة معلقة لم تكتمل', '', '', '', pendDetail);
       }
     }
     if (typeof opts.backupDays === 'number' && isFinite(opts.backupDays)) {
       var backupLimit = typeof opts.backupWarnDays === 'number' ? opts.backupWarnDays : 7;
       if (opts.backupDays > backupLimit) {
-        warn('backup-stale', 'آخر نسخة احتياطية من ' + Math.floor(opts.backupDays) + ' يوم');
+        warn('backup-stale', 'آخر نسخة احتياطية قديمة', '', '', '',
+          'آخر نسخة من ' + Math.floor(opts.backupDays) + ' يوم، والحد ' + backupLimit + ' أيام');
       }
     }
 

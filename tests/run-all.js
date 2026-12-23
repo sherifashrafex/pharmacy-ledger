@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 1.2.5', cfg.version, '1.2.5');
+eq('version 1.2.6', cfg.version, '1.2.6');
 ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
   cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
 const syncCfgTxt = fs.readFileSync(__dirname + '/../ui/sync-config.js', 'utf8');
@@ -208,6 +208,23 @@ eq('summary other total separate', sum.otherTotal, 900);
 const per = Reports.periodReport(accs, 'pay', '2026-12-01', '2026-12-31');
 eq('period report pay', [per.total, per.count], [60, 1]);
 eq('period report pay methods', per.pm, { '': 60, chq: 0, trf: 0 });
+const per2 = Reports.periodReport([
+  { id:'pa', name:'أ', tx:[{type:'inv',date:'2026-12-01',amount:3000},{type:'ret',date:'2026-12-02',amount:200},{type:'pay',date:'2026-12-03',amount:1000,pm:''},{type:'pay',date:'2026-12-04',amount:500,pm:'trf'}]},
+  { id:'pb', name:'ب', tx:[{type:'inv',date:'2026-12-01',amount:1000},{type:'ret',date:'2026-12-02',amount:100},{type:'pay',date:'2026-12-03',amount:400}]},
+  { id:'pc', name:'ج', kind:'oth', tx:[{type:'inv',date:'2026-12-01',amount:700},{type:'ret',date:'2026-12-02',amount:50},{type:'pay',date:'2026-12-03',amount:300}]}
+], 'pay', '2026-12-01', '2026-12-31');
+eq('period groups and net', [per2.total, per2.count, per2.groups.sup.total, per2.groups.oth.total, per2.groups.sup.net, per2.groups.oth.net, per2.net],
+  [2200, 4, 1900, 300, 1800, 350, 2150]);
+eq('period pay methods split', per2.pm, { '': 1700, chq: 0, trf: 500 });
+const msAdj = Reports.monthSums([{ id:'m', name:'م', tx:[
+  {type:'open',date:'2026-01-05',amount:1000},{type:'inv',date:'2026-01-06',amount:2000},
+  {type:'ret',date:'2026-01-07',amount:200},{type:'pay',date:'2026-01-08',amount:300}]}],
+  ['2026-01'], '2026-01-31');
+eq('month sums adjustment', msAdj['2026-01'], { inv:2000, ret:200, pay:300, adj:1000 });
+const sumGC = Reports.summary([
+  { id:'g1', name:'عليه', tx:[{type:'open',date:'2026-01-01',amount:1000}] },
+  { id:'g2', name:'له', tx:[{type:'pay',date:'2026-01-02',amount:500}] }], '2026-12-21');
+eq('summary gross credit net', [sumGC.totalDebt, sumGC.grossDebt, sumGC.creditTotal], [500, 1000, 500]);
 const ms = Reports.monthSums(accs, ['2026-12'], T);
 eq('month sums inv', ms['2026-12'].inv, 100 + 200 + 400 + 2000 + 300);
 
@@ -352,6 +369,9 @@ eq('validClock bad', Dates.validClock('25:99','02:00'), '02:00');
 eq('entry alert before check', Dates.entryAlertDue(new Date(2026,11,21,23,59),'02:00','00:00'), false);
 eq('entry alert at check', Dates.entryAlertDue(new Date(2026,11,22,0,0),'02:00','00:00'), true);
 eq('entry alert 01:59', Dates.entryAlertDue(new Date(2026,11,22,1,59),'02:00','00:00'), true);
+eq('entry alert check equals switch: before last minute', Dates.entryAlertDue(new Date(2026,11,22,1,58),'02:00','02:00'), false);
+eq('entry alert check equals switch: last minute', Dates.entryAlertDue(new Date(2026,11,22,1,59),'02:00','02:00'), true);
+eq('entry alert check equals switch: after switch', Dates.entryAlertDue(new Date(2026,11,22,2,0),'02:00','02:00'), false);
 eq('entry alert after flip', Dates.entryAlertDue(new Date(2026,11,22,2,0),'02:00','00:00'), false);
 eq('entry alert custom', Dates.entryAlertDue(new Date(2026,11,21,22,30),'02:00','22:00'), true);
 
@@ -369,7 +389,7 @@ ok('alerts two kinds only', appCore.includes('entryAlertDue') && appCore.include
   !appCore.includes('يجب دفعه خلال يومين') && !/function alertData[\s\S]{0,600}arrears/.test(appCore));
 ok('debtLimit survives cleanAcc', appCore.includes('o.debtLimit=r2(dl)'));
 ok('settings syncs', syncOps.includes("'settings'"));
-ok('whats-new ledger versions only', appCore.includes("v:'1.2.5'") && appCore.indexOf("v:'1.2.5'") < appCore.indexOf("v:'1.2.4'") && appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
+ok('whats-new ledger versions only', appCore.includes("v:'1.2.6'") && appCore.indexOf("v:'1.2.6'") < appCore.indexOf("v:'1.2.5'") && appCore.includes("v:'1.2.5'") && appCore.indexOf("v:'1.2.5'") < appCore.indexOf("v:'1.2.4'") && appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
 ok('no top5 chart', !appCore.includes('chartHtml') && appCore.includes('monthChart'));
 ok('mode seg shared', appCore.includes('mode-seg') && appCore.includes("'+2'") && appCore.includes("'+4'"));
 

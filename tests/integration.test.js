@@ -43,7 +43,7 @@ ok(typeof globalThis.PharmacyIntegration === 'object', 'UMD global PharmacyInteg
 /* ---------- تقفيل وإعادة فتح ---------- */
 let db = { accounts: [] };
 const rec1 = I.closeDay(db, '2026-12-20', { by: 'شريف', ts: 1000, summary: { inv: 500 } });
-eq(rec1, { id: 'close-2026-12-20', day: '2026-12-20', status: 'closed', rev: 1, closedAt: 1000, closedBy: 'شريف', summary: { inv: 500 } }, 'سجل تقفيل جديد');
+eq(rec1, { id: 'close-2026-12-20', day: '2026-12-20', status: 'closed', rev: 1, closedAt: 1000, closedBy: 'شريف', summary: { inv: 500 }, history: [{ act: 'close', at: 1000, by: 'شريف', summary: { inv: 500 } }] }, 'سجل تقفيل جديد');
 ok(I.isClosed(db, '2026-12-20'), 'اليوم مقفول');
 ok(!I.isClosed(db, '2026-12-21'), 'يوم آخر مفتوح');
 eq(I.closeRecord(db, '2026-12-20').id, 'close-2026-12-20', 'closeRecord');
@@ -66,12 +66,12 @@ eq(I.reopenDay(db, '2026-12-20', { by: 'شريف', ts: 3000, manager: true, reas
 ok(I.isClosed(db, '2026-12-20'), 'لسه مقفول بعد محاولات فاشلة');
 const reopened = I.reopenDay(db, '2026-12-20', { by: 'شريف', ts: 3000, manager: true, reason: 'فاتورة ناقصة' });
 ok(reopened.ok && reopened.record.status === 'open' && reopened.record.rev === 2 &&
-  reopened.record.reopenReason === 'فاتورة ناقصة' && reopened.record.history.length === 1,
+  reopened.record.reopenReason === 'فاتورة ناقصة' && reopened.record.history.length === 2,
   'إعادة فتح مدير بسبب');
 eq(I.reopenDay(db, '2026-12-20', { manager: true, reason: 'تاني' }).reason, 'not-closed', 'فتح المفتوح مرفوض');
 const reclosed = I.closeDay(db, '2026-12-20', { by: 'شريف', ts: 4000 });
 ok(reclosed.status === 'closed' && reclosed.rev === 3 && reclosed.closedAt === 4000 &&
-  !('summary' in reclosed) && !('reopenReason' in reclosed) && reclosed.history.length === 2 &&
+  !('summary' in reclosed) && !('reopenReason' in reclosed) && reclosed.history.length === 3 &&
   db.dayCloses.length === 1, 'إعادة تقفيل بعد فتح: rev أعلى وتاريخ محفوظ وبلا تكرار');
 I.closeDay(db, '2026-12-18', { by: 'شريف', ts: 500 });
 eq(I.closedDays(db), ['2026-12-18', '2026-12-20'], 'closedDays مرتبة');
@@ -141,73 +141,25 @@ eq(mergedAudit.map(e => e.id), ['a', 'c', 'b'], 'mergeAudit اتحاد مرتب 
 eq(mergedAudit[0].before, { v: 1 }, 'mergeAudit ينقّي الأسرار');
 ok(JSON.stringify([auditA, auditB]) === auditSnap, 'mergeAudit لا يعدّل المدخلات');
 
-/* ---------- البنود المفتوحة والتوزيع ---------- */
-const allocAcc = { id: 's1', name: 'مورد أسبوعي', term: 1, tu: 'w', tx: [
-  { id: 'op1', type: 'open', date: '2026-01-01', amount: 100, ts: 1 },
-  { id: 'inv1', type: 'inv', date: '2026-01-02', amount: 200, no: '1', ts: 2 },
-  { id: 'inv2', type: 'inv', date: '2026-01-05', amount: 300, no: '2', ts: 3 },
-  { id: 'pay1', type: 'pay', date: '2026-01-06', amount: 150, ts: 4,
-    alloc: [{ tx: 'op1', amt: 100 }, { tx: 'inv1', amt: 50 }] },
-  { id: 'ret1', type: 'ret', date: '2026-01-07', amount: 30, ts: 5, alloc: [{ tx: 'inv2', amt: 30 }] },
-  { id: 'payFuture', type: 'pay', date: '2026-02-01', amount: 999, ts: 6, alloc: [{ tx: 'inv1', amt: 150 }] },
-  { id: 'payReview', type: 'pay', date: '2026-01-08', amount: 999, ts: 7, dateReview: true,
-    alloc: [{ tx: 'inv2', amt: 270 }] }
-] };
-const items = I.openItems(allocAcc, '2026-01-10');
-eq(items.map(i => [i.tx.id, i.amount, i.allocated, i.remaining]),
-  [['inv1', 200, 50, 150], ['inv2', 300, 30, 270]],
-  'openItems: الرصيد السابق المسدد بره، ودفع/مرتجع مرحّلان حتى cutoff بس');
-eq(items[0].due, '2026-01-09', 'استحقاق أسبوعي: بداية أسبوع الجمعة + 7×المدة');
-const dailyAcc = { id: 's2', name: 'يومي', term: 3, tu: 'd', tx: [
-  { id: 'op', type: 'open', date: '2026-01-01', amount: 50 },
-  { id: 'i1', type: 'inv', date: '2026-01-02', amount: 80, no: '1' }
-] };
-eq(I.openItems(dailyAcc, '2026-01-10').map(i => [i.tx.id, i.due]),
-  [['op', ''], ['i1', '2026-01-05']], 'الرصيد السابق أولًا وبلا استحقاق، واليومي date+term');
-const othAcc = { id: 'o1', name: 'أخرى', kind: 'oth', tx: [
-  { id: 'oi1', type: 'inv', date: '2026-01-02', amount: 90, no: '1' },
-  { id: 'opay', type: 'pay', date: '2026-01-03', amount: 40, alloc: [{ tx: 'oi1', amt: 40 }] }
-] };
-eq(I.openItems(othAcc, '2026-01-10').map(i => [i.remaining, i.due]), [[50, '']],
-  'موردين أخرى: باقي يعمل وبلا استحقاق/متأخرات');
-eq(I.suggestAlloc(allocAcc, 200, '2026-01-10'),
-  { alloc: [{ tx: 'inv1', amt: 150 }, { tx: 'inv2', amt: 50 }], allocated: 200, unallocated: 0 },
-  'توزيع مقترح أقدم أولًا');
-eq(I.suggestAlloc(allocAcc, 1000, '2026-01-10'),
-  { alloc: [{ tx: 'inv1', amt: 150 }, { tx: 'inv2', amt: 270 }], allocated: 420, unallocated: 580 },
-  'دفع زائد: الزيادة غير موزعة');
-eq(I.suggestAlloc(allocAcc, 0, '2026-01-10'), { alloc: [], allocated: 0, unallocated: 0 }, 'مبلغ صفر بلا توزيع');
-/* تعديل دفعة: توزيعها الحالي لا يحجز نفسها */
-const editAcc = { id: 's3', name: 'تعديل', term: 1, tu: 'w', tx: [
-  { id: 'iA', type: 'inv', date: '2026-01-02', amount: 100, no: '1' },
-  { id: 'iB', type: 'inv', date: '2026-01-03', amount: 100, no: '2' },
-  { id: 'pEdit', type: 'pay', date: '2026-01-04', amount: 100, alloc: [{ tx: 'iA', amt: 100 }] }
-] };
-eq(I.suggestAlloc(editAcc, 100, '2026-01-10').alloc, [{ tx: 'iB', amt: 100 }], 'من غير استبعاد الأقدم مسددة');
-eq(I.suggestAlloc(editAcc, 100, '2026-01-10', 'pEdit').alloc, [{ tx: 'iA', amt: 100 }],
-  'excludeTxId يحرر توزيع الدفعة المعدّلة');
-ok(I.validateAlloc(editAcc, 100, [{ tx: 'iA', amt: 100 }], '2026-01-10', 'pEdit').ok,
-  'validateAlloc مع الاستبعاد يقبل نفس التوزيع');
-ok(!I.validateAlloc(editAcc, 100, [{ tx: 'iA', amt: 100 }], '2026-01-10').ok,
-  'validateAlloc من غير استبعاد يرفض تجاوز الباقي');
-/* توزيع يدوي وفحوصه */
-eq(I.validateAlloc(allocAcc, 100, [{ tx: 'inv2', amt: 100 }], '2026-01-10'),
-  { ok: true, errors: [], allocated: 100, unallocated: 0 }, 'توزيع يدوي على الأحدث مقبول');
-eq(I.validateAlloc(allocAcc, 100, [{ tx: 'inv2', amt: 40 }], '2026-01-10').unallocated, 60,
-  'توزيع جزئي يترك باقيًا غير موزع');
-const vUnknown = I.validateAlloc(allocAcc, 100, [{ tx: 'nope', amt: 10 }], '2026-01-10');
-ok(!vUnknown.ok && vUnknown.errors[0].code === 'unknown-tx', 'توزيع على مجهول مرفوض');
-const vDup = I.validateAlloc(allocAcc, 100, [{ tx: 'inv1', amt: 10 }, { tx: 'inv1', amt: 10 }], '2026-01-10');
-ok(!vDup.ok && vDup.errors.some(e => e.code === 'duplicate-tx'), 'توزيع مكرر مرفوض');
-const vNeg = I.validateAlloc(allocAcc, 100, [{ tx: 'inv1', amt: -5 }], '2026-01-10');
-ok(!vNeg.ok && vNeg.errors.some(e => e.code === 'negative-amt'), 'توزيع سالب مرفوض');
-const vRem = I.validateAlloc(allocAcc, 500, [{ tx: 'inv1', amt: 151 }], '2026-01-10');
-ok(!vRem.ok && vRem.errors.some(e => e.code === 'exceeds-remaining' && e.remaining === 150),
-  'أكبر من باقي الفاتورة مرفوض');
-const vSum = I.validateAlloc(allocAcc, 100, [{ tx: 'inv1', amt: 80 }, { tx: 'inv2', amt: 80 }], '2026-01-10');
-ok(!vSum.ok && vSum.errors.some(e => e.code === 'exceeds-amount') && vSum.allocated === 160,
-  'مجموع أكبر من الدفعة مرفوض');
-ok(I.validateAlloc(allocAcc, 100, null, '2026-01-10').ok, 'بلا توزيع أصلًا مقبول (دفعة قديمة)');
+/* ---------- إلغاء التوزيع: alloc القديم محفوظ ومتجاهل ---------- */
+ok(!('openItems' in I) && !('suggestAlloc' in I) && !('validateAlloc' in I),
+  'واجهة التوزيع اتلغت من منطق التكامل');
+const legacyAllocDb = { accounts: [{ id: 'legacy', name: 'قديم', term: 1, tu: 'w', tx: [
+  { id: 'li1', type: 'inv', date: '2026-12-20', amount: 100, no: '1', ts: 1 },
+  { id: 'lp1', type: 'pay', date: '2026-12-21', amount: 80, ts: 2,
+    alloc: [{ tx: 'li1', amt: 70 }, { tx: 'ghost', amt: 20 }, { tx: 'li1', amt: -5 }] },
+  { id: 'lp2', type: 'pay', date: '2026-12-21', amount: 80, ts: 3, alloc: [{ tx: 'li1', amt: 70 }] },
+  { id: 'lr1', type: 'ret', date: '2026-12-20', amount: 10, ts: 4, alloc: 'مش مصفوفة' },
+  { id: 'li2', type: 'inv', date: '2026-12-21', amount: 50, no: '2', ts: 5, alloc: [{ tx: 'li1', amt: 999 }] }
+] }], dayCloses: [], audit: [] };
+const legacySnap = JSON.stringify(legacyAllocDb);
+const legacyHealth = I.health(legacyAllocDb, {
+  today: '2026-12-21', forClose: true, sync: { phase: 'synced', pending: 0 }, backupDays: 1
+});
+eq([legacyHealth.ok, legacyHealth.blockers.length, legacyHealth.warnings.length], [true, 0, 0],
+  'alloc القديم الصالح وغير الصالح لا ينبه ولا يمنع التقفيل');
+ok(!codes(legacyHealth).some(c => c.indexOf('alloc-') === 0), 'فحص الصحة بلا أكواد توزيع');
+ok(JSON.stringify(legacyAllocDb) === legacySnap, 'فحص الصحة لا يمسح alloc القديم');
 
 /* ---------- توقع الدفعات ---------- */
 const fcToday = '2026-12-21';
@@ -230,15 +182,15 @@ const fcOth = { id: 'fo', name: 'أخرى', kind: 'oth', tx: [
 ] };
 const fcSnap = JSON.stringify([fcA, fcB, fcC, fcD, fcOth]);
 const fc = I.forecast([fcB, fcOth, fcD, fcA, fcC], fcToday);
-eq([fc.d7, fc.d30, fc.arrears, fc.total], [670, 700, 300, 731],
+eq([fc.d7, fc.d30, fc.arrears, fc.total, fc.gross, fc.credit], [670, 700, 300, 731, 731, 0],
   'توقع: سابق+متأخر في النافذتين، حد 7 و30 داخل، وبعدهما بره، وأخرى مستبعدة');
 eq(fc.rows.map(r => r.account.id), ['fa', 'fb', 'fc', 'fd'], 'صفوف التوقع موردين بس مرتبة d30 تنازلي');
-eq(fc.rows[0], { account: fcA, d7: 600, d30: 600, arrears: 300, balance: 600, nearestDue: '2026-12-18' },
+eq(fc.rows[0], { account: fcA, d7: 600, d30: 600, arrears: 300, balance: 600, nearestDue: '2026-12-18', hasOpen: true, nearestKind: 'open' },
   'صف مورد: أقرب استحقاق هو المتأخر');
 ok(fc.rows[2].d7 === 0 && fc.rows[2].d30 === 30, 'استحقاق اليوم+30 في d30 بس');
 ok(fc.rows[3].d7 === 0 && fc.rows[3].d30 === 0 && fc.rows[3].balance === 31, 'بعد 30 يوم بره النافذتين');
 ok(JSON.stringify([fcA, fcB, fcC, fcD, fcOth]) === fcSnap, 'التوقع لا يغيّر البيانات ولا aging');
-eq(I.forecast(null, fcToday), { d7: 0, d30: 0, arrears: 0, total: 0, rows: [] }, 'توقع فارغ');
+eq(I.forecast(null, fcToday), { d7: 0, d30: 0, arrears: 0, total: 0, gross: 0, credit: 0, rows: [] }, 'توقع فارغ');
 
 /* ---------- فحص الصحة ---------- */
 const cleanDb = { accounts: [
@@ -301,9 +253,7 @@ hasCode(dirty, 'number-duplicate', 'رقم مكرر لنفس الحساب وال
 hasCode(dirty, 'date-future', 'تاريخ مستقبلي');
 hasCode(dirty, 'date-invalid', 'تاريخ غير صالح');
 hasCode(dirty, 'date-review', 'محتاج مراجعة تاريخ');
-hasCode(dirty, 'alloc-unknown', 'توزيع على مجهولة');
-hasCode(dirty, 'alloc-exceeds-payment', 'مجموع توزيع أكبر من الدفعة');
-hasCode(dirty, 'alloc-exceeds-invoice', 'توزيع أكبر من الفاتورة');
+ok(!codes(dirty).some(c => c.indexOf('alloc-') === 0), 'alloc القديم في البيانات المتسخة متجاهل في الصحة');
 hasCode(dirty, 'dayclose-duplicate', 'تقفيل مكرر');
 hasCode(dirty, 'dayclose-invalid', 'تقفيل غير صالح');
 hasCode(dirty, 'audit-duplicate', 'تدقيق مكرر المعرّف');
@@ -332,6 +282,35 @@ const backupWarn = I.health(cleanDb, { today: fcToday, backupDays: 10 });
 ok(backupWarn.ok && codes(backupWarn).includes('backup-stale'), 'نسخة احتياطية قديمة تحذير');
 ok(I.health(cleanDb, { today: fcToday, backupDays: 10, backupWarnDays: 14 }).warnings.length === 0,
   'حد النسخة الاحتياطية قابل للضبط');
+
+/* تفاصيل الصحة مميزة وقابلة للحل: رقم مكرر و15 عملية حساسة */
+const healthDb = { accounts: [{ id: 'hs1', name: 'مورد تجريبي', tx: [
+  { id: 'hi1', type: 'inv', no: '204213', date: '2026-12-20', amount: 1000 },
+  { id: 'hi2', type: 'inv', no: '204213', date: '2026-12-21', amount: 1250 }
+] }], dayCloses: [], audit: [] };
+for (let i = 0; i < 15; i++) healthDb.audit.push({
+  id: 'hau' + i, ts: 1766400000000 - i * 3600000, u: 'شريف',
+  act: i % 2 ? 'تعديل حركة' : 'حذف حركة', acc: 'مورد تجريبي', aid: 'hs1',
+  txid: 'hx' + i, sensitive: true, reason: '',
+  before: { type: 'inv', no: '204213', date: '2026-12-20', amount: 1000 + i }
+});
+const healthRes = I.health(healthDb, { today: '2026-12-23' });
+const dupIssue = healthRes.issues.find(i => i.code === 'number-duplicate');
+ok(dupIssue && dupIssue.detail.includes('مورد تجريبي') && dupIssue.detail.includes('فاتورة رقم 204213') &&
+  dupIssue.detail.includes('2026-12-20') && dupIssue.detail.includes('1000.00') &&
+  dupIssue.detail.includes('2026-12-21') && dupIssue.detail.includes('1250.00') &&
+  JSON.stringify(dupIssue.refs) === JSON.stringify(['hi1', 'hi2']),
+  'تفاصيل الرقم المكرر فيها الحساب والنوع والتواريخ والمبالغ ومراجع الحركات');
+const sensIssues = healthRes.issues.filter(i => i.code === 'audit-sensitive-no-reason');
+ok(sensIssues.length === 15 && new Set(sensIssues.map(i => i.detail)).size === 15 &&
+  sensIssues.every(i => i.detail.includes('مورد تجريبي') && i.detail.includes('بواسطة شريف') && i.ref),
+  '15 عملية حساسة بتفاصيل مميزة لكل واحدة');
+healthDb.audit.push(I.auditEntry({ u: 'شريف', act: 'إضافة سبب لاحقًا',
+  reason: 'سبب حقيقي اتكتب لاحقًا', sensitive: true, refId: 'hau0' }));
+ok(countCode(I.health(healthDb, { today: '2026-12-23' }), 'audit-sensitive-no-reason') === 14,
+  'سبب مضاف لاحقًا بسجل جديد يخفي تنبيه العملية الأصلية من غير مسحها');
+ok(healthDb.audit.some(e => e.id === 'hau0' && !e.reason),
+  'السجل الأصلي بلا سبب يفضل محفوظًا كما هو');
 
 /* ---------- الإصدارات ---------- */
 eq(I.compareVersion('1.2.0', '1.1.9'), 1, '1.2.0 أحدث من 1.1.9');

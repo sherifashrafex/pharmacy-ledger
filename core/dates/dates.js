@@ -115,7 +115,10 @@
     var check = clockMinutes(validClock(dayEntryCheck, '00:00'));
     var elapsed = (cur - start + 1440) % 1440;
     var checkElapsed = (check - start + 1440) % 1440;
-    return checkElapsed > 0 && elapsed >= checkElapsed;
+    /* لو وقت الفحص يساوي وقت التبديل، الفحص قبل التبديل بدقيقة (آخر يوم
+       الشغل) بدل ما يموت الإشعار أو يزعج اليوم كله من أوله. */
+    if (checkElapsed === 0) checkElapsed = 1439;
+    return elapsed >= checkElapsed;
   }
   /* بداية أسبوع الفواتير: الجمعة */
   function weekStart(s) {

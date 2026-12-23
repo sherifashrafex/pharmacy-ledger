@@ -24,7 +24,7 @@ const seed=`<script>(function(){var q=new URLSearchParams(location.search);
  localStorage.setItem('ledger-accounts-v1',JSON.stringify({sel:null,grace:7,pname:'صيدلية تجريبية',accounts:accs,trash:[],del:[],log:[],dayCloses:[],audit:[]}));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','1.2.5');localStorage.setItem('ledger-zoom-v4','100');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','1.2.6');localStorage.setItem('ledger-zoom-v4','100');
  localStorage.setItem('ledger-theme',q.get('theme')||'dark');localStorage.removeItem('ledger-palette');
  localStorage.setItem('ledger-rail-mini',q.get('mini')==='1'?'1':'0');
  window.__PHARMACY_TEST__=1})();</script>`;
@@ -86,10 +86,10 @@ for(const [w,h,label] of sizes)for(const theme of ['dark','light']){
  await ev(`(()=>{var r=document.querySelectorAll('#hb tr[data-id]')[5];if(r)r.click()})()`);await sleep(250);
  await back();st=await ev(STATE);
  ok(`${label} ${theme} back restores scroll`,!st.acc&&st.scrollY>120,{v:st.scrollY});
- // home -> reports sum -> pr (data-go) -> back -> back
+ // home -> reports sum -> pr (reports nav) -> back -> back
  await navPage('home');await repPage('sum');
  st=await ev(STATE);ok(`${label} ${theme} sum page`,st.title.includes('إجمالي المديونية'),{v:st.title});
- await ev(`(()=>{var b=document.querySelector('[data-go="pr"]');if(b)b.click()})()`);await sleep(250);
+ await repPage('pr');await sleep(250);
  st=await ev(STATE);const prTitle=st.title;
  await back();st=await ev(STATE);
  ok(`${label} ${theme} back pr->sum`,st.title.includes('إجمالي المديونية'),{v:{prTitle,now:st.title}});
