@@ -39,7 +39,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.6');
+ localStorage.setItem('ledger-seen-ver','1.2.7');
  localStorage.setItem('ledger-theme',cfg.theme||'light');document.documentElement.setAttribute('data-theme',cfg.theme||'light');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
@@ -97,16 +97,17 @@ TEST = r"""<script>
     var close=[].slice.call(document.querySelectorAll('button')).filter(function(b){return b.textContent.trim()==='إغلاق'})[0];
     if(close)close.click();await wait(300);}
    document.querySelector('[data-accpage="co"]').click();await wait(400);
-   var search=document.getElementById('hq');
-   if(search){search.value='باء';search.dispatchEvent(new Event('input',{bubbles:true}));await wait(400)}
-   var exp=document.getElementById('expDD');ok('export-button',!!exp);
+   ok('list-no-paper-tools',!document.getElementById('expDD')&&!document.querySelector('#main [data-act="pdf"],#main [data-act="print"],#main [data-act="expAllXlsx"],#main [data-act="expAllCsv"],#main [data-act="waHome"]'));
+   var sumBtn=document.querySelector('[data-reppage="sum"]');if(sumBtn)sumBtn.click();await wait(400);
+   ok('sum-no-pdf',!document.querySelector('#main [data-act="pdf"]'));
+   var exp=document.getElementById('pagePrint');ok('sum-export-tools',!!exp&&!!exp.querySelector('[data-act="print"]')&&!!exp.querySelector('[data-act="expAllCsv"]'));
    if(exp){var more=exp.querySelector('[data-ddt]');if(more)more.click();await wait(300);
     var csv=exp.querySelector('[data-act="expAllCsv"]');
     ok('csv-option',!!csv);if(csv)csv.click();await wait(600);
-    var dl=window.__DL__[0]||{};ok('csv-download',/حسابات-الموردين/.test(dl.name||''));
+    var dl=window.__DL__[0]||{};ok('csv-download',/حسابات-كل الحسابات/.test(dl.name||''));
     var body='';
     if(dl.href){try{body=await (await fetch(dl.href)).text()}catch(e){}}
-    ok('csv-scope-search',body.indexOf('مورد باء')>-1&&body.indexOf('مورد ألف')===-1);
+    ok('csv-scope-all-accounts',body.indexOf('مورد باء')>-1&&body.indexOf('مورد ألف')>-1&&body.indexOf('مستلزمات أخرى')>-1);
     var db=JSON.parse(localStorage.getItem('ledger-accounts-v1'));
     ok('csv-log-name',(db.log||[]).some(function(x){return x.act==='تصدير CSV'}));
    }

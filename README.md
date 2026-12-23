@@ -46,6 +46,7 @@ python3 build.py --check    # بناء مطابق للبصمة المحفوظة�
 node tests/run-all.js       # قواعد خاصة + نقل + مزامنة محلية
 python3 tests/func-test.py  # فحص وظيفي موبايل 360 وكمبيوتر 1440 ببيانات تجريبية
 python3 tests/shots.py      # لقطات كل الشاشات (أو أسماء محددة)
+python3 tests/layout-guard-test.py after  # حارس التنسيق الدائم: كل الصفحات كمبيوتر/موبايل نهاري/ليلي بخط Shamel — لازم يعدي قبل أي نشر
 ```
 
 افتح `dist/index.html` محليًا للتجربة ببيانات تجريبية.

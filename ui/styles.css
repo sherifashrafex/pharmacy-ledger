@@ -1111,7 +1111,7 @@ td{padding:14px 16px;font-size:15px}
   .railfoot{border-radius:18px;padding:14px 16px}
   #dlg{padding-inline-start:calc(264px + 16px)}
   #setPanel,#alPanel{left:calc(264px + (100vw - 264px)/2);max-width:calc(100vw - 264px - 48px)}
-  .htool{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:10px;align-items:stretch}
+  .htool{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:stretch}
   .htool>*{min-width:0}
   .htool .searchSlot input,.htool #hs{width:100%;height:100%;min-height:56px}
 }
@@ -1159,7 +1159,7 @@ td{padding:14px 16px;font-size:15px}
 .seg button,.fchips button,.printActions .pdfBtn,.tabs button{white-space:normal;overflow-wrap:break-word}
 .htool .printActions .pdfBtn{white-space:normal}
 @media (min-width:1101px){
-  .htool{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.45fr) minmax(0,1.05fr)}
+  .htool{grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.45fr)}
   .fchips{justify-content:flex-start}
   .fchips button{flex:0 1 190px}
 }
@@ -1167,7 +1167,7 @@ td{padding:14px 16px;font-size:15px}
   .seg button{font-size:13px;line-height:1.3}
 }
 @media (max-width:700px){
-  /* مختصر/كل التفاصيل وحفظ PDF: صندوقين كاملين بنفس الارتفاع بالظبط */
+  /* مختصر/كل التفاصيل في قوائم الحسابات: صندوق كامل بنفس ارتفاع جيرانه */
   .htool .printActions{grid-column:1/-1;height:58px;min-height:58px}
   .htool .printActions .pdfBtn,.htool .printActions .printMore{height:58px;min-height:58px}
 }
@@ -1245,7 +1245,7 @@ select{min-width:0;max-width:100%}
   .dayTools,.prTools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
   .dayTools .printActions{justify-self:stretch}
 }
-/* حفظ PDF: أخضر الهوية ثابت في كل الصفحات (كان أبيض quiet في الرئيسية والمورد) */
+/* زر الورق الأساسي (PDF في كشف الحساب، طباعة في باقي الصفحات المسموحة): أخضر الهوية ثابت */
 .printActions .pdfBtn,.printActions.quiet .pdfBtn,.printActions .printMore,.printActions.quiet .printMore{
   background:linear-gradient(180deg,var(--g2),var(--g));color:var(--onG);border:0;box-shadow:0 1px 2px color-mix(in srgb,var(--g) 22%,transparent)}
 .printActions .printMore svg{width:20px;height:20px;display:block;margin:auto}
@@ -2518,8 +2518,8 @@ td b.bd,.bal.bd,td.bcol b{color:var(--ink)}
 .dd.open .ddm{display:flex;flex-direction:column;gap:4px}
 .dd.up .ddm{box-shadow:0 -14px 36px rgba(var(--shadow-rgb),.30)}
 .ddm button{min-height:var(--tap);white-space:nowrap}
-/* PDF في الصفحات المهمة بس (قرار شريف): مواضعه الباقية مدمجة مش شريط مهيمن،
-   ومواضع التصدير في الرئيسية/القوائم زر مدمج من غير فراغ بعده. */
+/* PDF في كشف الحساب فقط (قرار شريف)، وقوائم الموردين وموردين أخرى
+   من غير طباعة ولا تصدير؛ أدوات الورق الباقية مدمجة مش شريط مهيمن. */
 .printActions,.printActions.quiet{--pdf-h:50px;--pdf-arrow:var(--tap);
   height:var(--pdf-h);min-height:var(--pdf-h);flex:none;width:auto}
 .homeBarEnd .printActions,.htool .printActions,
@@ -2699,4 +2699,350 @@ td b.bd,.bal.bd,td.bcol b{color:var(--ink)}
   .htool .mode-seg{grid-column:auto;min-width:0}
   .htool .mode-seg button{gap:4px;padding-inline:6px;font-size:14px}
   .htool .printActions{grid-column:auto;justify-self:end}
+}
+
+/* ============================================================================
+   حارس التنسيق (2026-12-23): الكلام والأرقام جوه صندوقهم في كل الصفحات.
+   السبب الجذري كان nowrap+ellipsis على الأرقام وجداول كمبيوتر بعرض
+   محتواها؛ هنا الرقم يصغر مع عرض كرته ويلف لو لزم، والجدول ثابت العرض.
+   ========================================================================== */
+html,body{overflow-x:clip}
+.num{max-width:100%;overflow-wrap:anywhere}
+.stat,.hcard,.closeStat{container-type:inline-size;min-width:0;overflow:visible}
+.stat b,.hcard b,.closeStat b,.closeDebt b,.closeSnapGrid b,.detSum>b,.drow>b{
+  white-space:normal;overflow:visible;text-overflow:clip;
+  overflow-wrap:anywhere;max-width:100%}
+.stat b{font-size:clamp(15px,10.5cqw,26px)}
+.stat.main b{font-size:clamp(22px,9cqw,36px)}
+.hcard b{font-size:clamp(15px,10.5cqw,28px)}
+.hcard.hero b{font-size:clamp(24px,9cqw,40px)}
+.hcard.day b{font-size:clamp(13px,11cqw,20px)}
+.closeStat b{font-size:clamp(14px,11cqw,26px)}
+.closeStat.main b{font-size:clamp(22px,9cqw,36px)}
+.closeDebt>div,.closeSnapGrid>div{min-width:0}
+.closeSnapGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.stat{min-height:96px}
+.drow>b{flex:0 1 auto;min-width:0;text-align:end}
+.dmain{min-width:0}
+/* اسم الصيدلية واسم الدخول: يلفوا كاملين بدل قص بنقاط */
+.topbar{height:auto}
+.topbar .brand{flex:1 1 auto;min-width:0}
+.topbar .btxt{min-width:0}
+.topbar .bname{max-width:none;white-space:normal;overflow:visible;
+  text-overflow:clip;display:block;-webkit-line-clamp:unset;overflow-wrap:anywhere;line-height:1.35}
+#lock .utx b{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.45}
+#lock .urow{height:auto}
+/* مفتاح المزامنة: الخانة المخفية على قد المفتاح بس، مش بعرض اللوحة */
+.switch-wrap{position:relative;display:inline-flex;flex:none;width:60px;height:44px}
+.switch-wrap input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+/* صناديق جوه صناديق: الدليل والتقفيل والصحة أقسام مسطحة جوه كارتها */
+.guide section{background:transparent;border:0;box-shadow:none;border-radius:0;
+  border-top:1px solid var(--line2);padding:14px 2px}
+.guide section:first-of-type{border-top:0}
+.closeDetails,.closeHistory{border:0;border-top:1px solid var(--line2);
+  border-radius:0;background:transparent;padding:0 2px}
+.healthGroup{border:0;border-top:1px solid var(--line2);border-radius:0;
+  background:transparent;padding:10px 2px}
+.closeCheck{background:var(--hov);box-shadow:none}
+.tw{box-shadow:none}
+/* نوافذ وورق: العنوان الطويل يلف، والورقة تمرر داخليًا */
+.dbox h2,.sheet h2,#actTitle{overflow-wrap:anywhere;line-height:1.5}
+.dbox{max-width:min(560px,calc(100vw - 24px))}
+.dbox.wide{max-width:min(880px,calc(100vw - 24px))}
+#actSheet .sheet{max-height:88dvh;overflow-y:auto}
+.mc small{white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.4}
+.bar{grid-template-columns:minmax(0,32%) minmax(0,1fr) minmax(0,96px)}
+.bar span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.bar b{white-space:normal;overflow-wrap:anywhere}
+@media screen and (min-width:701px){
+  /* جداول الكمبيوتر: عرض ثابت جوه الكارت، والاسم والملاحظة والرقم يلفوا */
+  .tw{overflow-x:visible}
+  .tw table{table-layout:fixed;width:100%}
+  .tw td,.tw th{white-space:normal;overflow-wrap:anywhere;min-width:0;vertical-align:top}
+  .tw .num{white-space:normal;overflow-wrap:anywhere}
+  .rowActions{white-space:normal}
+  .rowActions button{margin:2px 0}
+  .nameCell{max-width:100%}
+  .nameCell b{max-width:none}
+}
+@media screen and (max-width:700px){
+  .stat{min-height:88px}
+  .topbar .bname{font-size:13.5px}
+  /* ملخص الموردين وتقفيل اليوم: عمودان، مش 3 أعمدة مزنوقة */
+  .stats.supSummary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .stats.supSummary .stat:last-child{grid-column:1/-1}
+  .closeStats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .closeStat.main{grid-column:1/-1}
+  .closeStat:last-child{grid-column:1/-1}
+  .closeSnapGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .closeDebt{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  /* صفوف الجداول: ذيل ومجموعات وإجماليات بليبلاتها زي الصفوف */
+  .tw tbody th,.tw tfoot th{display:block;position:static;min-width:0;padding:2px 0;
+    border:0;white-space:normal;overflow-wrap:anywhere;text-align:start;
+    font-size:14px;background:transparent}
+  .tw th[colspan]{grid-column:1/-1}
+  .tw tbody th[data-label]:not(:empty)::before{
+    content:attr(data-label);display:block;font-weight:700;font-size:11.5px;color:var(--mute)}
+  .tw .closeGroupRow th{font-size:15px;padding:4px 0}
+  .tw .closeSubtotal{background:color-mix(in srgb,var(--purple2) 8%,var(--card))}
+  /* أول خلية مش دايمًا سطر كامل: النوع/الرقم/البند نص عمود */
+  .dayRows tbody td:first-child,.prRows tbody td:first-child,
+  .settleRows tbody td:first-child,.auditRows tbody td:first-child{grid-column:auto}
+  .dayRows td:nth-child(5),.prRows td:nth-child(5),
+  .auditRows td:nth-child(7){grid-column:1/-1}
+  /* كشف الحساب: التاريخ والرقم سطر، والبيان سطر كامل تحته */
+  .statementTable tbody tr{display:grid}
+  .statementTable td:nth-child(1){grid-column:auto;order:1}
+  .statementTable td:nth-child(3){order:2}
+  .statementTable td:nth-child(2){grid-column:1/-1;order:3}
+  .statementTable td:nth-child(4){order:4}
+  .statementTable td:nth-child(5){order:5}
+  .statementTable td:nth-child(6){order:6}
+  .statementTable td:nth-child(7){order:7}
+  .statementTable td:nth-child(8){order:8}
+  /* أدوات حركة يوم: صفوف متوازنة، والطباعة سطر لوحدها */
+  .dayTools{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  .dayTools>.f:nth-child(1){grid-column:span 3;order:1}
+  .dayTools>.f:nth-child(3){grid-column:span 3;order:2}
+  .dayTools>.f:nth-child(2){grid-column:1/-1;order:3}
+  .dayTools>button[data-dd]{grid-column:span 2;order:4}
+  .dayTools>.printActions{grid-column:1/-1;order:5;justify-self:start}
+  .closeTools{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  .closeDate{flex:none}
+  .prTools{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+  .prTools .seg{grid-column:1/-1}
+  .prTools .f{min-width:0}
+  /* شريط اعتماد التقفيل فوق الشريط السفلي من غير ما يغطيه */
+  .closeActionBar{bottom:calc(84px + env(safe-area-inset-bottom,0px));
+    margin-inline:-16px;padding-inline:16px}
+  .closePage .card{padding-bottom:84px}
+  .qtable{table-layout:fixed;width:100%}
+  .qtable td,.qtable th{min-width:0;overflow-wrap:anywhere}
+  .qtable input{min-width:0;width:100%}
+}
+@media print{
+  .tw{overflow:visible}
+  .tw table{table-layout:fixed;width:100%}
+  .tw td,.tw th{white-space:normal;overflow-wrap:anywhere}
+}
+/* تصحيحات عين بعد أول لقطات الحارس */
+.hcard.day b{font-size:clamp(12px,9.5cqw,20px)}
+.stats:has(>.stat:nth-child(2):last-child) .stat.main b,
+.stats:has(>.stat:nth-child(4):last-child) .stat.main b{
+  font-size:clamp(15px,10.5cqw,26px)}
+@media screen and (max-width:700px){
+  .dayTools{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+  .prTools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+  .closeActionBar{margin-inline:0;border:1px solid var(--line2);
+    border-radius:18px;background:var(--card);box-shadow:var(--sh2);
+    padding:10px 12px}
+}
+.hcard.day b{font-size:clamp(10px,8.5cqw,20px)}
+/* شريط الاعتماد في آخر الصفحة، مش عائم فوق الكروت */
+.closeActionBar{position:static}
+.closePage .card{padding-bottom:20px}
+/* أعمدة الجداول على الكمبيوتر بأوزان حسب المحتوى، مش متساوية */
+@media screen and (min-width:701px){
+  #hTable th:nth-child(1){width:34%}
+  #hTable:has(th:nth-child(9)) th:nth-child(1){width:20%}
+  #hTable:has(th:nth-child(9)) th:nth-child(2){width:5%}
+  #hTable:has(th:nth-child(9)) th:nth-child(3){width:10%}
+  #hTable:has(th:nth-child(9)) th:nth-child(4){width:9%}
+  #hTable:has(th:nth-child(9)) th:nth-child(5){width:10%}
+  #hTable:has(th:nth-child(9)) th:nth-child(6){width:12%}
+  #hTable:has(th:nth-child(9)) th:nth-child(7){width:12%}
+  #hTable:has(th:nth-child(9)) th:nth-child(8){width:10%}
+  #hTable:has(th:nth-child(9)) th:nth-child(9){width:12%}
+  .dayRows th:nth-child(1){width:8%}.dayRows th:nth-child(2){width:26%}
+  .dayRows th:nth-child(3){width:16%}.dayRows th:nth-child(4){width:14%}
+  .dayRows th:nth-child(5){width:36%}
+  .prRows th:nth-child(1){width:5%}.prRows th:nth-child(2){width:42%}
+  .prRows th:nth-child(3){width:12%}.prRows th:nth-child(4){width:14%}
+  .prRows th:nth-child(5){width:27%}
+  .sumRows th:nth-child(1){width:16%}.sumRows th:nth-child(2){width:10%}
+  .sumRows th:nth-child(3){width:20%}.sumRows th:nth-child(4){width:16%}
+  .sumRows th:nth-child(5){width:20%}.sumRows th:nth-child(6){width:18%}
+  .monthlyRows th:nth-child(1){width:12%}.monthlyRows th:nth-child(2){width:15%}
+  .monthlyRows th:nth-child(3){width:15%}.monthlyRows th:nth-child(4){width:15%}
+  .monthlyRows th:nth-child(5){width:13%}.monthlyRows th:nth-child(6){width:13%}
+  .monthlyRows th:nth-child(7){width:17%}
+  .monthAllRows th:nth-child(1){width:14%}.monthAllRows th:nth-child(2){width:19%}
+  .monthAllRows th:nth-child(3){width:16%}.monthAllRows th:nth-child(4){width:19%}
+  .monthAllRows th:nth-child(5){width:16%}.monthAllRows th:nth-child(6){width:16%}
+  .fcRows th:nth-child(1){width:28%}.fcRows th:nth-child(2){width:16%}
+  .fcRows th:nth-child(3){width:16%}.fcRows th:nth-child(4){width:14%}
+  .fcRows th:nth-child(5){width:14%}.fcRows th:nth-child(6){width:12%}
+  .closeAccTable th:nth-child(1){width:30%}.closeAccTable th:nth-child(2){width:14%}
+  .closeAccTable th:nth-child(3){width:12%}.closeAccTable th:nth-child(4){width:14%}
+  .closeAccTable th:nth-child(5){width:14%}.closeAccTable th:nth-child(6){width:16%}
+  .auditRows th:nth-child(1){width:13%}.auditRows th:nth-child(2){width:14%}
+  .auditRows th:nth-child(3){width:14%}.auditRows th:nth-child(4){width:20%}
+  .auditRows th:nth-child(5){width:14%}.auditRows th:nth-child(6){width:12%}
+  .auditRows th:nth-child(7){width:13%}
+  .arrearsRows th:nth-child(1){width:24%}.arrearsRows th:nth-child(2){width:16%}
+  .arrearsRows th:nth-child(3){width:16%}.arrearsRows th:nth-child(4){width:16%}
+  .arrearsRows th:nth-child(5){width:16%}.arrearsRows th:nth-child(6){width:12%}
+  .listRows th:nth-child(1){width:16%}.listRows th:nth-child(2){width:18%}
+  .listRows th:nth-child(3){width:18%}.listRows th:nth-child(4){width:32%}
+  .listRows th:nth-child(5){width:16%}
+  .settleRows th:nth-child(1){width:28%}.settleRows th:nth-child(2){width:34%}
+  .settleRows th:nth-child(3){width:16%}.settleRows th:nth-child(4){width:22%}
+}
+.detSum{gap:12px}
+.detSum>span{min-width:0}
+.detSum>b{font-size:clamp(17px,5.5vw,24px);flex:0 1 auto;min-width:0;text-align:end}
+@media screen and (max-width:700px){
+  #entry .erow .f:last-child{grid-column:1/-1}
+  #entry .eact{display:grid;grid-template-columns:1.4fr .8fr .8fr;gap:8px}
+  #entry .eact button{padding-inline:8px;min-width:0}
+}
+.detSum{flex-wrap:wrap}
+.detSum>b{flex:1 1 auto;white-space:nowrap;font-size:clamp(16px,5vw,22px)}
+@media screen and (min-width:701px){
+  #hTable td,#hTable th{padding-inline:8px;font-size:13.5px}
+  #hTable:has(th:nth-child(9)) th:nth-child(1){width:19%}
+  #hTable:has(th:nth-child(9)) th:nth-child(2){width:6%}
+}
+.detSum>b{text-align:start}
+@media screen and (min-width:701px){
+  #hTable td,#hTable th{font-size:12.5px}
+}
+
+/* ============================================================================
+   ترقية الشريط العلوي والجانبي (2026-12-23): العلوي لشغل اليوم بس
+   (رجوع/سياق الصفحة/بحث/إشعارات/مزامنة)، والإعدادات والمساعدة ودخول
+   المدير تحت الجانبي على الكمبيوتر ومن «المزيد» على الموبايل.
+   ========================================================================== */
+.topbar{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 16px}
+.topbar #backBtn{width:44px;height:44px;min-width:44px;min-height:44px;margin:0;flex:none}
+.topbar #backBtn:disabled{opacity:.18;background:transparent;border-color:transparent;box-shadow:none}
+.topbar #backBtn:disabled:hover{background:transparent;border-color:transparent}
+.topctx{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:12px}
+.topbar .brand{display:none}
+.pagectx{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+#pageTitle{font-size:19px;font-weight:900;color:#fff;overflow-wrap:anywhere}
+#pageSub{font-size:12.5px;font-weight:700;color:var(--gold2);overflow-wrap:anywhere}
+.topbar .tools{display:flex;align-items:center;gap:8px;flex:none;margin-inline-start:auto}
+.topbar .top-btn,.topbar .syncrefresh{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:13px}
+.topbar .top-btn svg,.topbar .syncrefresh .sy-main{width:21px;height:21px}
+.topbar .syncrefresh{width:auto;padding-inline:13px;gap:7px}
+.topbar .sy-txt{font-size:13px;font-weight:800;white-space:nowrap}
+.topbar .top-btn:focus-visible,.topbar .syncrefresh:focus-visible,.railbtn:focus-visible,.railout:focus-visible{
+  outline:2px solid var(--gold2);outline-offset:2px}
+#elevBar{min-height:44px;padding:5px 10px}
+#elevBar button{min-height:34px}
+@media (min-width:1101px){
+  .rail{padding:18px 14px calc(14px + env(safe-area-inset-bottom,0px));gap:4px}
+  .railbrand{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:11px;
+    text-align:start;padding:2px 4px 15px;margin-bottom:8px}
+  .railbrand .blogo{width:44px;height:44px;border-radius:13px;flex:none}
+  .railbrandTxt{display:flex;flex-direction:column;align-items:flex-start;min-width:0;line-height:1.3;text-align:start}
+  .railbrand .bname2{font-size:15px;font-weight:900;overflow-wrap:anywhere}
+  .railbrandTxt small{font-size:11.5px}
+  .railbtn{min-height:48px;padding:10px 12px;border-radius:14px;gap:11px;font-size:15.5px}
+  .railbtn.on{box-shadow:inset 0 0 0 1.5px rgba(var(--accent2-rgb),.75),0 6px 16px rgba(var(--shadow-rgb),.22)}
+  .railbtn .chev{opacity:.72}
+  .railsub{margin:1px 0 7px;padding-inline-start:34px;gap:3px}
+  .railsub button{min-height:44px;padding:9px 12px;border-radius:12px}
+  .railutils{margin-top:auto;padding-top:12px;border-top:1px solid rgba(var(--accent2-rgb),.28);
+    display:flex;flex-direction:column;gap:3px}
+  .railutil{min-height:44px;color:var(--side-muted);font-size:14.5px}
+  .railutil:hover,.railutil.on{color:#fff}
+  .railutil.on{background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1.5px rgba(var(--accent2-rgb),.65)}
+  #elevBtn{display:none}
+  body.isemp:not(.elev) #elevBtn{display:flex!important}
+  body.elev #elevBtn{display:none!important}
+  .railtoggle{margin-top:4px;min-height:44px;color:var(--side-muted);font-size:14px}
+  .railfoot{margin-top:10px;padding:12px;display:flex;flex-direction:column;gap:10px;border-radius:16px}
+  .rf-user{display:flex;align-items:center;gap:10px;min-width:0}
+  .rf-ava{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:50%;
+    background:var(--grad-accent);color:var(--deep);font-weight:900;font-size:14px;
+    box-shadow:inset 0 0 0 1.5px rgba(var(--accent2-rgb),.65)}
+  .rf-meta{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+  #railUser{font-size:14.5px;font-weight:800;overflow-wrap:anywhere}
+  .rf-meta small{font-size:12px;color:var(--side-muted)}
+  .railout{width:100%;justify-content:center;min-height:44px;border:1px solid rgba(var(--accent2-rgb),.32);
+    background:rgba(255,255,255,.07);border-radius:12px}
+  body.railmini .rail{width:84px;padding-inline:10px}
+  body.railmini .railbrand{justify-content:center;padding-inline:0}
+  body.railmini .railbrandTxt{display:none}
+  body.railmini .railbtn{justify-content:center;padding-inline:6px;min-height:48px}
+  body.railmini .railutil{min-height:44px}
+  body.railmini .railfoot{padding:9px 5px;align-items:center}
+  body.railmini .rf-user{justify-content:center}
+  body.railmini .rf-ava{width:38px;height:38px}
+  body.railmini .rf-meta{display:none}
+  body.railmini .railout{padding-inline:6px}
+}
+@media (max-width:1100px){
+  .topbar{min-height:62px;padding:7px 10px;gap:8px}
+  .topctx{flex-direction:column;align-items:flex-start;justify-content:center;gap:1px}
+  .topbar .brand{display:block!important;min-width:0;max-width:100%}
+  .topbar .btxt{display:block!important;min-width:0}
+  .topbar .bname{display:-webkit-box!important;font-size:14px;line-height:1.28;font-weight:900;
+    white-space:normal;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+    overflow-wrap:anywhere;max-width:100%}
+  .pagectx{flex-direction:row;align-items:center;gap:6px;max-width:100%}
+  #pageTitle{font-size:12.5px;font-weight:800;color:var(--gold2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #pageSub{display:none}
+  .topbar .tools{gap:7px}
+  .topbar #searchBtn{display:grid!important}
+  .topbar .syncrefresh{width:44px;padding:0}
+  .topbar .sy-txt{display:none}
+  #elevBar{gap:6px;padding:5px 8px}
+  #elevBar>span{display:none}
+  #elevBar button{min-height:34px;padding-inline:9px}
+  .rail{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .topbar .syncrefresh[data-state=busy] .sy-main{animation:none}
+}
+
+@media (min-width:1101px){
+  .railbrandTxt small{display:none}
+  .railbrand{padding-bottom:13px}
+  #pageSub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72ch}
+}
+
+/* إكمال ترقية العلوي والجانبي: الاسم الطويل كامل من غير قص صامت،
+   والجانبي المكبر أهدى، وكارت المستخدم بمسافات واضحة. */
+@media (min-width:1101px){
+  .railbrand{gap:9px;padding:2px 2px 13px}
+  .railbrand .blogo{width:40px;height:40px;border-radius:12px}
+  .railbrand .bname2{font-size:13.5px;line-height:1.45;letter-spacing:-.1px}
+  .railfoot{padding:13px 12px;gap:11px}
+  .rf-user{align-items:flex-start;gap:10px}
+  .rf-ava{width:42px;height:42px;margin-top:1px}
+  .rf-meta{gap:3px;line-height:1.4}
+  #railUser{line-height:1.45}
+  .rf-meta small{line-height:1.4}
+}
+@media (max-width:1100px){
+  .topbar{padding-inline:8px;gap:6px}
+  .topbar .tools{gap:5px}
+  .topctx{gap:0}
+  .topbar .bname{display:block!important;font-size:11.5px;line-height:1.32;
+    letter-spacing:-.15px;white-space:normal;overflow:visible;text-overflow:clip;
+    -webkit-line-clamp:unset;overflow-wrap:anywhere}
+  .pagectx{line-height:1.3}
+  #pageTitle{font-size:12px;line-height:1.3}
+}
+@media (min-width:1101px){
+  .railbrand .blogo{width:38px;height:38px}
+  .railbrand .bname2{font-size:12.5px;line-height:1.5}
+}
+@media (max-width:1100px){
+  .topbar{padding-block:6px}
+  .topbar .bname{font-size:11px;line-height:1.28}
+  #pageTitle{font-size:11.5px}
+}
+@media (min-width:1101px){
+  .rail{scrollbar-gutter:stable}
+  .railbrand .bname2{font-size:12.5px}
+}
+@media (min-width:1101px){
+  .rail{scrollbar-gutter:auto;padding-inline:12px}
+  .railbrand{gap:7px;padding-inline:0}
+  .railbrand .blogo{width:36px;height:36px}
+  .railbrand .bname2{font-size:12.5px;line-height:1.48}
 }

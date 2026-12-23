@@ -24,7 +24,7 @@ SEED = r"""<script>
   emps:[{id:'e1',user:'emp1',name:'موظف رؤية',salt:'s',hash:'eh',perms:{}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.6');
+ localStorage.setItem('ledger-seen-ver','1.2.7');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
 })();

@@ -30,7 +30,7 @@ SEED = r"""<script>
   emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.6');
+ localStorage.setItem('ledger-seen-ver','1.2.7');
  localStorage.setItem('ledger-zoom-v4','100');
   localStorage.setItem('ledger-theme','light');document.documentElement.setAttribute('data-theme','light');
  localStorage.removeItem('ledger-sync-on');
@@ -44,6 +44,7 @@ TEST = r"""<script>
  function wait(ms){return new Promise(function(r){setTimeout(r,ms)})}
  function $(s){return document.querySelector(s)}function $$(s){return [].slice.call(document.querySelectorAll(s))}
  function pdf(){return !!$('#main [data-act="pdf"]')}
+ function paperTools(){return $$('#main [data-act]').filter(function(x){return ['pdf','print','xlsx','csv','expAllXlsx','expAllCsv','wa','waHome'].indexOf(x.dataset.act)>-1}).length}
  function nav(k){var b=$$('[data-appnav="'+k+'"]').filter(function(x){return x.offsetParent})[0];if(b)b.click()}
  async function goReports(page){
   if(innerWidth>1100){nav('reports');await wait(150);
@@ -65,22 +66,24 @@ TEST = r"""<script>
   ok('home-no-pdf',!pdf());
   ok('home-no-export',!$('#homeExp'));
   ok('sidebar-not-built',!$('#accs')||$('#accs').children.length===0);
-  /* قائمة الموردين: مفيش PDF، تصدير + بحث حقيقي شغال */
+  /* قائمة الموردين: مفيش PDF ولا طباعة ولا تصدير ولا واتساب، والبحث شغال */
   await goAccs('co');
   ok('suppliers-no-pdf',!pdf());
+  ok('suppliers-no-paper-tools',paperTools()===0&&!$('#expDD'));
   ok('suppliers-no-dup-stat-cards',!$('#hStats'));
-  ok('suppliers-export-menu',!!$('#expDD [data-ddt]'));
   var dup=$('.accDupTabs');
   ok('dup-tabs-desktop-hidden-mobile-shown',!!dup&&(innerWidth>1100?dup.style.display==='none':dup.style.display!=='none'));
   var q=$('#hq');q.value='النيل';q.dispatchEvent(new Event('input',{bubbles:true}));await wait(200);
   ok('account-search-works',$$('#hb tr[data-id]').length===1);
   q.value='';q.dispatchEvent(new Event('input',{bubbles:true}));await wait(200);
-  /* موردين أخرى: مفيش PDF */
+  /* موردين أخرى: مفيش PDF ولا طباعة ولا تصدير ولا واتساب */
   await goAccs('ot');ok('others-no-pdf',!pdf());
+  ok('others-no-paper-tools',paperTools()===0&&!$('#expDD'));
   /* كشف الحساب: PDF + قائمة بتقلب وتلتصق */
   await goAccs('co');
   var row=$('#hb tr[data-id="s1"]');if(row)row.click();await wait(400);
   ok('statement-pdf',pdf());
+  ok('statement-paper-tools',!!$('#aTools [data-act="print"]')&&!!$('#aTools [data-act="xlsx"]')&&!!$('#aTools [data-act="csv"]')&&!!$('#aTools [data-act="wa"]'));
   ok('account-no-home-button',!$('#main [data-home]'));
   var dd=$('#aTools'),btn=dd.querySelector('[data-ddt]');
   btn.scrollIntoView({block:'end',inline:'nearest'});document.querySelectorAll('*').forEach(function(e){if(e.scrollLeft)e.scrollLeft=0});window.scrollTo(0,window.scrollY);await wait(250);
@@ -94,25 +97,29 @@ TEST = r"""<script>
   ok('menu-sticks-to-button',Math.abs(mr.left-br.left)<=2||Math.abs(mr.right-br.right)<=2);
   ok('menu-flips-up-near-bottom',br.bottom+mr.height+6<=floor||mr.bottom<=br.top+1);
   btn.click();await wait(150);
-  /* حركة يوم / إجمالي / فترة / توقع / تقفيل: PDF موجود */
-  nav('day');await wait(350);ok('day-pdf',pdf());
-  await goReports('sum');ok('sum-pdf',pdf());
+  var mo=$('#aTabs [data-tab="mo"]');if(mo)mo.click();await wait(350);
+  ok('monthly-no-pdf-print-export-wa',!pdf()&&!!$('#aTools [data-act="print"]')&&!!$('#aTools [data-act="xlsx"]')&&!!$('#aTools [data-act="csv"]')&&!!$('#aTools [data-act="wa"]'));
+  var st=$('#aTabs [data-tab="st"]');if(st)st.click();await wait(350);
+  ok('statement-pdf-back',pdf());
+  /* حركة يوم / إجمالي / فترة / توقع / تقفيل: مفيش PDF، والطباعة فضلت */
+  nav('day');await wait(350);ok('day-no-pdf-print',!pdf()&&!!$('#main [data-act="print"]'));
+  await goReports('sum');ok('sum-no-pdf-print-export-wa',!pdf()&&!!$('#main [data-act="print"]')&&!!$('#main [data-act="expAllXlsx"]')&&!!$('#main [data-act="expAllCsv"]')&&!!$('#main [data-act="waHome"]'));
   ok('chart-scope-named',document.getElementById('main').textContent.indexOf('رسم حركة الموردين بس')>-1);
-  await goReports('pr');ok('period-pdf',pdf());
-  await goReports('fc');ok('forecast-pdf',pdf());
+  await goReports('pr');ok('period-no-pdf-print',!pdf()&&!!$('#main [data-act="print"]'));
+  await goReports('fc');ok('forecast-no-pdf-print',!pdf()&&!!$('#main [data-act="print"]'));
   ok('forecast-no-total-card',!$$('#main .stat').some(function(x){return x.textContent.indexOf('إجمالي مديونية الموردين الصافي')>-1}));
   ok('forecast-total-line',document.getElementById('main').textContent.indexOf('إجمالي مديونية الموردين الصافي:')>-1);
   if(innerWidth>1100)nav('close');
   else{nav('more');await wait(150);
    var cs=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='close'})[0];if(cs)cs.click()}
-  await wait(400);ok('close-pdf',pdf());
+  await wait(400);ok('close-no-pdf-print',!pdf()&&!!$('#main [data-act="print"]'));
   /* الدليل: مفيش PDF، ونصوصه مطابقة */
   document.getElementById('helpBtn').click();await wait(250);
   var guideBtn=$$('[data-h="g"]')[0];if(guideBtn)guideBtn.click();await wait(400);
   ok('guide-no-pdf',!pdf());
   ok('guide-no-back-button',!$('#main [data-home]'));
   var gt=document.getElementById('main').textContent;
-  ok('guide-pdf-positions',gt.indexOf('الصفحات المهمة بس')>-1&&gt.indexOf('كشف الحساب، حركة يوم، تقفيل اليوم، إجمالي المديونية، تقرير فترة، وتوقع الدفعات')>-1);
+  ok('guide-pdf-positions',gt.indexOf('في كشف الحساب فقط')>-1&&gt.indexOf('قوائم الموردين وموردين أخرى مفيهاش PDF ولا طباعة ولا تصدير ولا واتساب')>-1);
   ok('guide-employees-path',gt.indexOf('الحسابات والصلاحيات ← الموظفين والصلاحيات')>-1);
   ok('guide-perms-6',gt.indexOf('حذف الحسابات')>-1&&gt.indexOf('تصدير ومشاركة')>-1);
   ok('guide-trash-30',gt.indexOf('مفيش حذف نهائي يدوي')>-1);
