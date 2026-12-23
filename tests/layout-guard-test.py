@@ -12,7 +12,9 @@
 صعبة، ووضعي «مختصر» و«كل التفاصيل» في كل صفحة فيها المفتاح.
 بيفشل لو فيه: تجاوز أفقي، كلام خارج الشاشة أو خارج صندوقه، قص غير
 مقصود، جدول بيتمرر أفقيًا، تداخل أو كروت بينها أقل من 12px، أو
-كارت/جدول/رسم/سطر شرح لازق في العنصر اللي تحته بأقل من 14px، أو رسم أعمدته
+كارت/جدول/رسم/سطر شرح لازق في العنصر اللي تحته بأقل من 14px، أو فاصل
+بصري ضعيف بين كروت الملخص والجدول/اللوحة اللي تحتها في أي ثيم من العشرة
+نهاري وليلي (مسافة وحد وسطح باينين بالعين)، أو رسم أعمدته
 صغيرة على مساحته، كارت
 فارغ/إحصائي ضخم على محتواه، عنوان حقل مزنوق أو متداخل، تباين تبويب
 نشط ضعيف، صناديق متداخلة، قائمة مفتوحة خارج الشاشة، أو أي PDF أو
@@ -23,6 +25,8 @@ import concurrent.futures, importlib.util, json, pathlib, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PHASE = sys.argv[1] if len(sys.argv) > 1 else 'after'
 ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 else None
+PALETTE = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != '-' else 'violet-gold'
+SIZE_ONLY = sys.argv[4].split(',') if len(sys.argv) > 4 else None
 OUT = ROOT / 'shots-layout-guard'; OUT.mkdir(exist_ok=True)
 spec = importlib.util.spec_from_file_location('build', ROOT / 'build.py')
 build = importlib.util.module_from_spec(spec); spec.loader.exec_module(build)
@@ -105,10 +109,12 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.9');
+ localStorage.setItem('ledger-seen-ver','1.2.10');
  localStorage.setItem('ledger-zoom-v4',String(cfg.zoom||100));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
+ localStorage.setItem('ledger-palette',cfg.palette||'violet-gold');
+ document.documentElement.setAttribute('data-palette',cfg.palette||'violet-gold');
  document.documentElement.setAttribute('data-theme',cfg.theme||'light');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
@@ -153,7 +159,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],chartIssues:[],avatarIssues:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -209,6 +215,7 @@ TEST = r"""<script>
    '.tw,.dcard,.closeHealth,.closeAccounts,.closeSettle,.closeSnapshot,.closeDetails,'+
    '.closeHistory,.detSum,.supCharts,.chartCard,.hlist,.healthList,.healthGroup,.closeSnapGrid,details,section';
   var flow=major+',h1,h2,h3,p,.reportNote,.supSummaryHead,.monthAllHead,.closeSectionHead,.closeSettleNote';
+  var visualPairs=[];
   $$('#main .card,#main .page,.dbox,.sheet,.closeAccounts,.closeSettle,.closeSnapshot').filter(vis).forEach(function(box){
    var kids=$$(':scope > *',box).filter(vis);
    for(var i=0;i+1<kids.length;i++){
@@ -219,7 +226,89 @@ TEST = r"""<script>
     var ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
     var gap=b.top-a.bottom;
     if(ox>20&&gap<14)
-     out.summaryGaps.push({el:label(el),next:label(n),gap:Math.round(gap*10)/10})}});
+     out.summaryGaps.push({el:label(el),next:label(n),gap:Math.round(gap*10)/10});
+    var summarySel='.stats,.closeStats,.homeGrid,.homeExtra,.ins,.detSum,.closeDebt,.closeChecksBar';
+    var panelSel='.tw,.dcard,.chartCard,.hlist,.healthList,.closeDebt';
+    if(ox>20&&((el.matches(summarySel)&&n.matches(panelSel))||(el.matches(panelSel)&&n.matches(panelSel))))
+     visualPairs.push({box:box,el:el,next:n,gap:gap})}});
+  /* الغلافات الوسيطة زي #dRes في حركة يوم: الكروت والجدول إخوات جواها،
+     فبنفحص الإخوات نفسهم مش أولاد الكارت المباشرين بس. */
+  var summarySel2='.stats,.closeStats,.homeGrid,.homeExtra,.ins,.detSum,.closeDebt,.closeChecksBar';
+  var panelSel2='.tw,.dcard,.chartCard,.hlist,.healthList,.closeDebt';
+  $$('#main .stats,#main .closeStats,#main .homeGrid,#main .homeExtra,#main .ins,#main .detSum,#main .closeDebt,#main .closeChecksBar,'+
+     '#main .tw,#main .dcard,#main .chartCard,#main .hlist,#main .healthList,.dbox .stats,.dbox .tw,.sheet .stats,.sheet .tw').filter(vis).forEach(function(el){
+   var n=el.nextElementSibling;while(n&&!vis(n))n=n.nextElementSibling;
+   if(!n)return;
+   if(!((el.matches(summarySel2)&&n.matches(panelSel2))||(el.matches(panelSel2)&&n.matches(panelSel2))))return;
+   if(visualPairs.some(function(q){return q.el===el&&q.next===n}))return;
+   var a=el.getBoundingClientRect(),b=n.getBoundingClientRect();
+   var ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+   if(ox>20)visualPairs.push({box:el.parentElement,el:el,next:n,gap:b.top-a.bottom})});
+  /* الفاصل البصري نفسه في الثيمات العشرة: المسافة الرقمية لوحدها ما تكفيش
+     لو سطح الجدول وحدّه نفس لون الكارت اللي حواليه فالعين تشوفهم لازقين. */
+  var palettes=['violet-gold','ocean','burgundy-rose','petrol-mint','emerald-lime',
+   'sunset-violet','charcoal-gold','royal-turquoise','berry-cream','pharmacy-green'];
+  var origPalette=document.documentElement.getAttribute('data-palette')||'violet-gold';
+  var minVisualGap=innerWidth<=1100?18:20;
+  palettes.forEach(function(palette){
+   document.documentElement.setAttribute('data-palette',palette);
+   visualPairs.forEach(function(pair){
+    var parentBg=effBg(pair.box),nextBg=effBg(pair.next);
+    var ncs=getComputedStyle(pair.next);
+    var border=rgba(ncs.borderTopColor),borderW=parseFloat(ncs.borderTopWidth)||0;
+    var borderRatio=border?ratio(border.rgb,parentBg):1;
+    var surfaceRatio=ratio(nextBg,parentBg);
+    var head=pair.next.querySelector('thead th');
+    var headRatio=head?ratio(effBg(head),parentBg):0;
+    var visible=borderW>=0.8&&(borderRatio>=2.2||(surfaceRatio>=1.18&&borderRatio>=1.8)||(headRatio>=1.18&&borderRatio>=1.8));
+    if(pair.gap<minVisualGap||!visible)
+     out.visualGaps.push({palette:palette,el:label(pair.el),next:label(pair.next),
+      gap:Math.round(pair.gap*10)/10,minGap:minVisualGap,borderW:borderW,
+      borderRatio:Math.round(borderRatio*100)/100,
+      surfaceRatio:Math.round(surfaceRatio*100)/100,
+      headRatio:Math.round(headRatio*100)/100})})});
+  document.documentElement.setAttribute('data-palette',origPalette);
+  /* فاصل الجانبي هادي بلون الثيم في المصغر والمكبر وكل الثيمات:
+     لا مسار شريط تمرير أبيض محجوز على حافة القائمة، وحد واحد رفيع. */
+  var rail=document.querySelector('.rail');
+  if(rail&&vis(rail)&&innerWidth>1100){
+   var palettes2=['violet-gold','ocean','burgundy-rose','petrol-mint','emerald-lime',
+    'sunset-violet','charcoal-gold','royal-turquoise','berry-cream','pharmacy-green'];
+   palettes2.forEach(function(palette){
+    document.documentElement.setAttribute('data-palette',palette);
+    var rcs=getComputedStyle(rail);
+    var bw=parseFloat(rcs.borderInlineEndWidth)||0;
+    var bc=rgba(rcs.borderInlineEndColor);
+    var railBg=effBg(rail);
+    var comp=bc?[0,1,2].map(function(i){return bc.rgb[i]*bc.a+railBg[i]*(1-bc.a)}):railBg;
+    var bratio=ratio(comp,railBg);
+    var gutter=rail.offsetWidth-rail.clientWidth;
+    if(rcs.scrollbarWidth!=='none'||gutter>1||bw<0.8||bw>1.6||bratio<1.12||bratio>3.2)
+     out.railIssues.push({palette:palette,mini:document.body.classList.contains('railmini'),
+      scrollbarWidth:rcs.scrollbarWidth,gutter:gutter,borderW:bw,
+      borderColor:rcs.borderInlineEndColor,borderRatio:Math.round(bratio*100)/100})});
+   document.documentElement.setAttribute('data-palette',origPalette)}
+  /* قائمة فرعية واحدة بس، بحجم ومكان مظبوطين جنب أيقونتها، وتقفل بره/بغيرها */
+  (window.__railSubProbe||[]).forEach(function(x){out.railSubIssues.push(x)});
+  var openSubs=$$('.railsub').filter(vis);
+  if(openSubs.length>1)out.railSubIssues.push({why:'two-open',n:openSubs.length});
+  if(openSubs.length===1&&document.body.classList.contains('railmini')&&innerWidth>1100){
+   var sr=openSubs[0].getBoundingClientRect(),railEl=document.querySelector('.rail');
+   var rr2=railEl?railEl.getBoundingClientRect():null;
+   var btnId=openSubs[0].id==='railAccTabs'?'railAccBtn':'railRepBtn';
+   var br2=document.getElementById(btnId).getBoundingClientRect();
+   var gap=rr2?Math.round((rr2.left-sr.right)*10)/10:0;
+   if(sr.width>220||gap<2||gap>24||Math.abs(sr.top-br2.top)>70||sr.left<0||sr.bottom>innerHeight+1)
+    out.railSubIssues.push({why:'place-size',w:Math.round(sr.width),gap:gap,
+     topDiff:Math.round(sr.top-br2.top),left:Math.round(sr.left),bottom:Math.round(sr.bottom)})}
+  /* كل وقت ظاهر 12 ساعة بصيغة ص/م، مش 24 */
+  var bodyTxt=document.body.innerText||'';
+  var m24=bodyTxt.match(/(?:^|\s)(?:1[3-9]|2[0-3]):[0-5]\d(?=\s|$)/g);
+  if(m24)out.timeIssues.push({why:'24h-visible',hits:m24.slice(0,5)});
+  var syTxt=document.querySelector('.sy-txt');
+  if(syTxt&&vis(syTxt)&&/متزامن/.test(syTxt.textContent)&&
+     !/\d{1,2}:\d{2} [صم]/.test(syTxt.textContent))
+   out.timeIssues.push({why:'sync-chip-not-12h',text:syTxt.textContent});
   /* الرسم لازم يملأ مساحته: أطول عمود قريب من سقف منطقة الأعمدة، لا أعمدة صغيرة في فراغ */
   $$('.mc').filter(vis).forEach(function(mc){
    var bars=$$('.bars',mc).filter(vis),cols=$$('.bars i',mc).filter(vis);
@@ -316,7 +405,10 @@ TEST = r"""<script>
     var ly=Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top);
     if(lx>4&&ly>2)out.labelIssues.push({el:label(el),why:'overlaps-label',other:label(labels[j]),ox:Math.round(lx),oy:Math.round(ly)})}});
   /* تباين التبويب النشط وغير النشط في السفلي والجانبي والمفاتيح */
-  function rgba(v){var m=String(v).match(/rgba?\(([^)]+)\)/);if(!m)return null;
+  function rgba(v){v=String(v);
+   var cm=v.match(/color\(srgb\s+([0-9.]+)\s+([0-9.]+)\s+([0-9.]+)(?:\s*\/\s*([0-9.]+))?\)/);
+   if(cm)return{rgb:[+cm[1]*255,+cm[2]*255,+cm[3]*255],a:cm[4]===undefined?1:+cm[4]};
+   var m=v.match(/rgba?\(([^)]+)\)/);if(!m)return null;
    var a=m[1].split(',').map(function(x){return parseFloat(x)});return{rgb:a.slice(0,3),a:a.length>3?a[3]:1}}
   function lum(c){return c.map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)})
    .reduce(function(sum,v,i){return sum+v*[.2126,.7152,.0722][i]},0)}
@@ -327,7 +419,7 @@ TEST = r"""<script>
    while(n&&n!==document.documentElement){
     var cs=getComputedStyle(n),c=rgba(cs.backgroundColor);
     if(c&&c.a>0)layers.push(c);
-    var g=String(cs.backgroundImage||'').match(/rgba?\([^)]+\)/);
+    var g=String(cs.backgroundImage||'').match(/color\(srgb[^)]+\)|rgba?\([^)]+\)/);
     if(g){var gc=rgba(g[0]);if(gc&&gc.a>0)layers.push(gc)}
     if(layers.length&&layers[layers.length-1].a>=.98)break;
     n=n.parentElement}
@@ -339,8 +431,84 @@ TEST = r"""<script>
    var cs=getComputedStyle(el),fg=rgba(cs.color),bg=effBg(el);
    if(!fg)return;var rr=ratio(fg.rgb,bg);
    if(rr<4.5)out.contrastIssues.push({el:label(el),ratio:Math.round(rr*100)/100,color:cs.color,bg:'rgb('+bg.join(',')+')'})});
+
+  /* كشف الحساب والصفحات المشابهة: لا صندوق كبير متداخل، لا كارت يتيم،
+     كروت الصف بارتفاع واحد، الأدوات شريط واحد وعنوان الحقل فوقه من بدايته */
+  $$('.page>.card').filter(vis).forEach(function(el){
+   if(el.classList.contains('accHead')||el.id==='entry'||el.classList.contains('arDetails')||el.classList.contains('welcome'))return;
+   var cs=getComputedStyle(el),bw=parseFloat(cs.borderTopWidth)||0,pad=parseFloat(cs.paddingTop)||0;
+   if(bw>0||pad>0||cs.boxShadow!=='none'||(cs.backgroundColor!=='rgba(0, 0, 0, 0)'&&cs.backgroundColor!=='transparent'))
+    out.stmtIssues.push({why:'nested-page-box',el:label(el),border:bw,padding:pad,bg:cs.backgroundColor,shadow:cs.boxShadow.slice(0,40)})});
+  $$('.stats,.closeStats').filter(vis).forEach(function(box){
+   var kids=$$(':scope > *',box).filter(vis);if(kids.length<3)return;
+   var rows={};kids.forEach(function(k){var r=k.getBoundingClientRect();
+    var key=Math.round(r.top);(rows[key]=rows[key]||[]).push(k)});
+   var keys=Object.keys(rows).sort(function(x,y){return x-y});
+   keys.forEach(function(k){var hs=rows[k].map(function(x){return x.getBoundingClientRect().height});
+    if(hs.length>1&&Math.max.apply(null,hs)-Math.min.apply(null,hs)>3)
+     out.stmtIssues.push({why:'stat-row-height',el:label(box),heights:hs.map(Math.round)})});
+   var last=rows[keys[keys.length-1]];
+   if(keys.length>1&&last.length===1){
+    var lr=last[0].getBoundingClientRect(),br=box.getBoundingClientRect();
+    if(lr.width<br.width*.6)
+     out.stmtIssues.push({why:'stat-orphan',el:label(last[0]),w:Math.round(lr.width),boxW:Math.round(br.width)})}});
+  $$('.accountTools,.dayTools,.prTools,.closeTools').filter(vis).forEach(function(bar){
+   var cs=getComputedStyle(bar),bw=parseFloat(cs.borderTopWidth)||0;
+   if(bw<.8||(cs.backgroundColor==='rgba(0, 0, 0, 0)'&&cs.backgroundImage==='none'))
+    out.stmtIssues.push({why:'tools-not-one-bar',el:label(bar),border:bw});
+   $$(':scope .f',bar).filter(vis).forEach(function(f){
+    var fr=f.getBoundingClientRect();
+    if(innerWidth>1100&&fr.width>285)
+     out.stmtIssues.push({why:'tool-field-too-wide',el:label(f),w:Math.round(fr.width)});
+    var lab=f.querySelector('label'),ctl=f.querySelector('input,select,textarea');
+    if(lab&&ctl&&vis(lab)&&vis(ctl)){
+     var tn=null;Array.prototype.forEach.call(lab.childNodes,function(n){
+      if(!tn&&n.nodeType===3&&n.textContent.trim())tn=n});
+     if(tn){var rg=document.createRange();rg.selectNodeContents(tn);
+      var tr=rg.getBoundingClientRect(),cr=ctl.getBoundingClientRect();
+      if(Math.abs(tr.right-cr.right)>7)
+       out.stmtIssues.push({why:'label-not-above-field-start',el:label(lab),
+        labelRight:Math.round(tr.right),ctlRight:Math.round(cr.right)})}}})});
+  var aTabs=document.getElementById('aTabs');
+  if(aTabs&&vis(aTabs)){
+   var tw2=aTabs.getBoundingClientRect(),pw=aTabs.parentElement.getBoundingClientRect();
+   if(Math.abs(tw2.width-pw.width)>3)
+    out.stmtIssues.push({why:'tabs-not-full-width',w:Math.round(tw2.width),boxW:Math.round(pw.width)})}
+  var accActs=document.querySelector('.accActs');
+  if(accActs&&vis(accActs)&&innerWidth>700){
+   var tops=$$('button',accActs).filter(vis).map(function(b){return Math.round(b.getBoundingClientRect().top)});
+   if(tops.length&&Math.max.apply(null,tops)-Math.min.apply(null,tops)>3)
+    out.stmtIssues.push({why:'add-buttons-not-one-row',tops:tops})}
+
+  /* تظبيط 1.2.10: فراغ الكارت الأفقي، أعمدة فاضية، أزرار عائمة، فراغ إعدادات، صحة مزنوقة */
+  $$('.hcard,.stat,.closeStat').filter(vis).forEach(function(el){
+   var r=el.getBoundingClientRect();if(r.width<520)return;
+   var kids=$$(':scope > *',el).filter(vis);if(!kids.length)return;
+   var cl=1e9,cr=-1e9;kids.forEach(function(k){var q=k.getBoundingClientRect();cl=Math.min(cl,q.left);cr=Math.max(cr,q.right)});
+   if((cr-cl)<r.width*.42)out.layoutIssues.push({why:'card-horizontal-empty',el:label(el),w:Math.round(r.width),contentW:Math.round(cr-cl)})});
+  $$('.tw table').filter(vis).forEach(function(tb){
+   var tr=tb.getBoundingClientRect();if(tr.width<600)return;
+   $$('thead th',tb).forEach(function(th,ci){
+    var w=th.getBoundingClientRect().width;if(w<tr.width*.38)return;
+    var cells=$$('tbody tr',tb).slice(0,8).map(function(row){var c=row.children[ci];return c?(c.textContent||'').trim().length:0});
+    var avg=cells.length?cells.reduce(function(a,b){return a+b},0)/cells.length:0;
+    if(avg<18)out.layoutIssues.push({why:'table-column-too-wide-empty',el:label(th),w:Math.round(w),tableW:Math.round(tr.width),avgText:Math.round(avg)})})});
+  $$('.qacts,.accActs,.fchips').filter(vis).forEach(function(bar){
+   if(innerWidth<=700)return;var br=bar.getBoundingClientRect();
+   var btns=$$('button',bar).filter(vis);if(btns.length<2)return;
+   var used=btns.reduce(function(a,b){return a+b.getBoundingClientRect().width},0);
+   if(br.width>700&&used<br.width*.42)out.layoutIssues.push({why:'floating-buttons',el:label(bar),w:Math.round(br.width),used:Math.round(used)})});
+  $$('.set-row').filter(vis).forEach(function(row){
+   if(innerWidth<=700)return;var rt=row.querySelector('.set-rt'),rc=row.querySelector('.set-rc');
+   if(!rt||!rc||!vis(rt)||!vis(rc))return;
+   var a=rt.getBoundingClientRect(),b=rc.getBoundingClientRect();
+   var gap=Math.max(b.left-a.right,a.left-b.right);
+   if(gap>190)out.layoutIssues.push({why:'settings-row-gap',el:label(row),gap:Math.round(gap)})});
+  $$('.healthGroup').filter(vis).forEach(function(g){
+   var r=g.getBoundingClientRect(),txt=(g.textContent||'').replace(/\s+/g,' ').trim();
+   if(txt.length>90&&r.height<54)out.layoutIssues.push({why:'health-squeezed',el:label(g),h:Math.round(r.height),len:txt.length})});
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','chartIssues','avatarIssues']
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues']
    .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
 
   return out}
@@ -350,6 +518,20 @@ TEST = r"""<script>
   var p=page.replace(/-(s|f|empty|few|none)$/,'');
   if(p==='home'||p==='welcome'){nav('home');await wait(450)}
   else if(p==='railmini'){nav('home');await wait(300);if(innerWidth>1100){click(document.getElementById('railToggle'));await wait(350)}}
+  else if(p==='railsub'||p==='railsub-rep'){
+   nav('day');await wait(350);
+   if(innerWidth>1100){
+    click(document.getElementById('railToggle'));await wait(350);
+    window.__railSubProbe=[];
+    function probe(step,expect){
+     var open=$$('.railsub').filter(vis).map(function(x){return x.id});
+     if(open.length!==expect.length||open.some(function(id,i){return id!==expect[i]}))
+      window.__railSubProbe.push({step:step,open:open,expect:expect})}
+    click(document.getElementById('railAccBtn'));await wait(300);probe('acc-open',['railAccTabs']);
+    click(document.getElementById('railRepBtn'));await wait(300);probe('rep-replaces-acc',['railRepTabs']);
+    click(document.querySelector('#main'));await wait(300);probe('outside-closes',[]);
+    click(document.getElementById(p==='railsub'?'railAccBtn':'railRepBtn'));await wait(350);
+    probe('final-open',[p==='railsub'?'railAccTabs':'railRepTabs'])}}
   else if(p==='suppliers')await goAcc('co');
   else if(p==='others')await goAcc('ot');
   else if(p==='statement')await openAccount('st');
@@ -501,7 +683,7 @@ CORE_STATES = ['home','suppliers','others','statement','monthly','entry','quick'
  'sum','pr','fc','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
  'set-pr','set-ab','set-dz','alerts','help','whatsnew','search','more-sheet',
  'reports-sheet','add-sheet','health','audit','employees','account-dialog',
- 'home-detail','railmini','login-picker','login-password']
+ 'home-detail','railmini','railsub','railsub-rep','login-picker','login-password']
 # «مختصر» صريحًا؛ «كل التفاصيل» هي حالات CORE نفسها (seed mode=f)
 MODE_STATES = ['home-s','suppliers-s','others-s','statement-s','monthly-s']
 EXTRA_STATES = ['welcome-none','home-empty','suppliers-empty','others-empty',
@@ -519,8 +701,8 @@ def page_html(page, theme, label=''):
     data = ('none' if page.endswith('-none') else 'empty' if page.endswith('-empty')
             else 'few' if page.endswith('-few') else 'many')
     zoom = 115 if label == 'mobile360' else 110 if label == 'mobile390' else 100
-    cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',login:%s,mode:'%s',data:'%s',zoom:%d};</script>"
-           % (page, theme, login, mode, data, zoom))
+    cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',palette:'%s',login:%s,mode:'%s',data:'%s',zoom:%d};</script>"
+           % (page, theme, PALETTE, login, mode, data, zoom))
     p = HTML.replace('url(ShamelSans.ttf)', 'url(file://' + str(FONT) + ')')
     p = p.replace('<div id="bootSplash"', cfg + SEED + '<div id="bootSplash"', 1)
     if PHASE == 'inject':
@@ -530,12 +712,21 @@ def page_html(page, theme, label=''):
                       '.empty{padding:64px 20px!important}.bbtn.on{background:#fff!important;color:#fff!important}'
                       'label{margin-bottom:-14px!important}.card>*{margin-top:0!important;margin-bottom:0!important}'
                       '.mc{height:230px!important}.mc .bars i{height:8px!important}'
-                      '#railAva .uava{background:linear-gradient(#ffd400,#ffd400)!important}</style></body>')
+                      '#railAva .uava{background:linear-gradient(#ffd400,#ffd400)!important}'
+                      '.tw,.chartCard,.dcard{border-color:var(--card)!important;background:var(--card)!important;box-shadow:none!important}'
+                      '.rail{border-inline-end:6px solid #fff!important;scrollbar-width:auto!important}'
+                      '.page>.card{border:2px solid #f00!important;padding:20px!important;background:#fff!important}'
+                      '.stats{grid-template-columns:repeat(4,minmax(0,1fr))!important}.stats .stat.main{grid-column:span 2!important}'
+                      '.f label{justify-content:center!important}.hcard.wide{grid-column:1/-1!important}.hcard.wide>*{max-width:180px!important}'
+                      '.tw th:first-child{width:55%!important}.qacts button,.accActs button{width:70px!important}'
+                      '.set-row{grid-template-columns:220px 220px!important;justify-content:space-between!important}'
+                      '.healthGroup{height:34px!important;overflow:hidden!important}</style>'
+                      '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36"},80)</script></body>')
     return p.replace('</body>', TEST + '</body>')
 
 def run_one(job):
     page, theme, label, size = job
-    stem = f'{PHASE}-{page}-{label}-{theme}'
+    stem = f'{PHASE}-{page}-{label}-{theme}' + (f'-{PALETTE}' if PALETTE != 'violet-gold' else '')
     html_file = OUT / (stem + '.html')
     png_file = OUT / (stem + '.png')
     html_file.write_text(page_html(page, theme, label), encoding='utf-8')
@@ -560,7 +751,7 @@ def run_one(job):
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
               'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
-              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','chartIssuesCount','avatarIssuesCount']:
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount']:
         bad = bad or worst(k) > 0
     # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
     # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
@@ -608,7 +799,7 @@ def run_one(job):
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
             f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
-            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
+            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))
@@ -621,6 +812,8 @@ SIZES_EXTRA = [('desktop1440', '1440,900'), ('mobile360', '360,800')]
 jobs = []
 for p in STATES:
     sizes = SIZES_EXTRA if p in EXTRA_STATES else SIZES_ALL
+    if SIZE_ONLY:
+        sizes = [(l, s) for l, s in sizes if l in SIZE_ONLY]
     for t in ['light', 'dark']:
         for l, s in sizes:
             jobs.append((p, t, l, s))

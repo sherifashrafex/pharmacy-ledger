@@ -16,7 +16,7 @@ SEED = r"""<script>
   var now=new Date(),start=new Date(now.getTime()+2*3600000),chk=new Date(now.getTime()-3600000);
   function hm(x){return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')}
   settings={dayStart:hm(start),dayEntryCheck:hm(chk)};
-  var wd0=new Date(now);if(now<start)wd0.setDate(wd0.getDate()-1);var t0=wd0.getFullYear()+'-'+String(wd0.getMonth()+1).padStart(2,'0')+'-'+String(wd0.getDate()).padStart(2,'0');
+  var wd0=new Date(now);if(now.getHours()*60+now.getMinutes()<start.getHours()*60+start.getMinutes())wd0.setDate(wd0.getDate()-1);var t0=wd0.getFullYear()+'-'+String(wd0.getMonth()+1).padStart(2,'0')+'-'+String(wd0.getDate()).padStart(2,'0');
   accounts=[{id:'c1',name:'مستلزمات فقط',kind:'oth',tx:[
    {id:'i1',ts:1,type:'inv',no:'1',date:t0,amount:300,note:''},
    {id:'p1',ts:2,type:'pay',no:'',date:t0,amount:100,note:''}]}];
@@ -39,7 +39,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.9');
+ localStorage.setItem('ledger-seen-ver','1.2.10');
  localStorage.setItem('ledger-theme',cfg.theme||'light');document.documentElement.setAttribute('data-theme',cfg.theme||'light');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;

@@ -67,7 +67,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.9');
+ localStorage.setItem('ledger-seen-ver','1.2.10');
  localStorage.setItem('ledger-zoom-v4','100');
  var cfg=window.__RL_CFG__||{};
  localStorage.setItem('ledger-theme',cfg.theme||'light');
