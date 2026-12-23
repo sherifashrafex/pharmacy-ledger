@@ -39,7 +39,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.7');
+ localStorage.setItem('ledger-seen-ver','1.2.8');
  localStorage.setItem('ledger-theme',cfg.theme||'light');document.documentElement.setAttribute('data-theme',cfg.theme||'light');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
@@ -99,18 +99,19 @@ TEST = r"""<script>
    document.querySelector('[data-accpage="co"]').click();await wait(400);
    ok('list-no-paper-tools',!document.getElementById('expDD')&&!document.querySelector('#main [data-act="pdf"],#main [data-act="print"],#main [data-act="expAllXlsx"],#main [data-act="expAllCsv"],#main [data-act="waHome"]'));
    var sumBtn=document.querySelector('[data-reppage="sum"]');if(sumBtn)sumBtn.click();await wait(400);
-   ok('sum-no-pdf',!document.querySelector('#main [data-act="pdf"]'));
-   var exp=document.getElementById('pagePrint');ok('sum-export-tools',!!exp&&!!exp.querySelector('[data-act="print"]')&&!!exp.querySelector('[data-act="expAllCsv"]'));
-   if(exp){var more=exp.querySelector('[data-ddt]');if(more)more.click();await wait(300);
-    var csv=exp.querySelector('[data-act="expAllCsv"]');
-    ok('csv-option',!!csv);if(csv)csv.click();await wait(600);
-    var dl=window.__DL__[0]||{};ok('csv-download',/حسابات-كل الحسابات/.test(dl.name||''));
-    var body='';
-    if(dl.href){try{body=await (await fetch(dl.href)).text()}catch(e){}}
-    ok('csv-scope-all-accounts',body.indexOf('مورد باء')>-1&&body.indexOf('مورد ألف')>-1&&body.indexOf('مستلزمات أخرى')>-1);
-    var db=JSON.parse(localStorage.getItem('ledger-accounts-v1'));
-    ok('csv-log-name',(db.log||[]).some(function(x){return x.act==='تصدير CSV'}));
-   }
+   ok('sum-no-paper-tools',!document.querySelector('#main [data-act="pdf"],#main [data-act="print"],#main [data-act="xlsx"],#main [data-act="csv"],#main [data-act="wa"],#main [data-act="waHome"],#main [data-act="expAllXlsx"],#main [data-act="expAllCsv"]'));
+   /* التصدير من كشف الحساب بس، وحسب فلتر الدفع الظاهر */
+   document.querySelector('[data-accpage="co"]').click();await wait(400);
+   var row2=document.querySelector('tr[data-id="a1"]');if(row2)row2.click();await wait(400);
+   var f2=document.getElementById('aFilter');if(f2){f2.value='pay';f2.dispatchEvent(new Event('change',{bubbles:true}))}await wait(400);
+   var csv=document.querySelector('#aTools [data-act="csv"]');
+   ok('statement-csv-option',!!csv);if(csv)csv.click();await wait(600);
+   var dl=window.__DL__[0]||{};ok('csv-download',/مورد ألف/.test(dl.name||''));
+   var body='';
+   if(dl.href){try{body=await (await fetch(dl.href)).text()}catch(e){}}
+   ok('csv-scope-statement-pay-only',body.indexOf('200')>-1&&body.indexOf('مورد باء')===-1&&body.indexOf('مستلزمات أخرى')===-1);
+   var db=JSON.parse(localStorage.getItem('ledger-accounts-v1'));
+   ok('csv-log-name',(db.log||[]).some(function(x){return x.act==='تصدير CSV'}));
   }else if(cfg.scenario==='oth'){
    nav('close');await wait(400);var t=txt();
    ok('oth-no-missing-nag',t.indexOf('لسه ما اتدخلتش')===-1&&t.indexOf('فواتير ودفعات اليوم متدخلة')>-1);

@@ -7,12 +7,14 @@
   python3 tests/layout-guard-test.py inject home,sum,close
       # عيب مقصود في نسخة تجريبية: لازم يفشل، لإثبات إن الحارس بيلقط العيب
 
-بيفحص كمبيوتر 1440 وموبايل 390، نهاري وليلي، بخط Shamel فعليًا وبيانات
-تجريبية صعبة (أسماء وملاحظات طويلة، مبالغ كبيرة، حسابات كتير، وضع
-«كل التفاصيل»). بيفشل لو فيه: تجاوز أفقي، كلام خارج الشاشة أو خارج
-صندوقه، قص غير مقصود، جدول بيتمرر أفقيًا، تداخل أو كروت لازقة بلا
-مسافة، صناديق متداخلة، تبويب نشط خارج مكانه، كروت إحصائيات غير
-متساوية في الصف، قائمة مفتوحة خارج الشاشة، أو PDF بره كشف الحساب.
+بيفحص موبايل 360×800 بخط/زوم كبير و390×844، وكمبيوتر 1024 و1280
+و1440، نهاري وليلي، بخط Shamel فعليًا وبيانات فاضية وقليلة وكتيرة
+صعبة، ووضعي «مختصر» و«كل التفاصيل» في كل صفحة فيها المفتاح.
+بيفشل لو فيه: تجاوز أفقي، كلام خارج الشاشة أو خارج صندوقه، قص غير
+مقصود، جدول بيتمرر أفقيًا، تداخل أو كروت بينها أقل من 12px، كارت
+فارغ/إحصائي ضخم على محتواه، عنوان حقل مزنوق أو متداخل، تباين تبويب
+نشط ضعيف، صناديق متداخلة، قائمة مفتوحة خارج الشاشة، أو أي PDF أو
+طباعة أو تصدير Excel/CSV أو واتساب بره تبويب كشف الحساب.
 يبني الصفحة في الذاكرة من المصدر الحالي، ولا يلمس dist أو build.json
 أو بيانات حقيقية. اللقطات في shots-layout-guard/."""
 import concurrent.futures, importlib.util, json, pathlib, subprocess, sys
@@ -28,6 +30,7 @@ CHROME = str(pathlib.Path.home() / '.cache/ms-playwright/chromium_headless_shell
 
 SEED = r"""<script>
 (function(){
+ var cfg=window.__LG_CFG__||{};
  function wd(){var t=new Date();if(t.getHours()*60+t.getMinutes()<120)t.setDate(t.getDate()-1);return t}
  function d(off){var t=wd();t.setDate(t.getDate()-off);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
  function dm(mo,day){var t=wd();t.setDate(1);t.setMonth(t.getMonth()-mo);t.setDate(Math.min(day||10,28));
@@ -77,8 +80,21 @@ SEED = r"""<script>
    history:[{act:'close',at:Date.now()-7200000,by:'مدير الحسابات التجريبي باسم طويل للمراجعة',reason:'اعتماد تقفيل اليوم بعد مراجعة كل الفواتير والدفعات والمرتجعات والتنبيهات'},
             {act:'reopen',at:Date.now()-7000000,by:'مدير الحسابات التجريبي',reason:'إعادة فتح للمراجعة بسبب فاتورة وصلت متأخرًا من المورد وتحتاج تسجيلًا قبل الاعتماد النهائي'},
             {act:'close',at:Date.now()-6900000,by:'مدير الحسابات التجريبي',reason:'اعتماد نهائي'}]}]};
+ db.archive=[{year:2025,accs:accounts.slice(0,3).map(function(a){return{id:a.id,name:a.name,carried:123456.78,tx:a.tx.slice(0,5)}})}];
+ if(cfg.data==='none'){db.accounts=[];db.trash=[];db.log=[];db.audit=[];db.dayCloses=[];db.archive=[]}
+ else if(cfg.data==='empty'){
+  db.accounts=[{id:'a0',name:'مورد تجريبي بلا حركات',term:1,phone:'01001234567',rep:'',memo:'',tx:[]},
+   {id:'a1',name:'حساب موردين أخرى بلا حركات',kind:'oth',phone:'',rep:'',memo:'',tx:[]}];
+  db.trash=[];db.log=[];db.audit=[];db.dayCloses=[]}
+ else if(cfg.data==='few'){
+  db.accounts=[{id:'a0',name:'مورد تجريبي قليل الحركات',term:1,phone:'01001234567',rep:'مندوب',memo:'',tx:[
+    {id:'f0',ts:1,type:'open',no:'',date:d(20),amount:1000,note:''},
+    {id:'f1',ts:2,type:'inv',no:'101',date:d(1),amount:2500,note:'فاتورة قصيرة'},
+    {id:'f2',ts:3,type:'pay',no:'',date:d(0),amount:700,note:''}]},
+   {id:'a1',name:'مستلزمات تجريبية',kind:'oth',phone:'',rep:'',memo:'',tx:[
+    {id:'f3',ts:4,type:'inv',no:'202',date:d(0),amount:900,note:''}]}];
+  db.trash=[];db.log=[];db.audit=[];db.dayCloses=[]}
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
- var cfg=window.__LG_CFG__||{};
  var emps=[0,1,2].map(function(i){return{id:'e'+i,user:'emp'+i,
   name:'موظف الحسابات التجريبي الطويل الاسم رقم '+(i+1)+' للمراجعة والمتابعة',
   salt:'x',hash:'h',perms:{tx:1,edit:1,del:1,acc:1,delacc:1,exp:1}}});
@@ -87,9 +103,9 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.7');
- localStorage.setItem('ledger-zoom-v4','100');
- localStorage.setItem('ledger-mode-v1','f');
+ localStorage.setItem('ledger-seen-ver','1.2.8');
+ localStorage.setItem('ledger-zoom-v4',String(cfg.zoom||100));
+ localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
  document.documentElement.setAttribute('data-theme',cfg.theme||'light');
  localStorage.removeItem('ledger-sync-on');
@@ -135,7 +151,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -163,7 +179,7 @@ TEST = r"""<script>
   });
   var groups='.stats,.closeStats,.homeGrid,.page,.guide,.palette-gallery,.closeSnapGrid,'+
    '.closeChecksBar,.acts,.dbtn,.tabs,.seg,.fchips,.qacts,.accActs,.dayTools,.prTools,'+
-   '.accountTools,.htool,.closeTools,.erow,.eact,.hlist,.homeExtra,.ins';
+   '.accountTools,.htool,.closeTools,.erow,.eact,.hlist,.homeExtra,.ins,.set-pages,.closeSnapGrid,.closeDebt,.acts';
   $$(groups).forEach(function(box){
    if(!vis(box))return;
    var kids=$$(':scope > *',box).filter(vis);
@@ -172,11 +188,11 @@ TEST = r"""<script>
     var ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
     var oy=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
     if(ox>2&&oy>2)out.overlaps.push({a:label(kids[i]),b:label(kids[j]),ox:Math.round(ox),oy:Math.round(oy)});
-    var cardLike=/\b(stat|hcard|card|closeStat|closeCheck|palette-card|act|settings-card)\b/;
+    var cardLike=/\b(stat|hcard|card|closeStat|closeCheck|palette-card|act|settings-card|tw|dcard)\b/;
     if(cardLike.test(kids[i].className)&&cardLike.test(kids[j].className)){
      var gapX=Math.max(b.left-a.right,a.left-b.right);
      var gapY=Math.max(b.top-a.bottom,a.top-b.bottom);
-     if((oy>10&&gapX>=-1&&gapX<6)||(ox>10&&gapY>=-1&&gapY<6))
+     if((oy>10&&gapX>=-1&&gapX<12)||(ox>10&&gapY>=-1&&gapY<12))
       out.touching.push({a:label(kids[i]),b:label(kids[j]),gapX:Math.round(gapX),gapY:Math.round(gapY)})}}
    if(box.classList.contains('stats')||box.classList.contains('closeStats')){
     var rows={};kids.forEach(function(k){var r=k.getBoundingClientRect();
@@ -192,7 +208,7 @@ TEST = r"""<script>
   var tb=document.getElementById('topbar'),bn=document.querySelector('.topbar .bname');
   var brandLines=0;
   if(bn&&vis(bn)){var lh=parseFloat(getComputedStyle(bn).lineHeight)||18;
-   brandLines=Math.round(bn.getBoundingClientRect().height/lh)}
+   brandLines=Math.round(bn.getBoundingClientRect().height/(lh*(parseFloat(document.body.style.zoom)||1)))}
   var rb=document.querySelector('.railbrand .bname2'),ru=document.getElementById('railUser');
   var railBrandLines=0,railUserLines=0,miniTips=[];
   if(rb&&vis(rb))railBrandLines=Math.round(rb.getBoundingClientRect().height/(parseFloat(getComputedStyle(rb).lineHeight)||18));
@@ -214,16 +230,88 @@ TEST = r"""<script>
   out.pdfButtons=$$('[data-act="pdf"]').filter(vis).length;
   out.printButtons=$$('[data-act="print"]').filter(vis).length;
   out.exportButtons=$$('[data-act="xlsx"],[data-act="csv"],[data-act="wa"]').filter(vis).length;
-  out.title=(document.querySelector('#main h1,.dbox h2,#setPanel h2,#alPanel h2,#lock h1')||{}).textContent||'';
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut']
-   .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
+  var paperActs=['pdf','print','xlsx','csv','wa','waHome','expAllXlsx','expAllCsv'];
+  out.paperTools=$$('button,a').filter(vis).filter(function(el){
+   var t=(el.textContent||'').replace(/\s+/g,' ').trim();
+   return paperActs.indexOf(el.dataset.act)>-1||/^(حفظ PDF|طباعة|تصدير Excel|تصدير CSV|نص واتساب|إرسال للمورد|تصدير كل الحركات \(Excel\)|تصدير كل الحركات \(CSV\))$/.test(t)||
+    el.id==='expLedger'||el.id==='expLedgerCsv'}).map(function(el){
+     return {act:el.dataset.act||el.id||'',text:(el.textContent||'').replace(/\s+/g,' ').trim()}});
+  out.paperCount=out.paperTools.length;
+  var modeBtn=$$('[data-mode].on').filter(vis)[0];
+  out.mode=modeBtn?modeBtn.dataset.mode:'';
+  out.title=($$('#main h1,.dbox h2,#setPanel h2,#alPanel h2,#lock h1').filter(vis)[0]||{}).textContent||'';
+  /* كارت فارغ ضخم، وكارت إحصائي أطول بكتير من محتواه القصير */
+  $$('.empty,.emp').filter(vis).forEach(function(el){
+   var r=el.getBoundingClientRect(),box=el;
+   var br=box.getBoundingClientRect();
+   if(br.height>140)out.emptyCards.push({el:label(el),box:label(box),h:Math.round(br.height),text:(el.textContent||'').trim().slice(0,60)})});
+  $$('.stat,.hcard,.closeStat').filter(vis).forEach(function(el){
+   var r=el.getBoundingClientRect(),txt=(el.textContent||'').replace(/\s+/g,' ').trim();
+   var lim=innerWidth<=700?(el.classList.contains('hero')?154:136):(el.classList.contains('hero')?168:152);
+   /* الطول وحده مش عيب لو المحتوى الطويل مالئ الكارت؛ العيب فراغ داخلي كبير */
+   var kids=$$(':scope > *',el).filter(vis),ct=1e9,cb=-1e9;
+   kids.forEach(function(k){var q=k.getBoundingClientRect();ct=Math.min(ct,q.top);cb=Math.max(cb,q.bottom)});
+   Array.prototype.forEach.call(el.childNodes,function(n){
+    if(n.nodeType===3&&n.textContent.trim()){var rg=document.createRange();rg.selectNodeContents(n);
+     var q=rg.getBoundingClientRect();if(q.height){ct=Math.min(ct,q.top);cb=Math.max(cb,q.bottom);kids.push(n)}}});
+   var unused=kids.length?Math.round((ct-r.top)+(r.bottom-cb)):Math.round(r.height);
+   if(r.height>lim&&txt.length<150&&unused>42)
+    out.tallCards.push({el:label(el),h:Math.round(r.height),lim:lim,unused:unused,text:txt.slice(0,70)})});
+  /* عناوين الحقول: لا تتداخل مع حقلها أو عنوان جارها، ومسافتها من الحقل مريحة */
+  var topBox=$$('.dbox,.sheet,#setPanel,#alPanel').filter(vis).pop();
+  var labels=$$('label').filter(vis).filter(function(el){
+   return !el.querySelector('input,select,textarea')&&(!topBox||topBox.contains(el))});
+  labels.forEach(function(el,i){
+   var r=el.getBoundingClientRect();
+   if(r.height>54)out.labelIssues.push({el:label(el),why:'label-too-tall',h:Math.round(r.height)});
+   var wrap=el.closest('.f,.set-row,.danger-lock');
+   var ctl=wrap?wrap.querySelector('input,select,textarea'):(el.nextElementSibling&&/^(INPUT|SELECT|TEXTAREA)$/.test(el.nextElementSibling.tagName)?el.nextElementSibling:null);
+   if(ctl&&vis(ctl)&&!el.contains(ctl)){
+    var cr=ctl.getBoundingClientRect();
+    var ox=Math.min(r.right,cr.right)-Math.max(r.left,cr.left);
+    var oy=Math.min(r.bottom,cr.bottom)-Math.max(r.top,cr.top);
+    if(ox>4&&oy>2)out.labelIssues.push({el:label(el),why:'overlaps-control',ox:Math.round(ox),oy:Math.round(oy)});
+    else if(ox>20&&cr.top>=r.bottom&&(cr.top-r.bottom<3||cr.top-r.bottom>18))
+     out.labelIssues.push({el:label(el),why:'control-gap',gap:Math.round(cr.top-r.bottom)})}
+   for(var j=i+1;j<labels.length;j++){
+    var q=labels[j].getBoundingClientRect();
+    var lx=Math.min(r.right,q.right)-Math.max(r.left,q.left);
+    var ly=Math.min(r.bottom,q.bottom)-Math.max(r.top,q.top);
+    if(lx>4&&ly>2)out.labelIssues.push({el:label(el),why:'overlaps-label',other:label(labels[j]),ox:Math.round(lx),oy:Math.round(ly)})}});
+  /* تباين التبويب النشط وغير النشط في السفلي والجانبي والمفاتيح */
+  function rgba(v){var m=String(v).match(/rgba?\(([^)]+)\)/);if(!m)return null;
+   var a=m[1].split(',').map(function(x){return parseFloat(x)});return{rgb:a.slice(0,3),a:a.length>3?a[3]:1}}
+  function lum(c){return c.map(function(v){v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)})
+   .reduce(function(sum,v,i){return sum+v*[.2126,.7152,.0722][i]},0)}
+  function ratio(f,b){var x=lum(f),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
+  function effBg(el){
+   /* الخلفية الفعلية: تركيب الشفافية فوق الأب، والتدرج من أول لون فيه */
+   var layers=[],n=el;
+   while(n&&n!==document.documentElement){
+    var cs=getComputedStyle(n),c=rgba(cs.backgroundColor);
+    if(c&&c.a>0)layers.push(c);
+    var g=String(cs.backgroundImage||'').match(/rgba?\([^)]+\)/);
+    if(g){var gc=rgba(g[0]);if(gc&&gc.a>0)layers.push(gc)}
+    if(layers.length&&layers[layers.length-1].a>=.98)break;
+    n=n.parentElement}
+   var base=[255,255,255];
+   for(var i=layers.length-1;i>=0;i--){var L=layers[i];
+    base=base.map(function(v,j){return Math.round(L.rgb[j]*L.a+v*(1-L.a))})}
+   return base}
+  $$('.bbtn,.railbtn,.mode-seg button,.tabs button,.fchips button,#aTabs button').filter(vis).forEach(function(el){
+   var cs=getComputedStyle(el),fg=rgba(cs.color),bg=effBg(el);
+   if(!fg)return;var rr=ratio(fg.rgb,bg);
+   if(rr<4.5)out.contrastIssues.push({el:label(el),ratio:Math.round(rr*100)/100,color:cs.color,bg:'rgb('+bg.join(',')+')'})});
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues']
+   .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
+
   return out}
  try{
   await wait(1000);
   if(window.__pharmTest&&window.__pharmTest.syncPhase)window.__pharmTest.syncPhase('ok',false,Date.now()-60000);
-  var p=page;
-  if(p==='home'){nav('home');await wait(450)}
+  var p=page.replace(/-(s|f|empty|few|none)$/,'');
+  if(p==='home'||p==='welcome'){nav('home');await wait(450)}
   else if(p==='railmini'){nav('home');await wait(300);if(innerWidth>1100){click(document.getElementById('railToggle'));await wait(350)}}
   else if(p==='suppliers')await goAcc('co');
   else if(p==='others')await goAcc('ot');
@@ -265,6 +353,30 @@ TEST = r"""<script>
    click(document.querySelector('[data-hcard="arrears"]'));await wait(500)}
   else if(p==='login-password'){
    click(document.querySelector('[data-pick]'));await wait(450)}
+
+  else if(p==='archive'||p==='trash'){
+   await openSettings('da');await wait(250);
+   click(document.getElementById(p==='archive'?'archB':'bTrash'));await wait(550)}
+  else if(p==='add-supplier'||p==='add-other'){
+   await goAcc(p==='add-other'?'ot':'co');
+   click(document.querySelector('[data-addacc="'+(p==='add-other'?'oth':'sup')+'"]'));await wait(550)}
+  else if(p==='quick-tx'){nav('home');await wait(400);
+   click(document.querySelector('[data-qt="inv"]'));await wait(550)}
+  else if(p==='edit-tx'||p==='move-tx'||p==='delete-tx'){
+   await openAccount('st');
+   var sel=p==='edit-tx'?'[data-edit]':p==='move-tx'?'[data-move]':'[data-del]';
+   click(document.querySelector(sel));await wait(550)}
+  else if(p==='wa-dialog'||p==='statement-menu'){
+   await openAccount('st');
+   if(p==='wa-dialog')click(document.querySelector('#aTools [data-act="wa"]'));
+   else click(document.querySelector('#aTools [data-ddt]'));
+   await wait(550)}
+  else if(p==='settings-search'){
+   await openSettings('pr');var sq=document.getElementById('setSearch');
+   if(sq){sq.value='مقاس الورق';sq.dispatchEvent(new Event('input',{bubbles:true}));await wait(500)}}
+  else if(p==='health-solve'){
+   await openSettings('da');click(document.getElementById('healthBtn'));await wait(650);
+   click(document.querySelector('[data-health-act]'));await wait(650)}
   $$('#main details,.dbox details').forEach(function(d){d.open=true});
   await wait(250);
   if(!/^(entry|quick|arrears)$/.test(p))window.scrollTo(0,0);
@@ -329,6 +441,11 @@ proc.stderr.on('data', async d => {
   console.log('FONT ShamelSans loaded=' + (fontOk === true));
   if (fontOk !== true) { ws.close(); proc.kill(); process.exit(2); }
   await new Promise(r => setTimeout(r, 250));
+  /* لمسة/hover لاصقة على التبويب النشط زي موبايل شريف: لازم يفضل مقروء */
+  const navPt = await ev("(()=>{var e=document.querySelector('.bbtn.on');if(!e)return null;var r=e.getBoundingClientRect();return r.width&&r.height?{x:r.left+r.width/2,y:r.top+r.height/2}:null})()");
+  if (navPt) await send('Input.dispatchMouseEvent',
+    {type:'mouseMoved', x:navPt.x, y:navPt.y}, sid);
+  await new Promise(r => setTimeout(r, 120));
   const shot = await send('Page.captureScreenshot', {format:'png'}, sid);
   fs.writeFileSync(png, Buffer.from(shot.data, 'base64'));
   await ev("window.__LG_CONTINUE__=1");
@@ -343,23 +460,38 @@ proc.stderr.on('data', async d => {
 setTimeout(() => { proc.kill(); process.exit(1); }, 90000);
 """
 
-STATES = ['home','suppliers','others','statement','monthly','entry','quick','arrears',
+CORE_STATES = ['home','suppliers','others','statement','monthly','entry','quick','arrears',
  'sum','pr','fc','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
  'set-pr','set-ab','set-dz','alerts','help','whatsnew','search','more-sheet',
  'reports-sheet','add-sheet','health','audit','employees','account-dialog',
  'home-detail','railmini','login-picker','login-password']
+# «مختصر» صريحًا؛ «كل التفاصيل» هي حالات CORE نفسها (seed mode=f)
+MODE_STATES = ['home-s','suppliers-s','others-s','statement-s','monthly-s']
+EXTRA_STATES = ['welcome-none','home-empty','suppliers-empty','others-empty',
+ 'statement-empty','monthly-empty','day-empty','day-few','sum-empty','pr-empty',
+ 'fc-empty','close-empty','home-few','suppliers-few','statement-few',
+ 'archive','trash','add-supplier','add-other','quick-tx','edit-tx','move-tx',
+ 'delete-tx','wa-dialog','statement-menu','settings-search','health-solve']
+STATES = CORE_STATES + MODE_STATES + EXTRA_STATES
 if ONLY:
     STATES = [s for s in STATES if s in ONLY]
 
-def page_html(page, theme):
+def page_html(page, theme, label=''):
     login = 'true' if page.startswith('login-') else 'false'
-    cfg = "<script>window.__LG_CFG__={page:'%s',theme:'%s',login:%s};</script>" % (page, theme, login)
+    mode = 's' if page.endswith('-s') else 'f'
+    data = ('none' if page.endswith('-none') else 'empty' if page.endswith('-empty')
+            else 'few' if page.endswith('-few') else 'many')
+    zoom = 115 if label == 'mobile360' else 110 if label == 'mobile390' else 100
+    cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',login:%s,mode:'%s',data:'%s',zoom:%d};</script>"
+           % (page, theme, login, mode, data, zoom))
     p = HTML.replace('url(ShamelSans.ttf)', 'url(file://' + str(FONT) + ')')
     p = p.replace('<div id="bootSplash"', cfg + SEED + '<div id="bootSplash"', 1)
     if PHASE == 'inject':
         # عيب مقصود: كروت أعرض من صندوقها وكلام مزنوق، عشان نثبت الحارس بيلقطه
         p = p.replace('</body>', '<style>.stat,.hcard{width:125%!important}'
-                      '.card{margin-left:-30px!important}</style></body>')
+                      '.card{margin-left:-30px!important}.stats,.homeGrid{gap:4px!important}'
+                      '.empty{padding:64px 20px!important}.bbtn.on{background:#fff!important;color:#fff!important}'
+                      'label{margin-bottom:-14px!important}</style></body>')
     return p.replace('</body>', TEST + '</body>')
 
 def run_one(job):
@@ -367,7 +499,7 @@ def run_one(job):
     stem = f'{PHASE}-{page}-{label}-{theme}'
     html_file = OUT / (stem + '.html')
     png_file = OUT / (stem + '.png')
-    html_file.write_text(page_html(page, theme), encoding='utf-8')
+    html_file.write_text(page_html(page, theme, label), encoding='utf-8')
     w, h = size.split(',')
     try:
         run = subprocess.run(['node', '-e', CDP_JS, CHROME, str(html_file), str(png_file), w, h],
@@ -388,33 +520,42 @@ def run_one(job):
     bad = bool(res.get('error')) or not font_ok or rc != 0
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
-              'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount']:
+              'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount']:
         bad = bad or worst(k) > 0
-    bad = bad or worst('statSpread') > 2
-    # PDF في كشف الحساب فقط، وقوائم الموردين وموردين أخرى بلا ورق خالص
-    if page in ('statement','entry','quick','arrears','account-dialog'):
-        # دي حالات جوه تبويب كشف الحساب نفسه، فزر PDF الواحد مشروع
-        bad = bad or a.get('pdfButtons') != 1
-    elif a.get('pdfButtons', 0):
+    # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
+    # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
+    statement_state = (page in ('statement','entry','quick','arrears','account-dialog',
+                                'wa-dialog','statement-menu','edit-tx','move-tx','delete-tx')
+                       or page.startswith('statement-'))
+    if statement_state:
+        bad = bad or a.get('pdfButtons') != 1 or a.get('printButtons') != (0 if page == 'statement-menu' else 1)
+        bad = bad or a.get('exportButtons') != (0 if page == 'statement-menu' else 3)
+        bad = bad or a.get('paperCount') != (6 if page == 'wa-dialog' else 1 if page == 'statement-menu' else 5)
+        if page == 'statement-menu':
+            bad = bad or b.get('paperCount') != 5
+    elif a.get('paperCount', 0):
         bad = True
-    if page in ('suppliers', 'others'):
-        bad = bad or a.get('printButtons', 0) or a.get('exportButtons', 0)
+    if page in ('home-s','suppliers-s','others-s'):
+        bad = bad or a.get('mode') != 's'
+    if page in ('home','suppliers','others'):
+        bad = bad or a.get('mode') != 'f'
     tb = a.get('topbar') or {}
     if not page.startswith('login-'):
         bad = bad or tb.get('settingsInTop') or tb.get('helpInTop')
         bad = bad or not {'searchBtn','alBtn','syncRefresh'}.issubset(set(tb.get('buttons') or []))
         bad = bad or not tb.get('pageTitle')
         if a.get('vw', 0) > 1100:
-            bad = bad or tb.get('height', 99) > 72
+            bad = bad or tb.get('height', 99) > 76
             bad = bad or not {'setBtn','helpBtn'}.issubset(set(tb.get('railUtils') or []))
             bad = bad or not tb.get('syncText')
             bad = bad or tb.get('railBrandLines', 99) > 3
             if page == 'railmini':
                 bad = bad or bool(tb.get('miniTips'))
         else:
-            bad = bad or tb.get('height', 99) > 74
-            # الاسم التجريبي الطويل جدًا يظهر كاملًا في 3 سطور مضغوطة؛ القص ممنوع
-            bad = bad or tb.get('brandLines', 99) > 3 or tb.get('brandClipped')
+            bad = bad or tb.get('height', 99) > (90 if label == 'mobile360' else 86 if label == 'mobile390' else 78)
+            # الاسم التجريبي الطويل جدًا يظهر كاملًا في 4 سطور مضغوطة بالكتير؛ القص ممنوع
+            bad = bad or tb.get('brandLines', 99) > 4 or tb.get('brandClipped')
             if page == 'more-sheet':
                 bad = bad or not {'settings','help'}.issubset(set(tb.get('moreEntries') or []))
     mr = a.get('menuRect')
@@ -427,15 +568,25 @@ def run_one(job):
             f"overlaps={a.get('overlapsCount')} touching={a.get('touchingCount')} "
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
+            f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
+            f"contrast={a.get('contrastIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))
     return stem, res, bad, line
 
-jobs = [(p, t, l, s) for p in STATES for t in ['light', 'dark']
-        for l, s in [('desktop', '1440,900'), ('mobile', '390,844')]]
+SIZES_ALL = [('desktop1440', '1440,900'), ('desktop1280', '1280,800'),
+             ('desktop1024', '1024,768'), ('mobile390', '390,844'),
+             ('mobile360', '360,800')]
+SIZES_EXTRA = [('desktop1440', '1440,900'), ('mobile360', '360,800')]
+jobs = []
+for p in STATES:
+    sizes = SIZES_EXTRA if p in EXTRA_STATES else SIZES_ALL
+    for t in ['light', 'dark']:
+        for l, s in sizes:
+            jobs.append((p, t, l, s))
 results, fails = {}, 0
-with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
     for stem, res, bad, line in ex.map(run_one, jobs):
         results[stem] = res
         print(line, 'FAIL' if bad else 'ok', flush=True)

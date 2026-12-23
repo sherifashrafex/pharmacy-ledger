@@ -67,7 +67,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.7');
+ localStorage.setItem('ledger-seen-ver','1.2.8');
  localStorage.setItem('ledger-zoom-v4','100');
  var cfg=window.__RL_CFG__||{};
  localStorage.setItem('ledger-theme',cfg.theme||'light');
@@ -254,8 +254,8 @@ for page in PAGES:
             bad = (res.get('error') or a.get('docOverflow', 99) > 1 or a.get('outsideCount', 99)
                    or a.get('clippedCount', 99) or a.get('overlapsCount', 99)
                    or a.get('nestedCardsCount', 99))
-            # PDF في كشف الحساب بس: ولا صفحة تقارير فيها PDF
-            if a.get('pdfButtons', 0):
+            # الورق كله في كشف الحساب بس: ولا صفحة تقارير فيها PDF أو طباعة
+            if a.get('pdfButtons', 0) or a.get('printButtons', 0):
                 bad = True
             if run.returncode or not png_file.exists() or png_file.stat().st_size < 5000:
                 bad = True
