@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.8. بلا مزامنة وبلا بيانات حقيقية."""
+"""اختبار واجهة وظيفي على بيانات تجريبية لشكل 1.2.9. بلا مزامنة وبلا بيانات حقيقية."""
 import pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED = """<script>
@@ -27,7 +27,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.8');
+ localStorage.setItem('ledger-seen-ver','1.2.9');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;
@@ -138,7 +138,7 @@ var steps=[
  function(){document.getElementById('helpBtn').click();
   ok('help dialog',document.body.textContent.indexOf('إيه الجديد')>-1);
   var nb=$$('.hlist button').filter(function(x){return x.textContent.indexOf('إيه الجديد')>-1})[0];if(nb)nb.click();
-  ok('whats new 1.2.8',document.body.textContent.indexOf('1.2.8')>-1&&document.body.textContent.indexOf('الكروت')>-1&&document.body.textContent.indexOf('1.2.7')>-1);
+  ok('whats new 1.2.9',document.body.textContent.indexOf('1.2.9')>-1&&document.body.textContent.indexOf('الكروت')>-1&&document.body.textContent.indexOf('1.2.8')>-1);
   var cb=dlgBtn('تمام');if(cb)cb.click()},
  function(){ok('no topbar logout',!document.getElementById('logout'));var lo=innerWidth<=1100?null:document.querySelector('.railout');if(lo)lo.click();else{nav('more');var o=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='out'})[0];if(o)o.click()} 
   var go=$$('.dbtn button').filter(function(x){return /خروج|تأكيد|نعم/.test(x.textContent)})[0];

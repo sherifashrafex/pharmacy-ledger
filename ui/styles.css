@@ -3253,3 +3253,55 @@ td.empty{grid-column:1/-1;width:100%}
   .stats:has(>.stat:nth-child(2):last-child) .stat.main b,
   .stats:has(>.stat:nth-child(4):last-child) .stat.main b{font-size:clamp(12.5px,4vw,21px)}
 }
+
+/* فاصل واضح بين الكتل الرئيسية: كارت/جدول/رسم/شرح ما يلزقش في اللي تحته */
+:root{--flow-gap:18px}
+#main .card>:is(.stats,.closeStats,.ins,.homeGrid,.homeExtra,.closeDebt,.closeChecksBar,
+ .tw,.dcard,.closeHealth,.closeAccounts,.closeSettle,.closeSnapshot,.closeDetails,
+ .closeHistory,.detSum,.supCharts,.chartCard,.hlist,.healthList,details,section,
+ h1,h2,h3,.reportHead,.reportTools,.prTools,.dayTools,.accountTools,.closeTools){margin-bottom:var(--flow-gap)}
+#main .card>:last-child{margin-bottom:0}
+#main .card>.reportNote{color:var(--mute);line-height:1.8;margin:var(--flow-gap) 0}
+#main .card>.reportNote:first-child{margin-top:0}
+#main .card>.reportNote:last-child{margin-bottom:0}
+.reportHead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.reportHead h1{margin:0}
+.supSummaryHead{margin:24px 0 14px}
+.monthAllHead{margin:24px 0 14px;line-height:1.55}
+.ins.supCharts{margin:0 0 var(--flow-gap)}
+.stats.supSummary{margin:0 0 var(--flow-gap)}
+/* رسم إجمالي المديونية: أعمدة عريضة تملأ الارتفاع وخط أساس واضح */
+.chartCard{padding:20px}
+.chartCard h2{margin:0 0 14px;line-height:1.55}
+.mc{height:190px;gap:14px;margin-top:0;padding:10px 8px 0;
+ background:linear-gradient(to top,color-mix(in srgb,var(--mute) 28%,transparent) 0 1px,transparent 1px);
+ background-size:100% 100%;background-repeat:no-repeat;background-position:bottom}
+.mc.mc-compact{height:154px}
+.mc .col{min-height:0}
+.mc .bars{height:100%;min-height:0;gap:5px}
+.mc .bars i{width:30%;max-width:30px;min-width:10px;border-radius:7px 7px 0 0}
+.mc small{font-size:13px;margin-top:8px;font-weight:700}
+.lg{margin-top:14px;gap:20px;font-size:13px}
+/* أفاتار كارت المستخدم = أفاتار تسجيل الدخول نفسه، لا دائرة حروف صفراء */
+#railAva{flex:none;display:inline-flex;margin-top:1px}
+#railAva .uava{width:42px;height:42px}
+body.railmini #railAva .uava{width:38px;height:38px}
+@media screen and (max-width:1100px){
+ :root{--flow-gap:16px}
+ .chartCard{padding:16px}
+ .mc{height:164px;gap:8px;padding-inline:2px}
+ .mc.mc-compact{height:140px}
+ .mc .bars{gap:3px}
+ .mc .bars i{max-width:22px;min-width:7px;border-radius:5px 5px 0 0}
+ .mc small{font-size:12px}
+ .supSummaryHead,.monthAllHead{margin-top:20px}
+}
+.ins.supCharts .chartCard{padding:20px}
+#railAva .uava{background:rgba(255,255,255,.14);color:#fff}
+#railAva .uava .ubadge{border-color:var(--deep2)}
+@media screen and (max-width:1100px){.ins.supCharts .chartCard{padding:16px}}
+.chartCard{border:1px solid var(--line2);border-radius:24px;background:linear-gradient(160deg,var(--card),color-mix(in srgb,var(--purple2) 5%,var(--card)));box-shadow:var(--sh)}
+#main .card>:is(.closeHealth,.closeAccounts,.closeSettle,.closeSnapshot)>:is(.tw,.closeSnapGrid,.healthList,.healthGroup){margin-bottom:var(--flow-gap)}
+#main .card>:is(.closeHealth,.closeAccounts,.closeSettle,.closeSnapshot)>:last-child{margin-bottom:0}
+.closeSectionHead{margin-bottom:14px}
+.closeSettleNote{margin:14px 0 var(--flow-gap)}

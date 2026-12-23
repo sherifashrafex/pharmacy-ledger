@@ -1484,7 +1484,7 @@ function monthlyHtml(a){var R=monthRows(a);
  R.forEach(function(r){s.inv+=r.inv;s.ret+=r.ret;s.pay+=r.pay;s.adj+=r.adjustment;h+='<tr><td><b>'+mlabel(r.k)+'</b></td><td data-label="رصيد أول الشهر">'+fmt(r.op)+'</td><td data-label="رصيد سابق/مرحّل">'+fmt(r.adjustment)+'</td><td class="c-inv" data-label="فواتير">'+fmt(r.inv)+'</td><td class="c-ret" data-label="مرتجعات">'+fmt(r.ret)+'</td><td class="c-pay" data-label="دفع">'+fmt(r.pay)+'</td><td data-label="رصيد آخر الشهر"><b class="'+(r.cl>0?'bd':'ok')+'">'+fmt(r.cl)+'</b></td></tr>'});
  return h+'</tbody><tfoot><tr><th colspan="2">الإجمالي</th><th data-label="رصيد سابق/مرحّل">'+fmt(s.adj)+'</th><th data-label="فواتير">'+fmt(s.inv)+'</th><th data-label="مرتجعات">'+fmt(s.ret)+'</th><th data-label="دفع">'+fmt(s.pay)+'</th><th></th></tr></tfoot></table></div><p style="color:var(--mute);line-height:1.8">الشهر بتاريخ الحركة نفسه. «رصيد سابق/مرحّل داخل الشهر» إجماليه في الذيل، والفواتير شاملة الرصيد السابق الموجب = '+fmt(r2(s.inv+Math.max(s.adj,0)))+' زي إجمالي كشف الحساب.</p>'}
 function monthAllHtml(){var ks=lastMonths(12).reverse(),M=monthSums(db.accounts,ks);
- var h='<h2 style="margin:16px 0 8px">جدول الحركة الشهرية — آخر 12 شهر (كل الحسابات: موردين + موردين أخرى، بتاريخ الحركة)</h2><div class="tw mobileRowsWrap"><table class="mobileRows monthAllRows"><thead><tr><th>الشهر</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th><th>رصيد سابق/مرحّل داخل الشهر</th><th>الصافي</th></tr></thead><tbody>';
+ var h='<h2 class="monthAllHead">جدول الحركة الشهرية — آخر 12 شهر (كل الحسابات: موردين + موردين أخرى، بتاريخ الحركة)</h2><div class="tw mobileRowsWrap"><table class="mobileRows monthAllRows"><thead><tr><th>الشهر</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th><th>رصيد سابق/مرحّل داخل الشهر</th><th>الصافي</th></tr></thead><tbody>';
  ks.forEach(function(k){var m=M[k],n=Math.round((m.inv-m.ret-m.pay+(m.adj||0))*100)/100;h+='<tr><td><b>'+mlabel(k)+'</b></td><td class="c-inv" data-label="الفواتير">'+fmt(m.inv)+'</td><td class="c-ret" data-label="المرتجعات">'+fmt(m.ret)+'</td><td class="c-pay" data-label="الدفع">'+fmt(m.pay)+'</td><td data-label="رصيد سابق/مرحّل">'+fmt(m.adj||0)+'</td><td data-label="الصافي"><b class="'+(n>0?'bd':'ok')+'">'+fmt(n)+'</b></td></tr>'});
  return h+'</tbody></table></div>'}
 /* ---- dashboard ---- */
@@ -1493,8 +1493,8 @@ function kpiVals(){var mk=today().slice(0,7),lateN=0,mi=0,mp=0,ar=0;
  return {lateN:lateN,mi:mi,mp:mp,ar:ar}}
 function kpiHtml(){var k=kpiVals(),lateN=k.lateN,mi=k.mi,mp=k.mp;
  return '<div class="stats quiet supSummary np"><div class="stat r">موردين لهم متأخرات<b><span class="num">'+lateN+'</span></b></div><div class="stat c-inv">فواتير هذا الشهر (بتاريخ الحركة)<b>'+fmt(mi)+'</b></div><div class="stat c-pay">مدفوع هذا الشهر (بتاريخ الحركة)<b>'+fmt(mp)+'</b></div></div>'}
-function monthChart(bodyOnly){var ks=lastMonths(6),M=monthSums(sups(),ks),mx=0;ks.forEach(function(k){mx=Math.max(mx,M[k].inv,M[k].ret,M[k].pay)});if(!mx)return '';
- return (bodyOnly?'':'<div class="card np"><h2>رسم حركة الموردين بس — آخر 6 شهور (بتاريخ الحركة، من غير رصيد سابق)</h2>')+'<div class="mc">'+ks.map(function(k){var m=M[k];return '<div class="col"><div class="bars">'+['inv','ret','pay'].map(function(t,i){return '<i class="i'+(i+1)+'" style="height:'+Math.max(2,m[t]/mx*100)+'%" title="'+NAME[t]+': '+n2(m[t])+'"></i>'}).join('')+'</div><small>'+MN[+k.slice(5)-1]+'</small></div>'}).join('')+'</div><div class="lg"><span><i class="i1"></i>فواتير</span><span><i class="i2"></i>مرتجعات</span><span><i class="i3"></i>مدفوع</span></div>'+(bodyOnly?'':'</div>')}
+function monthChart(bodyOnly){var ks=lastMonths(6),M=monthSums(sups(),ks),mx=0,active=0;ks.forEach(function(k){mx=Math.max(mx,M[k].inv,M[k].ret,M[k].pay);if(M[k].inv||M[k].ret||M[k].pay)active++});if(!mx)return '';
+ return (bodyOnly?'':'<div class="np chartCard"><h2>رسم حركة الموردين بس — آخر 6 شهور (بتاريخ الحركة، من غير رصيد سابق)</h2>')+'<div class="mc'+(active<=2?' mc-compact':'')+'">'+ks.map(function(k){var m=M[k];return '<div class="col"><div class="bars">'+['inv','ret','pay'].map(function(t,i){return '<i class="i'+(i+1)+'" style="height:'+Math.max(2,m[t]/mx*100)+'%" title="'+NAME[t]+': '+n2(m[t])+'"></i>'}).join('')+'</div><small>'+MN[+k.slice(5)-1]+'</small></div>'}).join('')+'</div><div class="lg"><span><i class="i1"></i>فواتير</span><span><i class="i2"></i>مرتجعات</span><span><i class="i3"></i>مدفوع</span></div>'+(bodyOnly?'':'</div>')}
 function chipsHtml(o){var FL=o?[['','الكل'],['bal','عليه رصيد'],['cr','رصيد لصالحي']]:[['','الكل'],['late','متأخر'],['bal','عليه رصيد'],['cr','رصيد لصالحي']];
  return '<div class="fchips np" style="margin-bottom:10px">'+FL.map(function(f){return '<button data-hfl="'+f[0]+'" class="'+(hfl===f[0]?'on':'')+'">'+f[1]+'</button>'}).join('')+'</div>'}
 /* ---- alerts ---- */
@@ -2492,12 +2492,12 @@ function forecastHtml(){
   '<td data-label="خلال 7 أيام"><b>'+fmt(r.d7)+'</b></td><td data-label="خلال 30 يوم"><b>'+fmt(r.d30)+'</b></td>'+
   '<td data-label="الرصيد">'+fmt(r.balance)+(r.balance<0?' <small>(لصالحك)</small>':'')+'</td></tr>'}).join('');
  return '<div class="page"><div class="card">'+
-  '<div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">توقع الدفعات</h1></div>'+
-  '<p class="np" style="color:var(--mute);line-height:1.8;margin:0 0 12px">المطلوب سداده للموردين خلال 7 أيام و30 يوم من مواعيد الاستحقاق الحالية. المتأخر والرصيد السابق داخلين في الاتنين، و30 يوم شاملة الـ7. من غير إشعارات.</p>'+
+  '<div class="np reportHead"><h1>توقع الدفعات</h1></div>'+
+  '<p class="np reportNote">المطلوب سداده للموردين خلال 7 أيام و30 يوم من مواعيد الاستحقاق الحالية. المتأخر والرصيد السابق داخلين في الاتنين، و30 يوم شاملة الـ7. من غير إشعارات.</p>'+
   '<div class="stats"><div class="stat main">المطلوب خلال 7 أيام<b>'+fmt(f.d7)+'</b><small>شامل المتأخر والرصيد السابق</small></div>'+
   '<div class="stat">المطلوب خلال 30 يوم<b>'+fmt(f.d30)+'</b><small>شامل الـ7 أيام</small></div>'+
   '<div class="stat r">المتأخرات<b>'+fmt(f.arrears)+'</b><small>إجمالي من غير خصم أرصدة لصالحك</small></div>'+
-  '</div><p class="np" style="color:var(--mute);line-height:1.8;margin:0 0 12px">إجمالي مديونية الموردين الصافي: <b>'+fmt(f.total)+'</b>'+(f.credit?' (عليك '+fmt(f.gross)+' وليك عند موردين '+fmt(f.credit)+')':'')+' — نفس رقم إجمالي المديونية، فمش مكرر في كارت لوحده.</p>'+
+  '</div><p class="np reportNote">إجمالي مديونية الموردين الصافي: <b>'+fmt(f.total)+'</b>'+(f.credit?' (عليك '+fmt(f.gross)+' وليك عند موردين '+fmt(f.credit)+')':'')+' — نفس رقم إجمالي المديونية، فمش مكرر في كارت لوحده.</p>'+
   '<div class="tw mobileRowsWrap"><table class="mobileRows fcRows"><thead><tr><th>المورد</th><th>أقرب استحقاق</th><th>متأخرات</th><th>خلال 7 أيام</th><th>خلال 30 يوم</th><th>الرصيد</th></tr></thead><tbody>'+
   (rows||'<tr><td colspan="6" class="empty">'+emp('مفيش دفعات مطلوبة قريب','')+'</td></tr>')+
   '</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th data-label="خلال 7 أيام">'+fmt(f.d7)+'</th><th data-label="خلال 30 يوم">'+fmt(f.d30)+'</th><th data-label="الرصيد">'+fmt(f.total)+'</th></tr></tfoot></table></div></div></div>'}
@@ -2639,6 +2639,12 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'1.2.9',date:'23 ديسمبر 2026',summary:'إصلاح لزق كروت الملخص في الجداول والرسم والشرح، وأفاتار المستخدم بقى زي أفاتار تسجيل الدخول.',
+  major:[
+  'بقى فيه فاصل واضح بين كارت الملخص والجدول أو الرسم أو سطر الشرح اللي تحته في تقرير فترة وتوقع الدفعات وإجمالي المديونية وكل الصفحات المشابهة، كمبيوتر وموبايل.',
+  'رسم إجمالي المديونية بقى أوضح وعلى قد مساحته من غير فراغ ضخم، والدائرة الصفراء في كارت المستخدم اتبدلت بنفس أفاتار تسجيل الدخول.'],
+  minor:[
+  'حارس التنسيق بقى يلقط لزق الكارت أو الجدول أو الرسم أو الشرح في العنصر اللي تحته، وأعمدة الرسم الصغيرة على مساحتها، وأي أفاتار مستخدم مختلف عن أفاتار تسجيل الدخول.']},
  {v:'1.2.8',date:'23 ديسمبر 2026',summary:'الكروت والتنسيق اتراجعوا بالنظر على كل الصفحات موبايل وكمبيوتر، وأدوات الورق كلها بقت في كشف الحساب بس.',
   major:[
   'الكروت بقى بينها مسافة واضحة وعلى قد محتواها من غير فراغ ضخم، وعناوين الحقول ما بقتش مزنوقة، وكروت الفراغ اتضغطت، والشريط السفلي النشط بقى مقروء بوضوح.',
@@ -2780,8 +2786,8 @@ function prCard(){var td=today();if(!prF)prF=td.slice(0,8)+'01';if(!prT)prT=td;
  var rows=rep.rows.map(function(r){return{a:r.account,s:r.sum,n:r.count}}),S=rep.total,N=rep.count,PM=rep.pm;
  rows.sort(function(x,y){return y.s-x.s});
  var h='<div class="page"><div class="card">'+
-  '<div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">تقرير '+NM[prK]+' خلال فترة</h1></div>'+
-  '<div class="np prTools" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px"><div class="seg">'+['pay','inv','ret'].map(function(k){return '<button data-prk="'+k+'" class="'+(prK===k?'on':'')+'">'+NM[k]+'</button>'}).join('')+'</div><div class="f"><label>من تاريخ<small class="wd">'+dayName(prF)+'</small></label><input class="en dt" id="prFrom" maxlength="10" value="'+prF+'"></div><div class="f"><label>إلى تاريخ<small class="wd">'+dayName(prT)+'</small></label><input class="en dt" id="prTo" maxlength="10" value="'+prT+'"></div></div>'+
+  '<div class="np reportHead"><h1>تقرير '+NM[prK]+' خلال فترة</h1></div>'+
+  '<div class="np prTools reportTools" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap"><div class="seg">'+['pay','inv','ret'].map(function(k){return '<button data-prk="'+k+'" class="'+(prK===k?'on':'')+'">'+NM[k]+'</button>'}).join('')+'</div><div class="f"><label>من تاريخ<small class="wd">'+dayName(prF)+'</small></label><input class="en dt" id="prFrom" maxlength="10" value="'+prF+'"></div><div class="f"><label>إلى تاريخ<small class="wd">'+dayName(prT)+'</small></label><input class="en dt" id="prTo" maxlength="10" value="'+prT+'"></div></div>'+
   '<div class="stats np"><div class="stat main">إجمالي '+NM[prK]+'<b>'+fmt(S)+'</b><small><span class="num">'+N+'</span> حركة</small></div><div class="stat">عدد الحسابات<b><span class="num">'+rows.length+'</span></b></div>'+(prK==='pay'?'<div class="stat">طريقة الدفع<b style="font-size:15px">كاش '+fmt(PM[''])+'</b><small>تحويل '+fmt(PM.trf)+(PM.chq?' · شيكات (قديمة) '+fmt(PM.chq):'')+'</small></div>':'')+'</div>'+
   '<div class="tw mobileRowsWrap"><table class="mobileRows prRows"><thead><tr><th>م</th><th>الحساب</th><th>النوع</th><th>عدد الحركات</th><th>الإجمالي</th></tr></thead><tbody>';
  if(!rows.length)h+='<tr><td colspan="5" class="empty">'+emp('مفيش حركات في الفترة دي','جرّب تغيّر التاريخ')+'</td></tr>';
@@ -2793,7 +2799,7 @@ function prCard(){var td=today();if(!prF)prF=td.slice(0,8)+'01';if(!prT)prT=td;
   '<tr><th colspan="3">الإجمالي الكلي</th><th data-label="عدد الحركات"><span class="num">'+N+'</span></th><th data-label="الإجمالي" style="font-size:16px">'+fmt(S)+'</th></tr>'+
   '<tr><th colspan="4">صافي الفترة (فواتير - مرتجعات - دفع، كل الأنواع)</th><th data-label="الصافي">'+fmt(rep.net||0)+'</th></tr>'+
   '<tr><th colspan="4">صافي الموردين / موردين أخرى</th><th data-label="الصافي">'+fmt(gr.sup.net)+' / '+fmt(gr.oth.net)+'</th></tr>'+
-  '</tfoot></table></div><p style="color:var(--mute);line-height:1.8">الفترة بتاريخ الحركة نفسه، والرصيد السابق مش داخل في صافي الفترة.</p></div></div>'}
+  '</tfoot></table></div><p class="reportNote">الفترة بتاريخ الحركة نفسه، والرصيد السابق مش داخل في صافي الفترة.</p></div></div>'}
 document.addEventListener('change',function(e){var i=e.target.id;if(i!=='prFrom'&&i!=='prTo')return;var f=i==='prFrom',v=parseDate(e.target.value),msg='';if(!okDate(v))msg='اكتب التاريخ بالشكل ده: 2026-11-23';else if(v>today())msg=FUTURE_DATE;else if(f?v>prT:prF>v)msg='تاريخ البداية لازم يكون قبل تاريخ النهاية أو في نفس اليوم.';if(msg){e.target.value=f?prF:prT;wdUpd(e.target);notify(msg);return}if(f)prF=v;else prT=v;renderMain()});
 
 /* employees */
@@ -3693,7 +3699,9 @@ if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
 function paintRail(){
  var u=document.getElementById('railUser'),uc=document.getElementById('usrChip'),av=document.getElementById('railAva');
  if(u&&uc&&uc.textContent.trim()){u.textContent=uc.textContent.trim();u.title=u.textContent;
-  if(av)av.textContent=(u.textContent.trim().split(/\s+/)[0]||'د').slice(0,2)}
+  /* نفس أفاتار تسجيل الدخول بالظبط: أيقونة شخص ناعمة ودرع للمدير، من غير دائرة حروف */
+  if(av)av.innerHTML=uavaHtml(typeof ROLE!=='undefined'&&ROLE==='emp'&&typeof EMP!=='undefined'&&EMP?(EMP.id||EMP.user):'own',
+   !(typeof ROLE!=='undefined'&&ROLE==='emp'))}
  var st=document.getElementById('setBtn');
  if(st)st.classList.toggle('on',typeof sp!=='undefined'&&sp&&sp.style.display==='block')}
 function panelSync(){

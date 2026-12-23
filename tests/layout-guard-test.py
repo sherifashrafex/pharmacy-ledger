@@ -11,7 +11,9 @@
 و1440، نهاري وليلي، بخط Shamel فعليًا وبيانات فاضية وقليلة وكتيرة
 صعبة، ووضعي «مختصر» و«كل التفاصيل» في كل صفحة فيها المفتاح.
 بيفشل لو فيه: تجاوز أفقي، كلام خارج الشاشة أو خارج صندوقه، قص غير
-مقصود، جدول بيتمرر أفقيًا، تداخل أو كروت بينها أقل من 12px، كارت
+مقصود، جدول بيتمرر أفقيًا، تداخل أو كروت بينها أقل من 12px، أو
+كارت/جدول/رسم/سطر شرح لازق في العنصر اللي تحته بأقل من 14px، أو رسم أعمدته
+صغيرة على مساحته، كارت
 فارغ/إحصائي ضخم على محتواه، عنوان حقل مزنوق أو متداخل، تباين تبويب
 نشط ضعيف، صناديق متداخلة، قائمة مفتوحة خارج الشاشة، أو أي PDF أو
 طباعة أو تصدير Excel/CSV أو واتساب بره تبويب كشف الحساب.
@@ -103,7 +105,7 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.8');
+ localStorage.setItem('ledger-seen-ver','1.2.9');
  localStorage.setItem('ledger-zoom-v4',String(cfg.zoom||100));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
@@ -151,7 +153,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],chartIssues:[],avatarIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -200,6 +202,41 @@ TEST = r"""<script>
     Object.keys(rows).forEach(function(k){var hs=rows[k];
      out.statRows.push({top:+k,heights:hs,spread:Math.max.apply(null,hs)-Math.min.apply(null,hs)})})}
   });
+  /* أي كتلة رئيسية فوق كتلة/عنوان/شرح: لازم فاصل بصري مريح، مش لزق.
+     بنفحص الإخوات المباشرين جوه الكارت/الصفحة/النافذة عشان نلقط
+     كارت→جدول، كروت→شرح، شرح→جدول، جدول→عنوان، كروت→رسم، رسم→جدول. */
+  var major='.stats,.closeStats,.ins,.homeGrid,.homeExtra,.closeDebt,.closeChecksBar,'+
+   '.tw,.dcard,.closeHealth,.closeAccounts,.closeSettle,.closeSnapshot,.closeDetails,'+
+   '.closeHistory,.detSum,.supCharts,.chartCard,.hlist,.healthList,.healthGroup,.closeSnapGrid,details,section';
+  var flow=major+',h1,h2,h3,p,.reportNote,.supSummaryHead,.monthAllHead,.closeSectionHead,.closeSettleNote';
+  $$('#main .card,#main .page,.dbox,.sheet,.closeAccounts,.closeSettle,.closeSnapshot').filter(vis).forEach(function(box){
+   var kids=$$(':scope > *',box).filter(vis);
+   for(var i=0;i+1<kids.length;i++){
+    var el=kids[i],n=kids[i+1];
+    if(!el.matches(flow)||!n.matches(flow))continue;
+    if(!el.matches(major)&&!n.matches(major))continue;
+    var a=el.getBoundingClientRect(),b=n.getBoundingClientRect();
+    var ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
+    var gap=b.top-a.bottom;
+    if(ox>20&&gap<14)
+     out.summaryGaps.push({el:label(el),next:label(n),gap:Math.round(gap*10)/10})}});
+  /* الرسم لازم يملأ مساحته: أطول عمود قريب من سقف منطقة الأعمدة، لا أعمدة صغيرة في فراغ */
+  $$('.mc').filter(vis).forEach(function(mc){
+   var bars=$$('.bars',mc).filter(vis),cols=$$('.bars i',mc).filter(vis);
+   if(!bars.length||!cols.length)return;
+   var bh=Math.max.apply(null,bars.map(function(x){return x.getBoundingClientRect().height}));
+   var mh=Math.max.apply(null,cols.map(function(x){return x.getBoundingClientRect().height}));
+   var mw=Math.max.apply(null,cols.map(function(x){return x.getBoundingClientRect().width}));
+   if(bh>0&&(mh/bh<.55||mw<8||mc.getBoundingClientRect().height>240))
+    out.chartIssues.push({el:label(mc),barsH:Math.round(bh),tallest:Math.round(mh),
+     ratio:Math.round(mh/bh*100)/100,barW:Math.round(mw),h:Math.round(mc.getBoundingClientRect().height)})});
+  /* أفاتار كارت المستخدم نفس أفاتار تسجيل الدخول: أيقونة شخص، لا دائرة حروف */
+  var ra=document.getElementById('railAva');
+  if(ra&&vis(ra)){
+   var ua=ra.querySelector('.uava'),txt=(ra.textContent||'').trim();
+   if(!ua||!ua.querySelector('svg')||txt)out.avatarIssues.push({el:label(ra),text:txt,hasUava:!!ua});
+   else{var bg=getComputedStyle(ua).backgroundImage||'';
+    if(bg.indexOf('gradient')>-1)out.avatarIssues.push({el:label(ua),why:'gradient-circle',bg:bg.slice(0,60)})}}
   $$('[data-st].on,#aTabs button.on,.tabs button.on,.seg button.on').filter(vis).forEach(function(el){
    var r=el.getBoundingClientRect(),box=el.closest('.stabs,.tabs,.seg');
    var br=box?box.getBoundingClientRect():null;
@@ -303,7 +340,7 @@ TEST = r"""<script>
    if(!fg)return;var rr=ratio(fg.rgb,bg);
    if(rr<4.5)out.contrastIssues.push({el:label(el),ratio:Math.round(rr*100)/100,color:cs.color,bg:'rgb('+bg.join(',')+')'})});
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues']
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','chartIssues','avatarIssues']
    .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
 
   return out}
@@ -491,7 +528,9 @@ def page_html(page, theme, label=''):
         p = p.replace('</body>', '<style>.stat,.hcard{width:125%!important}'
                       '.card{margin-left:-30px!important}.stats,.homeGrid{gap:4px!important}'
                       '.empty{padding:64px 20px!important}.bbtn.on{background:#fff!important;color:#fff!important}'
-                      'label{margin-bottom:-14px!important}</style></body>')
+                      'label{margin-bottom:-14px!important}.card>*{margin-top:0!important;margin-bottom:0!important}'
+                      '.mc{height:230px!important}.mc .bars i{height:8px!important}'
+                      '#railAva .uava{background:linear-gradient(#ffd400,#ffd400)!important}</style></body>')
     return p.replace('</body>', TEST + '</body>')
 
 def run_one(job):
@@ -521,7 +560,7 @@ def run_one(job):
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
               'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
-              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount']:
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','chartIssuesCount','avatarIssuesCount']:
         bad = bad or worst(k) > 0
     # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
     # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
@@ -569,7 +608,7 @@ def run_one(job):
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
             f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
-            f"contrast={a.get('contrastIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
+            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))
