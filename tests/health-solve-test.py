@@ -30,7 +30,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.10');
+ localStorage.setItem('ledger-seen-ver','2.0.0');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
 })();
@@ -51,9 +51,9 @@ TEST = r"""<script>
   await wait(350);
   var cfg=window.__HEALTH_CFG__||{};
   ok('before-dup-detail',txt().indexOf('فاتورة رقم 204213 اتكررت 2 مرات')>-1&&txt().indexOf('1250.00')>-1);
-  ok('before-15-sensitive',txt().indexOf('اتكرر 15 مرة')>-1);
+  ok('before-15-sensitive-one',txt().indexOf('عددها 15 عملية')>-1&&txt().indexOf('اتكرر 15 مرة')===-1);
   ok('before-solve-buttons',!!document.querySelector('[data-health-act="dup"]')&&
-     document.querySelectorAll('[data-health-act="audit"]').length===15);
+     document.querySelectorAll('[data-health-act="audit"]').length===1);
   document.querySelectorAll('.healthDetails').forEach(function(x){x.open=true});
   var hs=document.querySelector('.closeHealth');
   if(hs){var main=document.getElementById('main');main.insertBefore(hs,main.firstChild);window.scrollTo(0,0)}
@@ -87,23 +87,18 @@ TEST = r"""<script>
    ha.value='اتحذفت بالغلط واترجعت في نفس اليوم';
    var btns=document.querySelectorAll('#dlg [data-b]');
    btns[btns.length-1].click();await wait(400);
-   ok('sensitive-14-after',txt().indexOf('اتكرر 14 مرة')>-1);
+   ok('sensitive-cleared-after-bulk',txt().indexOf('عمليات قديمة محتاجة سبب')===-1);
    var db3=stored();
-   ok('original-audit-kept',db3.audit.some(function(e){return e.id==='au14'&&!e.reason}));
+   ok('original-audit-kept',db3.audit.some(function(e){return e.id==='au14'&&!e.reason})&&db3.audit.filter(function(e){return e.refId&&e.act==='إضافة سبب لاحقًا'}).length===15);
    ok('late-reason-recorded',db3.audit.some(function(e){return e.refId==='au14'&&
       e.act==='إضافة سبب لاحقًا'&&e.reason.indexOf('بالغلط')>-1&&e.after&&e.after.late===true}));
-   /* نفس الحل من إعدادات فحص الصحة */
+   /* نفس التجميع من إعدادات فحص الصحة: مفيش تنبيهات متكررة */
    document.getElementById('setBtn').click();await wait(300);
    document.querySelector('[data-st="da"]').click();await wait(300);
    document.getElementById('healthBtn').click();await wait(300);
    var dlgTxt=document.getElementById('dlg').textContent;
-   ok('settings-health-dialog',dlgTxt.indexOf('اتكرر 14 مرة')>-1&&
-      !!document.querySelector('#dlg [data-health-act="audit"]'));
-   document.querySelector('#dlg [data-health-act="audit"]').click();await wait(300);
-   document.getElementById('haReason').value='راجعتها من الإعدادات والسبب مكتوب دلوقتي';
-   var btns2=document.querySelectorAll('#dlg [data-b]');
-   btns2[btns2.length-2].click();await wait(400);
-   ok('settings-solve-refresh',document.getElementById('dlg').textContent.indexOf('اتكرر 13 مرة')>-1&&txt().indexOf('اتكرر 13 مرة')>-1);
+   ok('settings-health-dialog',dlgTxt.indexOf('عمليات قديمة محتاجة سبب')===-1&&
+      !document.querySelector('#dlg [data-health-act="audit"]'));
    document.querySelectorAll('#dlg [data-b]')[0].click();await wait(200);
    document.getElementById('setClose').click();await wait(200);
   }

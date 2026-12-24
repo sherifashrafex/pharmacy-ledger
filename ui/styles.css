@@ -3547,3 +3547,89 @@ body.railmini #railAva .uava{width:38px;height:38px}
 @media screen and (min-width:701px){.tw.compact2 table{table-layout:fixed}.tw.compact2 th:first-child{width:66%}.tw.compact2 th:last-child{width:34%}}
 @media screen and (min-width:701px){#hTable.compact2 th:nth-child(1){width:66%}#hTable.compact2 th:last-child{width:34%}}
 .prRows th:nth-child(1){width:7%}.prRows th:nth-child(2){width:34%}.prRows th:nth-child(3){width:18%}.prRows th:nth-child(4){width:18%}.prRows th:nth-child(5){width:23%}
+
+/* ===== v2.0.0: حجم لكل مستخدم + كثافة + موبايل Reno6 ===== */
+.zpresets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-block:4px 8px}
+.zpreset{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 6px;line-height:1.35}
+.zpreset small{color:var(--mute);font-size:11.5px}
+.zpreset.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.zpreset.on small{color:#fff;opacity:.88}
+.zpreview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px dashed var(--line2);border-radius:14px;padding:10px 14px;margin-block:8px;background:var(--soft)}
+.zpreview span{color:var(--mute);font-size:12px}.zpreview strong{font-size:20px}
+.railsize{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:8px 10px;border-radius:12px}
+.railsize svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+.railsize:hover,.railsize:focus-visible{background:rgba(255,255,255,.12);outline:2px solid var(--gold);outline-offset:-2px}
+body.railmini .railsize{justify-content:center}body.railmini .railsize span{display:none}
+.homeAttention{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-top:16px;padding:14px 18px;border:1px solid var(--line2);border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
+.homeCompact .hcard{min-height:96px;padding:14px 16px}.homeCompact .hcard.hero,.homeCompact .hcard.r,.homeCompact .hcard.wide{min-height:118px}.homeCompact .hcard.day{min-height:92px}
+.dheadBtn{min-height:40px;padding-inline:12px}
+.zeroMonths td{text-align:center;color:var(--mute)}
+body.density-compact .card{padding-block:14px}
+body.density-compact .tw td{padding-block:6px}body.density-compact .tw th{padding-block:7px}
+body.density-compact .drow{padding-block:6px}body.density-compact .settings-card{padding:13px 16px}
+body.density-compact .set-row{padding-block:9px}body.density-compact .stat{padding-block:12px}
+body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,body.density-compact .hcard.r,body.density-compact .hcard.wide{min-height:126px}
+@media screen and (min-width:1101px){
+ body{padding-inline-start:236px}.rail{width:236px}#dlg{padding-inline-start:calc(236px + 16px)}
+ body.railmini{padding-inline-start:86px}body.railmini .rail{width:86px}body.railmini #dlg{padding-inline-start:calc(86px + 16px)} #setPanel{left:calc(236px + (100vw - 236px)/2);width:min(1020px,calc(100vw - 236px - 40px))}
+ .palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .dayRows th:nth-child(2){width:30%}.dayRows.noNote th:nth-child(2){width:42%}
+ .fcRows th:nth-child(1){width:24%}.fcRows th:nth-child(2){width:20%}
+}
+@media screen and (max-width:700px){
+ .zpresets{grid-template-columns:repeat(2,minmax(0,1fr))}.zpreset:last-child{grid-column:1/-1}
+ .zpreview{gap:8px}.homeAttention{padding:12px 14px}
+ /* OPPO Reno6: عرض CSS حوالي 360، خط مقروء ولمس 44px */
+ .page{padding-inline:10px}.card{padding:13px}
+ .qacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
+ .qacts button{min-height:46px;font-size:13px;padding-inline:4px;white-space:normal;line-height:1.3}
+ .hbar,.homeBar{gap:8px}.mode-seg{width:100%}.mode-seg button{min-height:46px}
+ .htool{display:grid;grid-template-columns:1fr 1fr;gap:8px}.htool .searchSlot{grid-column:1/-1}
+ .htool select,.htool .mode-seg{width:100%;min-width:0}
+ .fchips button{min-height:44px}
+ .mobileRows tr{padding-block:8px}.mobileRows td{padding-block:2px;line-height:1.5}
+ .stats{gap:10px}.stat{min-height:0;padding:12px 14px}
+ .dayTools,.prTools,.closeTools{display:grid!important;grid-template-columns:1fr 1fr;align-items:end}
+ .dayTools .f,.prTools .f,.closeTools .f{min-width:0}.dayTools button,.prTools button,.closeTools button{min-height:44px}
+ .reportNote{line-height:1.65}
+ .closeCheck{min-height:0}.healthGroup{padding:11px 12px}
+ .bottomnav button,.bbtn{min-height:52px}
+ button,input,select,textarea{font-size:15px}
+ .hcard.day .shead{font-size:13px}.hcard.day b{font-size:17px}
+}
+@media screen and (max-width:700px){
+ .stats,.homeGrid{gap:14px}
+ .htool{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .htool .mode-seg button{font-size:12.5px;padding-inline:4px}
+ .htool .mode-seg .mbadge{display:none}
+ .fchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .fchips button{font-size:12px;padding-inline:2px;white-space:normal;line-height:1.25}
+}
+@media screen and (max-width:700px){
+ .htool select,.htool .mode-seg{grid-column:auto;width:100%;max-width:none;min-width:0}
+ .htool .searchSlot{grid-column:1/-1}
+}
+@media screen and (max-width:700px){.htool select#hs{grid-column:auto;width:100%}}
+@media screen and (max-width:700px){.htool .mode-badge{display:none}.htool .mode-seg button{font-size:12px;padding-inline:2px}}
+@media screen and (min-width:1101px){
+ body{padding-inline-start:248px}.rail{width:248px}#dlg{padding-inline-start:calc(248px + 16px)}
+ #setPanel{left:calc(248px + (100vw - 248px)/2);width:min(1020px,calc(100vw - 248px - 40px))}
+ .railbrand b{font-size:15.5px;line-height:1.35}
+ body.railmini{padding-inline-start:86px}body.railmini .rail{width:86px}body.railmini #dlg{padding-inline-start:calc(86px + 16px)}
+ body.railmini #setPanel{left:calc(86px + (100vw - 86px)/2);width:min(1020px,calc(100vw - 86px - 40px))}
+}
+.zpreset.on{background:var(--grad-btn);border-color:transparent}
+.palette-card{padding:8px}.pm-btn{padding-inline:6px;font-size:11px;max-width:100%}
+.closeChecksBar{align-items:start}.closeCheck{min-height:0}
+.palette-mini .pm-body{grid-template-columns:30px minmax(0,1fr);gap:6px;padding:7px}
+.palette-mini .pm-main{min-width:0}.palette-mini .pm-btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.closeStats .closeStat{min-height:0;padding-block:12px}
+.palette-mini .pm-btn{justify-self:end}
+.palette-mini .pm-body{grid-template-columns:24px minmax(0,1fr)}
+.palette-mini .pm-btn{padding:3px 5px;font-size:10.5px}
+@media screen and (max-width:700px){.htool .mode-seg{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}.htool .mode-thumb{width:calc(41% - 4px)}.htool .mode-seg[data-active=f] .mode-thumb{transform:translateX(-144%)}}
+@media screen and (min-width:701px){.dayRows.noNote th:nth-child(1){width:18%}.dayRows.noNote th:nth-child(2){width:34%}.dayRows.noNote th:nth-child(3){width:22%}.dayRows.noNote th:nth-child(4){width:26%}}
+.homeGrid,.stats,.closeStats,.homeExtra,.ins,.closeChecksBar{gap:calc(16px / var(--zoom,1))}
+#main .tw,#main .dcard,#main .chartCard{margin-top:calc(6px / var(--zoom,1))}
+#main .tw,#main .dcard,#main .chartCard,.homeExtra{margin-top:calc(14px / var(--zoom,1))}
+.closeDebt,.closeChecksBar{margin-top:calc(14px / var(--zoom,1))}

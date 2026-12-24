@@ -458,7 +458,7 @@ ipcMain.handle('backup:read', (e, name) => {
 });
 function zcfg() { return path.join(app.getPath('userData'), 'zoom-config.json'); }
 // الحجم اليدوي القديم (من الإصدارات السابقة) بيتتجاهل مرة واحدة عشان الحجم التلقائي الجديد يشتغل (v:2)
-try { const zc = JSON.parse(fs.readFileSync(zcfg(), 'utf8')); if (zc.v === 3 && zc.manual >= 0.5 && zc.manual <= 2.5) manualZoom = zc.manual; } catch (e) {}
+try { const zc = JSON.parse(fs.readFileSync(zcfg(), 'utf8')); if (zc.v === 3 && zc.manual >= 0.5 && zc.manual <= 1.5) manualZoom = zc.manual; } catch (e) {}
 // المرجع: 1440x820 = 100%. التكبير التلقائي مابيكبّرش أبدًا فوق 100%، وبيصغّر شوية (لحد 75%) على الشاشات الصغيرة زي 1366x768.
 const AUTO_REF_W = 1600, AUTO_REF_H = 900, AUTO_MIN = 0.7, AUTO_MAX = 0.9;
 function autoFactor() {
@@ -479,7 +479,7 @@ function applyZoom() {
 function schedZoom() { clearTimeout(zT); zT = setTimeout(applyZoom, 100); }
 ipcMain.handle('zoom:get', () => ({ factor: currentFactor(), auto: manualZoom === null }));
 ipcMain.handle('zoom:set', (e, f) => {
-  manualZoom = (typeof f === 'number' && f >= 0.5 && f <= 2.5) ? f : null;
+  manualZoom = (typeof f === 'number' && f >= 0.5 && f <= 1.5) ? f : null;
   try { fs.writeFileSync(zcfg(), JSON.stringify({ manual: manualZoom, v: 3 })); } catch (x) {}
   applyZoom();
   return { factor: currentFactor(), auto: manualZoom === null };

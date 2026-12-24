@@ -46,7 +46,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.10');
+ localStorage.setItem('ledger-seen-ver','2.0.0');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
@@ -74,10 +74,10 @@ TEST = r"""<script>
    ok('pay-only-net',txt.indexOf('-7,000.00')>-1&&txt.indexOf('مديونية الموردين قلت 7,000.00')>-1);
    ok('debt-before-after',txt.indexOf('22,000.00')>-1&&txt.indexOf('15,000.00')>-1);
    ok('missing-invoices',txt.indexOf('لسه ما اتدخلتش فواتير يوم الشغل')>-1);
-   ok('audit-grouped-once',document.querySelectorAll('.healthGroup').length===2&&txt.indexOf('اتكرر 15 مرة')>-1);
+   ok('audit-grouped-once',document.querySelectorAll('.healthGroup').length===2&&txt.indexOf('عددها 15 عملية')>-1&&txt.indexOf('اتكرر 15 مرة')===-1);
    ok('dup-detail-useful',txt.indexOf('مورد تجريبي · فاتورة رقم 204213 اتكررت 2 مرات')>-1&&txt.indexOf('بمبلغ 1000.00')>-1);
    ok('audit-details-distinct',txt.indexOf('حذف حركة · حساب مورد تجريبي')>-1&&txt.indexOf('تعديل حركة · حساب مورد تجريبي')>-1&&txt.indexOf('بواسطة مدير تجريبي')>-1);
-   ok('solve-buttons',document.querySelectorAll('[data-health-act="dup"],[data-health-act="audit"]').length===16);
+   ok('solve-buttons',document.querySelectorAll('[data-health-act="dup"],[data-health-act="audit"]').length===2);
    ok('health-details-closed',![].some.call(document.querySelectorAll('.healthDetails'),function(x){return x.open}));
   }else{
    ok('full-totals',txt.indexOf('3,700.00')>-1&&txt.indexOf('400.00')>-1&&txt.indexOf('1,000.00')>-1&&txt.indexOf('2,300.00')>-1);

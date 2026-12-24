@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 1.2.10', cfg.version, '1.2.10');
+eq('version 2.0.0', cfg.version, '2.0.0');
 ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
   cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
 const syncCfgTxt = fs.readFileSync(__dirname + '/../ui/sync-config.js', 'utf8');
@@ -162,6 +162,24 @@ moved.undo();
 eq('undo restores', [mv[0].tx.length, mv[0].tx[0].id, mv[1].tx.length], [1, 't1', 1]);
 ok('duplicate number detect', !!A.duplicateNumber(mv[1], 'inv', '99'));
 ok('duplicate number new ok', !A.duplicateNumber(mv[1], 'inv', '100'));
+// رقم المرتجع هو رقم الفاتورة: مرتجعات كتير بنفس الرقم طبيعي ومش تكرار
+const retAcc = { id: 'r1', name: 'الصفوة', tx: [
+  { id: 'ri1', type: 'inv', no: '204213', date: '2026-12-03', amount: 5000 },
+  { id: 'rr1', type: 'ret', no: '204213', date: '2026-12-03', amount: 858 },
+  { id: 'rr2', type: 'ret', no: '204213', date: '2026-12-03', amount: 168.36 }
+] };
+ok('return same invoice number not duplicate', !A.duplicateNumber(retAcc, 'ret', '204213'));
+ok('second return same number not duplicate', !A.duplicateNumber(retAcc, 'ret', '204213', 'rr2'));
+ok('invoice duplicate still detected with returns present', !!A.duplicateNumber(retAcc, 'inv', '204213'));
+const retMove = [
+  { id: 'rm1', name: 'أ', tx: [{ id: 'rmt1', type: 'ret', no: '204213', date: '2026-12-03', amount: 10 }] },
+  { id: 'rm2', name: 'ب', tx: [
+    { id: 'rmt2', type: 'inv', no: '204213', date: '2026-12-03', amount: 100 },
+    { id: 'rmt3', type: 'ret', no: '204213', date: '2026-12-03', amount: 20 }
+  ] }
+];
+eq('move return same number no duplicate warning',
+  A.moveTx(retMove, 'rm1', 'rm2', 'rmt1', mgr).duplicateInTarget, false);
 // صيغة الواجهة للنقل: معرّف وup من بره، والتراجع بيرجعها آخر حركات حسابها من غير تكرار
 const mv2 = [
   { id: 'u1', name: 'أ', tx: [
@@ -382,14 +400,15 @@ eq('10 themes', (appCore.match(/\{id:'[a-z-]+',name:/g) || []).length, 10);
 ok('base theme violet-gold', appCore.includes("id:'violet-gold'") && appCore.includes('base:true'));
 ok('palette saved ledger-', appCore.includes("'ledger-palette'"));
 ok('palette css vars', styles.includes("[data-palette='violet-gold']") && styles.includes("[data-palette='pharmacy-green']"));
-ok('settings 8 tabs', ['ph','ap','ac','sy','da','pr','ab','dz'].every(k => shell.includes('data-st="' + k + '"')));
+ok('settings 7 tabs no print tab', ['ph','ap','ac','sy','da','ab','dz'].every(k => shell.includes('data-st="' + k + '"')) && !shell.includes('data-st="pr"') && shell.includes('id="setCardPaper"'));
+ok('view per user local only', appCore.includes("VK='ledger-view-v2'") && appCore.includes('viewApplyUser') && appCore.includes('viewLogin') && shell.includes('data-zpreset="wider"') && shell.includes('id="densitySeg"') && shell.includes('id="railSize"'));
 ok('danger zone last+locked', shell.indexOf('data-st="dz"') > shell.indexOf('data-st="ab"') && shell.includes('id="dzPw"'));
 ok('workday settings inputs', shell.includes('id="setDayStart"') && shell.includes('value="02:00"') && shell.includes('id="setDayEntryCheck"'));
 ok('alerts two kinds only', appCore.includes('entryAlertDue') && appCore.includes('debtLimit') &&
   !appCore.includes('يجب دفعه خلال يومين') && !/function alertData[\s\S]{0,600}arrears/.test(appCore));
 ok('debtLimit survives cleanAcc', appCore.includes('o.debtLimit=r2(dl)'));
 ok('settings syncs', syncOps.includes("'settings'"));
-ok('whats-new ledger versions only', appCore.includes("v:'1.2.10'") && appCore.indexOf("v:'1.2.10'") < appCore.indexOf("v:'1.2.9'") && appCore.includes("v:'1.2.9'") && appCore.indexOf("v:'1.2.9'") < appCore.indexOf("v:'1.2.8'") && appCore.includes("v:'1.2.8'") && appCore.indexOf("v:'1.2.8'") < appCore.indexOf("v:'1.2.7'") && appCore.includes("v:'1.2.7'") && appCore.indexOf("v:'1.2.7'") < appCore.indexOf("v:'1.2.6'") && appCore.includes("v:'1.2.6'") && appCore.indexOf("v:'1.2.6'") < appCore.indexOf("v:'1.2.5'") && appCore.includes("v:'1.2.5'") && appCore.indexOf("v:'1.2.5'") < appCore.indexOf("v:'1.2.4'") && appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
+ok('whats-new ledger versions only', appCore.includes("v:'2.0.0'") && appCore.indexOf("v:'2.0.0'") < appCore.indexOf("v:'1.2.10'") && appCore.includes("v:'1.2.10'") && appCore.indexOf("v:'1.2.10'") < appCore.indexOf("v:'1.2.9'") && appCore.includes("v:'1.2.9'") && appCore.indexOf("v:'1.2.9'") < appCore.indexOf("v:'1.2.8'") && appCore.includes("v:'1.2.8'") && appCore.indexOf("v:'1.2.8'") < appCore.indexOf("v:'1.2.7'") && appCore.includes("v:'1.2.7'") && appCore.indexOf("v:'1.2.7'") < appCore.indexOf("v:'1.2.6'") && appCore.includes("v:'1.2.6'") && appCore.indexOf("v:'1.2.6'") < appCore.indexOf("v:'1.2.5'") && appCore.includes("v:'1.2.5'") && appCore.indexOf("v:'1.2.5'") < appCore.indexOf("v:'1.2.4'") && appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
 ok('no top5 chart', !appCore.includes('chartHtml') && appCore.includes('monthChart'));
 ok('mode seg shared', appCore.includes('mode-seg') && appCore.includes("'+2'") && appCore.includes("'+4'"));
 

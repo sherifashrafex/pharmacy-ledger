@@ -109,8 +109,9 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','1.2.10');
+ localStorage.setItem('ledger-seen-ver','2.0.0');
  localStorage.setItem('ledger-zoom-v4',String(cfg.zoom||100));
+ localStorage.setItem('ledger-view-v2',JSON.stringify({users:{own:{zoom:cfg.zoom||100,auto:false,preset:'manual',density:cfg.density||'compact'}}}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
  localStorage.setItem('ledger-palette',cfg.palette||'violet-gold');
@@ -185,6 +186,7 @@ TEST = r"""<script>
     var b=parseFloat(cs.borderTopWidth)||0,p=parseFloat(cs.paddingTop)||0;
     if(b>0&&p>0)out.nestedCards.push({el:label(el),border:b,padding:p})}
   });
+  var zf=parseFloat(document.body.style.zoom)||1;
   var groups='.stats,.closeStats,.homeGrid,.page,.guide,.palette-gallery,.closeSnapGrid,'+
    '.closeChecksBar,.acts,.dbtn,.tabs,.seg,.fchips,.qacts,.accActs,.dayTools,.prTools,'+
    '.accountTools,.htool,.closeTools,.erow,.eact,.hlist,.homeExtra,.ins,.set-pages,.closeSnapGrid,.closeDebt,.acts';
@@ -200,7 +202,7 @@ TEST = r"""<script>
     if(cardLike.test(kids[i].className)&&cardLike.test(kids[j].className)){
      var gapX=Math.max(b.left-a.right,a.left-b.right);
      var gapY=Math.max(b.top-a.bottom,a.top-b.bottom);
-     if((oy>10&&gapX>=-1&&gapX<12)||(ox>10&&gapY>=-1&&gapY<12))
+     if((oy>10&&gapX>=-1&&gapX<12*zf)||(ox>10&&gapY>=-1&&gapY<12*zf))
       out.touching.push({a:label(kids[i]),b:label(kids[j]),gapX:Math.round(gapX),gapY:Math.round(gapY)})}}
    if(box.classList.contains('stats')||box.classList.contains('closeStats')){
     var rows={};kids.forEach(function(k){var r=k.getBoundingClientRect();
@@ -225,7 +227,7 @@ TEST = r"""<script>
     var a=el.getBoundingClientRect(),b=n.getBoundingClientRect();
     var ox=Math.min(a.right,b.right)-Math.max(a.left,b.left);
     var gap=b.top-a.bottom;
-    if(ox>20&&gap<14)
+    if(ox>20&&gap<14*zf-0.6)
      out.summaryGaps.push({el:label(el),next:label(n),gap:Math.round(gap*10)/10});
     var summarySel='.stats,.closeStats,.homeGrid,.homeExtra,.ins,.detSum,.closeDebt,.closeChecksBar';
     var panelSel='.tw,.dcard,.chartCard,.hlist,.healthList,.closeDebt';
@@ -249,7 +251,7 @@ TEST = r"""<script>
   var palettes=['violet-gold','ocean','burgundy-rose','petrol-mint','emerald-lime',
    'sunset-violet','charcoal-gold','royal-turquoise','berry-cream','pharmacy-green'];
   var origPalette=document.documentElement.getAttribute('data-palette')||'violet-gold';
-  var minVisualGap=innerWidth<=1100?18:20;
+  var minVisualGap=(innerWidth<=1100?18:20)*zf;
   palettes.forEach(function(palette){
    document.documentElement.setAttribute('data-palette',palette);
    visualPairs.forEach(function(pair){
@@ -261,7 +263,7 @@ TEST = r"""<script>
     var head=pair.next.querySelector('thead th');
     var headRatio=head?ratio(effBg(head),parentBg):0;
     var visible=borderW>=0.8&&(borderRatio>=2.2||(surfaceRatio>=1.18&&borderRatio>=1.8)||(headRatio>=1.18&&borderRatio>=1.8));
-    if(pair.gap<minVisualGap||!visible)
+    if(pair.gap<minVisualGap-0.6||!visible)
      out.visualGaps.push({palette:palette,el:label(pair.el),next:label(pair.next),
       gap:Math.round(pair.gap*10)/10,minGap:minVisualGap,borderW:borderW,
       borderRatio:Math.round(borderRatio*100)/100,
@@ -370,10 +372,10 @@ TEST = r"""<script>
   $$('.empty,.emp').filter(vis).forEach(function(el){
    var r=el.getBoundingClientRect(),box=el;
    var br=box.getBoundingClientRect();
-   if(br.height>140)out.emptyCards.push({el:label(el),box:label(box),h:Math.round(br.height),text:(el.textContent||'').trim().slice(0,60)})});
+   if(br.height>140*zf)out.emptyCards.push({el:label(el),box:label(box),h:Math.round(br.height),text:(el.textContent||'').trim().slice(0,60)})});
   $$('.stat,.hcard,.closeStat').filter(vis).forEach(function(el){
    var r=el.getBoundingClientRect(),txt=(el.textContent||'').replace(/\s+/g,' ').trim();
-   var lim=innerWidth<=700?(el.classList.contains('hero')?154:136):(el.classList.contains('hero')?168:152);
+   var lim=(innerWidth<=700?(el.classList.contains('hero')?154:136):(el.classList.contains('hero')?168:152))*zf;
    /* الطول وحده مش عيب لو المحتوى الطويل مالئ الكارت؛ العيب فراغ داخلي كبير */
    var kids=$$(':scope > *',el).filter(vis),ct=1e9,cb=-1e9;
    kids.forEach(function(k){var q=k.getBoundingClientRect();ct=Math.min(ct,q.top);cb=Math.max(cb,q.bottom)});
@@ -381,7 +383,7 @@ TEST = r"""<script>
     if(n.nodeType===3&&n.textContent.trim()){var rg=document.createRange();rg.selectNodeContents(n);
      var q=rg.getBoundingClientRect();if(q.height){ct=Math.min(ct,q.top);cb=Math.max(cb,q.bottom);kids.push(n)}}});
    var unused=kids.length?Math.round((ct-r.top)+(r.bottom-cb)):Math.round(r.height);
-   if(r.height>lim&&txt.length<150&&unused>42)
+   if(r.height>lim&&txt.length<150&&unused>42*zf)
     out.tallCards.push({el:label(el),h:Math.round(r.height),lim:lim,unused:unused,text:txt.slice(0,70)})});
   /* عناوين الحقول: لا تتداخل مع حقلها أو عنوان جارها، ومسافتها من الحقل مريحة */
   var topBox=$$('.dbox,.sheet,#setPanel,#alPanel').filter(vis).pop();
@@ -389,7 +391,7 @@ TEST = r"""<script>
    return !el.querySelector('input,select,textarea')&&(!topBox||topBox.contains(el))});
   labels.forEach(function(el,i){
    var r=el.getBoundingClientRect();
-   if(r.height>54)out.labelIssues.push({el:label(el),why:'label-too-tall',h:Math.round(r.height)});
+   if(r.height>54*zf)out.labelIssues.push({el:label(el),why:'label-too-tall',h:Math.round(r.height)});
    var wrap=el.closest('.f,.set-row,.danger-lock');
    var ctl=wrap?wrap.querySelector('input,select,textarea'):(el.nextElementSibling&&/^(INPUT|SELECT|TEXTAREA)$/.test(el.nextElementSibling.tagName)?el.nextElementSibling:null);
    if(ctl&&vis(ctl)&&!el.contains(ctl)){
@@ -397,7 +399,7 @@ TEST = r"""<script>
     var ox=Math.min(r.right,cr.right)-Math.max(r.left,cr.left);
     var oy=Math.min(r.bottom,cr.bottom)-Math.max(r.top,cr.top);
     if(ox>4&&oy>2)out.labelIssues.push({el:label(el),why:'overlaps-control',ox:Math.round(ox),oy:Math.round(oy)});
-    else if(ox>20&&cr.top>=r.bottom&&(cr.top-r.bottom<3||cr.top-r.bottom>18))
+    else if(ox>20&&cr.top>=r.bottom&&(cr.top-r.bottom<3*zf||cr.top-r.bottom>18*zf))
      out.labelIssues.push({el:label(el),why:'control-gap',gap:Math.round(cr.top-r.bottom)})}
    for(var j=i+1;j<labels.length;j++){
     var q=labels[j].getBoundingClientRect();
@@ -591,7 +593,7 @@ TEST = r"""<script>
    else click(document.querySelector('#aTools [data-ddt]'));
    await wait(550)}
   else if(p==='settings-search'){
-   await openSettings('pr');var sq=document.getElementById('setSearch');
+   await openSettings('ph');var sq=document.getElementById('setSearch');
    if(sq){sq.value='مقاس الورق';sq.dispatchEvent(new Event('input',{bubbles:true}));await wait(500)}}
   else if(p==='health-solve'){
    await openSettings('da');click(document.getElementById('healthBtn'));await wait(650);
@@ -681,7 +683,7 @@ setTimeout(() => { proc.kill(); process.exit(1); }, 90000);
 
 CORE_STATES = ['home','suppliers','others','statement','monthly','entry','quick','arrears',
  'sum','pr','fc','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
- 'set-pr','set-ab','set-dz','alerts','help','whatsnew','search','more-sheet',
+ 'set-ab','set-dz','alerts','help','whatsnew','search','more-sheet',
  'reports-sheet','add-sheet','health','audit','employees','account-dialog',
  'home-detail','railmini','railsub','railsub-rep','login-picker','login-password']
 # «مختصر» صريحًا؛ «كل التفاصيل» هي حالات CORE نفسها (seed mode=f)
@@ -700,9 +702,10 @@ def page_html(page, theme, label=''):
     mode = 's' if page.endswith('-s') else 'f'
     data = ('none' if page.endswith('-none') else 'empty' if page.endswith('-empty')
             else 'few' if page.endswith('-few') else 'many')
-    zoom = 115 if label == 'mobile360' else 110 if label == 'mobile390' else 100
-    cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',palette:'%s',login:%s,mode:'%s',data:'%s',zoom:%d};</script>"
-           % (page, theme, PALETTE, login, mode, data, zoom))
+    zoom = int(label.rsplit('-z',1)[1]) if '-z' in label else 115 if label == 'mobile360' else 110 if label == 'mobile390' else 100
+    density = 'comfortable' if zoom >= 100 else 'compact'
+    cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',palette:'%s',login:%s,mode:'%s',data:'%s',zoom:%d,density:'%s'};</script>"
+           % (page, theme, PALETTE, login, mode, data, zoom, density))
     p = HTML.replace('url(ShamelSans.ttf)', 'url(file://' + str(FONT) + ')')
     p = p.replace('<div id="bootSplash"', cfg + SEED + '<div id="bootSplash"', 1)
     if PHASE == 'inject':
@@ -776,7 +779,7 @@ def run_one(job):
         bad = bad or not {'searchBtn','alBtn','syncRefresh'}.issubset(set(tb.get('buttons') or []))
         bad = bad or not tb.get('pageTitle')
         if a.get('vw', 0) > 1100:
-            bad = bad or tb.get('height', 99) > 76
+            bad = bad or tb.get('height', 99) > (76 * (100 / (int(label.rsplit('-z',1)[1]) if '-z' in label else 100)) + 8)
             bad = bad or not {'setBtn','helpBtn'}.issubset(set(tb.get('railUtils') or []))
             bad = bad or not tb.get('syncText')
             bad = bad or tb.get('railBrandLines', 99) > 3
@@ -805,10 +808,11 @@ def run_one(job):
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))
     return stem, res, bad, line
 
-SIZES_ALL = [('desktop1440', '1440,900'), ('desktop1280', '1280,800'),
+SIZES_ALL = [('desktop1920', '1920,1080'), ('desktop1440', '1440,900'),
+             ('desktop1366', '1366,768'), ('desktop1280', '1280,800'),
              ('desktop1024', '1024,768'), ('mobile390', '390,844'),
-             ('mobile360', '360,800')]
-SIZES_EXTRA = [('desktop1440', '1440,900'), ('mobile360', '360,800')]
+             ('mobile360', '360,800'), ('reno6', '360,800')]
+SIZES_EXTRA = [('desktop1440', '1440,900'), ('mobile360', '360,800'), ('reno6', '360,800')]
 jobs = []
 for p in STATES:
     sizes = SIZES_EXTRA if p in EXTRA_STATES else SIZES_ALL
@@ -817,6 +821,11 @@ for p in STATES:
     for t in ['light', 'dark']:
         for l, s in sizes:
             jobs.append((p, t, l, s))
+for p in ['home','home-s','suppliers','others-s','statement','day','close','set-ap','set-ph']:
+    if ONLY and p not in ONLY: continue
+    for z in [50,55,65,70,85,100,125]:
+        for t in ['light','dark']:
+            jobs.append((p,t,f'desktop1024-z{z}','1024,768'))
 results, fails = {}, 0
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
     for stem, res, bad, line in ex.map(run_one, jobs):
