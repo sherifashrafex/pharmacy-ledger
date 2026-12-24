@@ -59,6 +59,9 @@ eq(I.canMutateTx(db, othDateAcc, { type: 'ret', date: '2026-12-19' }).ok, true, 
 eq(I.canMutateTx(db, normal, { type: 'pay', date: '2026-12-21' }), { ok: true, day: '2026-12-21', reason: '' },
   'دفع في يوم مفتوح مسموح');
 eq(I.canMutateTx(db, normal, { type: 'open', date: '2026-12-20' }).ok, true, 'رصيد سابق بره قفل اليوم');
+eq(I.canMutateTx(db, normal, { type: 'pay', date: '2026-12-20' }).ok, false, 'تغيير فاتورة لدفع بتاريخ اليوم المقفول ممنوع');
+eq(I.canMutateTx(db, normal, { type: 'ret', date: '2026-12-19' }).ok, false, 'تغيير لدفع/مرتجع ينتمي لليوم المقفول ممنوع');
+eq(I.canMutateTx(db, othDateAcc, { type: 'ret', date: '2026-12-20' }).ok, false, 'مرتجع موردين أخرى في يومه المقفول ممنوع');
 eq(I.reopenDay(db, '2026-12-20', { by: 'موظف', ts: 3000, reason: 'تصحيح' }).reason, 'manager-required',
   'إعادة الفتح لغير المدير ممنوعة');
 eq(I.reopenDay(db, '2026-12-20', { by: 'شريف', ts: 3000, manager: true, reason: '  ' }).reason, 'reason-required',
@@ -302,15 +305,41 @@ ok(dupIssue && dupIssue.detail.includes('مورد تجريبي') && dupIssue.det
   JSON.stringify(dupIssue.refs) === JSON.stringify(['hi1', 'hi2']),
   'تفاصيل الرقم المكرر فيها الحساب والنوع والتواريخ والمبالغ ومراجع الحركات');
 const sensIssues = healthRes.issues.filter(i => i.code === 'audit-sensitive-no-reason');
-ok(sensIssues.length === 15 && new Set(sensIssues.map(i => i.detail)).size === 15 &&
-  sensIssues.every(i => i.detail.includes('مورد تجريبي') && i.detail.includes('بواسطة شريف') && i.ref),
-  '15 عملية حساسة بتفاصيل مميزة لكل واحدة');
+ok(sensIssues.length === 1 && sensIssues[0].refs.length === 15 &&
+  sensIssues[0].detail.includes('عددها 15 عملية') &&
+  sensIssues[0].detail.includes('مورد تجريبي') && sensIssues[0].detail.includes('بواسطة شريف'),
+  '15 عملية حساسة قديمة تتجمع في تنبيه واحد بمراجعها كلها');
 healthDb.audit.push(I.auditEntry({ u: 'شريف', act: 'إضافة سبب لاحقًا',
   reason: 'سبب حقيقي اتكتب لاحقًا', sensitive: true, refId: 'hau0' }));
-ok(countCode(I.health(healthDb, { today: '2026-12-23' }), 'audit-sensitive-no-reason') === 14,
-  'سبب مضاف لاحقًا بسجل جديد يخفي تنبيه العملية الأصلية من غير مسحها');
+const sensAfterOne = I.health(healthDb, { today: '2026-12-23' }).issues
+  .find(i => i.code === 'audit-sensitive-no-reason');
+ok(sensAfterOne && sensAfterOne.refs.length === 14 && !sensAfterOne.refs.includes('hau0'),
+  'سبب مضاف لاحقًا بسجل جديد يشيل العملية من التنبيه المجمع من غير مسحها');
 ok(healthDb.audit.some(e => e.id === 'hau0' && !e.reason),
   'السجل الأصلي بلا سبب يفضل محفوظًا كما هو');
+/* رقم المرتجع هو رقم الفاتورة: أكثر من مرتجع بنفس الرقم طبيعي */
+const retHealthDb = { accounts: [{ id: 'rh1', name: 'الصفوة', tx: [
+  { id: 'rhi1', type: 'inv', no: '204213', date: '2026-12-03', amount: 5000 },
+  { id: 'rhr1', type: 'ret', no: '204213', date: '2026-12-03', amount: 858 },
+  { id: 'rhr2', type: 'ret', no: '204213', date: '2026-12-03', amount: 168.36 }
+] }], dayCloses: [], audit: [] };
+ok(countCode(I.health(retHealthDb, { today: '2026-12-23' }), 'number-duplicate') === 0,
+  'فاتورة ومرتجعان بنفس الرقم عند نفس المورد بلا تنبيه رقم مكرر');
+const retOnlyDb = { accounts: [{ id: 'rh2', name: 'الصفوة', tx: [
+  { id: 'rhr3', type: 'ret', no: '204213', date: '2026-12-03', amount: 858 },
+  { id: 'rhr4', type: 'ret', no: '204213', date: '2026-12-03', amount: 168.36 }
+] }], dayCloses: [], audit: [] };
+ok(countCode(I.health(retOnlyDb, { today: '2026-12-23' }), 'number-duplicate') === 0,
+  'مرتجعان بنفس الرقم بلا تنبيه رقم مكرر');
+const invDupDb = { accounts: [{ id: 'rh3', name: 'الصفوة', tx: [
+  { id: 'rhi2', type: 'inv', no: '204213', date: '2026-12-03', amount: 5000 },
+  { id: 'rhi3', type: 'inv', no: '204213', date: '2026-12-03', amount: 6000 },
+  { id: 'rhr5', type: 'ret', no: '204213', date: '2026-12-03', amount: 858 }
+] }], dayCloses: [], audit: [] };
+const invDupIssues = I.health(invDupDb, { today: '2026-12-23' }).issues
+  .filter(i => i.code === 'number-duplicate');
+ok(invDupIssues.length === 1 && invDupIssues[0].detail.includes('فاتورة رقم 204213 اتكررت 2 مرات'),
+  'فاتورتان بنفس الرقم تنبيه واحد، والمرتجع بنفس الرقم بره التنبيه');
 
 /* ---------- الإصدارات ---------- */
 eq(I.compareVersion('1.2.0', '1.1.9'), 1, '1.2.0 أحدث من 1.1.9');
@@ -321,5 +350,22 @@ eq(I.compareVersion('1.2.0-beta.2', '1.2.0-beta.10'), -1, 'تجريبي رقمي
 eq(I.compareVersion('2.0.0+build5', '2.0.0'), 0, 'بيانات البناء لا تؤثر');
 ok(I.isNewer('1.2.0', '1.1.1') && !I.isNewer('1.1.1', '1.1.1') && !I.isNewer('1.0.0', '1.1.1'),
   'isNewer لتنبيه التحديث اليدوي');
+
+
+/* تقفيل اليوم العادي مش حساس، وإعادة الفتح بلا سبب تفضل تنبيه */
+const closeAuditDb = { accounts: [], dayCloses: [], audit: [
+  { id: 'ca1', ts: 1, u: 'manager', act: 'تقفيل يوم', sensitive: true, reason: '',
+    after: { day: '2026-12-21' } },
+  { id: 'ca2', ts: 2, u: 'manager', act: 'تقفيل يوم', sensitive: true, reason: '',
+    after: { day: '2026-12-22' } }
+] };
+ok(countCode(I.health(closeAuditDb, { today: '2026-12-23' }), 'audit-sensitive-no-reason') === 0,
+  'تقفيلات اليوم العادية القديمة بلا سبب ما تطلعش تنبيه');
+closeAuditDb.audit.push({ id: 'ca3', ts: 3, u: 'manager', act: 'إعادة فتح يوم',
+  sensitive: true, reason: '', after: { day: '2026-12-21', status: 'open' } });
+const reopenIssue = I.health(closeAuditDb, { today: '2026-12-23' }).issues
+  .find(i => i.code === 'audit-sensitive-no-reason');
+ok(reopenIssue && reopenIssue.refs.length === 1 && reopenIssue.refs[0] === 'ca3',
+  'إعادة فتح يوم بلا سبب تفضل محتاجة مراجعة');
 
 console.log('integration: ' + passed + '/' + passed + ' passed');

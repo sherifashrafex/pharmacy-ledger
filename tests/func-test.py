@@ -27,7 +27,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.1');
+ localStorage.setItem('ledger-seen-ver','2.0.2');
  localStorage.removeItem('ledger-zoom-v3');
  %THEME%
  window.__PHARMACY_TEST__=1;
@@ -57,32 +57,39 @@ var steps=[
   ok('suppliers rows',$$('#hb tr[data-id]').length===3)},
  function(){var q=$('#hq');q.value='النيل';q.dispatchEvent(new Event('input',{bubbles:true}));
   ok('search filter',$$('#hb tr[data-id]').length===1);q.value='';q.dispatchEvent(new Event('input',{bubbles:true}))},
- function(){$('#hb tr[data-id]').click();ok('supplier open',!!$('.accActs'));ok('entry closed default',$('#entry').hidden===true)},
- function(){var before=acc('s1').tx.length;$('[data-entrytype=inv]').click();
+ function(){$('#hb tr[data-id]').click();ok('supplier open',!!$('.accActs'));ok('entry open default',!$('#entry').hidden&&getComputedStyle($('#entry')).display!=='none');ok('entry inv active default',$('[data-entrytype=inv]').classList.contains('on')&&$('[data-entrytype=inv]').getAttribute('aria-pressed')==='true')},
+ function(){var before=acc('s1').tx.length;
   ok('type fixed invoice',$('#fType').readOnly&&$('#fType').value==='فاتورة');
-  $('#fAmt').value='1000';$('#fNo').value='999';$('#saveAll').click();
+  $('#fAmt').value='1000';$('#fNo').value='999';$('#fNote').value='مسودة';
+  $('[data-entrytype=pay]').click();
+  ok('switch pay keeps draft open',!$('#entry').hidden&&$('#fType').value==='دفع'&&$('[data-entrytype=pay]').classList.contains('on')&&$('#fAmt').value==='1000'&&$('#fNo').value==='999'&&$('#fNote').value==='مسودة');
+  $('[data-entrytype=inv]').click();
+  ok('switch invoice keeps draft open',!$('#entry').hidden&&$('#fType').value==='فاتورة'&&$('[data-entrytype=inv]').classList.contains('on')&&$('#fAmt').value==='1000');
+  $('#saveAll').click();
   ok('invoice saved',acc('s1').tx.length===before+1);
   ok('audit add',db().audit.some(function(x){return x.act.indexOf('إضافة')===0}))},
- function(){var before=acc('s1').tx.length;$('[data-entrytype=pay]').click();
+ function(){ok('entry stays open after invoice save',!$('#entry').hidden&&$('#fType').value==='فاتورة'&&$('[data-entrytype=inv]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');
+  var before=acc('s1').tx.length;$('[data-entrytype=pay]').click();
   ok('type fixed pay',$('#fType').readOnly&&$('#fType').value==='دفع');
   $('#fAmt').value='500';$('#saveAll').click();
   var pay=acc('s1').tx.filter(function(t){return t.type==='pay'}).pop();
   ok('pay saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in pay))},
- function(){var before=acc('s1').tx.length;$('[data-entrytype=ret]').click();
+ function(){ok('entry stays open after pay save',!$('#entry').hidden&&$('#fType').value==='دفع'&&$('[data-entrytype=pay]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');
+  var before=acc('s1').tx.length;$('[data-entrytype=ret]').click();
   $('#fAmt').value='200';$('#fNo').value='88';$('#saveAll').click();
   var ret=acc('s1').tx.filter(function(t){return t.type==='ret'}).pop();
   ok('return saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in ret))},
- function(){ok('legacy alloc hidden',document.getElementById('main').textContent.indexOf('المسدد بالتوزيع')===-1&&document.getElementById('main').textContent.indexOf('موزع على')===-1&&acc('s1').tx.filter(function(t){return t.id==='a3'})[0].alloc[0].amt===999999)},
+ function(){ok('entry stays open after return save',!$('#entry').hidden&&$('#fType').value==='مرتجع'&&$('[data-entrytype=ret]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');ok('legacy alloc hidden',document.getElementById('main').textContent.indexOf('المسدد بالتوزيع')===-1&&document.getElementById('main').textContent.indexOf('موزع على')===-1&&acc('s1').tx.filter(function(t){return t.id==='a3'})[0].alloc[0].amt===999999)},
  function(){nav('accs');var b=$('[data-accpage="ot"]');
   if(b)b.click();else{var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='ot'})[0];if(s)s.click()}},
  function(){var t=$('[data-htab="ot"]');if(t&&!$('#hb tr[data-id="o1"]'))t.click();
   var row=$('#hb tr[data-id="o1"]');ok('oth row',!!row);if(row)row.click();
   var d=new Date();if(d.getHours()*60+d.getMinutes()<120)d.setDate(d.getDate()-1);
   window.__wd=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  ok('oth account open',!!$('.accActs'))},
+  ok('oth account open',!!$('.accActs'));ok('oth entry open default',!$('#entry').hidden&&$('#fType').value==='فاتورة'&&$('[data-entrytype=inv]').classList.contains('on'))},
  function(){$('[data-entrytype=inv]').click();ok('oth inv date today',$('#fDate').value===window.__wd);
   $('[data-entrytype=ret]').click();ok('oth ret date today',$('#fDate').value===window.__wd);
-  $('[data-entrytype=pay]').click();ok('oth pay date today',$('#fDate').value===window.__wd)},
+  $('[data-entrytype=pay]').click();ok('oth pay date today',$('#fDate').value===window.__wd);ok('oth entry stays open switching',!$('#entry').hidden&&$('[data-entrytype=pay]').classList.contains('on'))},
  function(){var qb=$$('button').filter(function(x){return x.textContent.indexOf('إدخال سريع')>-1})[0];ok('oth bulk button',!!qb);if(qb)qb.click();
   ok('oth bulk inv date today',!!$('#qDate')&&$('#qDate').value===window.__wd);
   var qt=$('#qType');qt.value='ret';qt.dispatchEvent(new Event('change',{bubbles:true}));
@@ -138,7 +145,7 @@ var steps=[
  function(){document.getElementById('helpBtn').click();
   ok('help dialog',document.body.textContent.indexOf('إيه الجديد')>-1);
   var nb=$$('.hlist button').filter(function(x){return x.textContent.indexOf('إيه الجديد')>-1})[0];if(nb)nb.click();
-  ok('whats new 2.0.1',document.body.textContent.indexOf('2.0.1')>-1&&document.body.textContent.indexOf('مرتجعات كتير بنفس رقم الفاتورة')>-1&&document.body.textContent.indexOf('1.2.10')>-1);
+  ok('whats new 2.0.2',document.body.textContent.indexOf('2.0.2')>-1&&document.body.textContent.indexOf('2.0.1')>-1&&document.body.textContent.indexOf('مرتجعات كتير بنفس رقم الفاتورة')>-1&&document.body.textContent.indexOf('1.2.10')>-1);
   var cb=dlgBtn('تمام');if(cb)cb.click()},
  function(){ok('no topbar logout',!document.getElementById('logout'));var lo=innerWidth<=1100?null:document.querySelector('.railout');if(lo)lo.click();else{nav('more');var o=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='out'})[0];if(o)o.click()} 
   var go=$$('.dbtn button').filter(function(x){return /خروج|تأكيد|نعم/.test(x.textContent)})[0];

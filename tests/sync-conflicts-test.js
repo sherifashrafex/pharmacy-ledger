@@ -530,6 +530,26 @@ function addTxOp(dev, accId, tx) {
   eq('6 archive del propagated', phone.doc.archive.length, 0);
 }
 
+{
+  /* تغيير نوع الحركة وتاريخها: متسلسل يطبق، ومتزامن لنوعين مختلفين تعارض قرار */
+  const pc = device('pc'), phone = device('phone');
+  const o1 = localChange(pc, d => { const t=d.accounts[0].tx[0]; t.type='pay'; t.date='2026-12-21'; t.up=10; });
+  receive(phone, o1);
+  eq('type change sequential applies', [phone.doc.accounts[0].tx[0].type, phone.doc.accounts[0].tx[0].date, phone.conflicts.length], ['pay','2026-12-21',0]);
+  const pc2 = device('pc'), phone2 = device('phone');
+  const aOps = localChange(pc2, d => { const t=d.accounts[0].tx[0]; t.type='pay'; t.date='2026-12-21'; t.up=10; });
+  const bOps = localChange(phone2, d => { const t=d.accounts[0].tx[0]; t.type='ret'; t.date='2026-12-20'; t.up=11; });
+  receive(pc2, bOps); receive(phone2, aOps);
+  const typeConflicts = pc2.conflicts.filter(c => c.f === 'type');
+  eq('type change concurrent conflict', [typeConflicts.length, phone2.conflicts.filter(c=>c.f==='type').length,
+    typeConflicts[0] && [typeConflicts[0].valA,typeConflicts[0].valB].sort()], [1,1,['pay','ret']]);
+  const rop = resolve(pc2, typeConflicts[0], 'a');
+  receive(phone2, [rop]);
+  eq('type conflict resolved both', [pc2.doc.accounts[0].tx[0].type, phone2.doc.accounts[0].tx[0].type,
+    pc2.conflicts.filter(c=>c.f==='type').length, phone2.conflicts.filter(c=>c.f==='type').length],
+    [pc2.doc.accounts[0].tx[0].type, pc2.doc.accounts[0].tx[0].type, 0, 0]);
+}
+
 console.log('sync-conflicts checks: ' + n + ' | passed: ' + (n - fails.length) + ' | failed: ' + fails.length);
 fails.forEach(f => console.log('FAIL ' + f));
 process.exit(fails.length ? 1 : 0);

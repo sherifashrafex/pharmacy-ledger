@@ -3866,3 +3866,66 @@ body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,bo
 @media screen and (min-width:701px) and (max-width:1100px){
  .statementTable td:nth-child(3){overflow-wrap:break-word!important;word-break:break-word!important;font-size:10.5px!important}
 }
+
+/* ===== v2.0.2: توسيط الإعدادات في مساحة المحتوى + كروت ثيمات مقروءة =====
+   الجانبي على اليمين (inline-start في RTL)، فمساحة المحتوى من الشمال لحد
+   قبل الجانبي. القواعد القديمة كانت بتحط right بعرض الجانبي من غير هوامش
+   تلقائية، فالنافذة تلزق في الجانبي. التوسيط هنا بهوامش متساوية جوه
+   مساحة المحتوى، من غير تغيير عرض النافذة أو ارتفاعها أو الفراغ تحت. */
+@media screen and (min-width:1101px){
+ #setPanel{left:0;right:248px;top:68px;bottom:0;margin:auto;transform:none;
+  width:min(940px,calc(100vw - 248px - 40px))}
+ body.railmini #setPanel{left:0;right:86px;margin:auto;transform:none;
+  width:min(940px,calc(100vw - 86px - 40px))}
+ .palette-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (min-width:701px) and (max-width:1100px){
+ .palette-gallery{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.palette-card{min-width:0}
+.palette-mini .pm-body{grid-template-columns:34px minmax(0,1fr)}
+.palette-mini .pm-card small{white-space:normal;overflow-wrap:normal;word-break:normal;line-height:1.45}
+.palette-mini .pm-card b{white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.palette-meta b,.palette-card small.desc{overflow-wrap:normal;word-break:normal}
+@media screen and (max-width:700px){
+ .palette-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .palette-card{padding:8px}
+ .palette-mini .pm-body{grid-template-columns:minmax(0,1fr);gap:6px;padding:7px}
+ .palette-mini .pm-side{display:none}
+ .palette-mini .pm-card{padding:8px 9px}
+ .palette-mini .pm-card small{font-size:11px}
+ .palette-mini .pm-card b{font-size:17px}
+ .palette-meta{align-items:flex-start}
+ .palette-meta b{font-size:14px}
+}
+@media screen and (max-width:1100px){
+ .set-body{grid-template-columns:minmax(0,1fr)}
+}
+.palette-gallery{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+@media screen and (max-width:700px){
+ .palette-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+ .palette-meta{flex-direction:column;align-items:flex-start;gap:4px}
+ .palette-meta b{width:100%}
+}
+@media screen and (max-width:700px){
+ #setCardTheme{padding-inline:10px}
+ .palette-card{padding:6px}
+ .palette-mini .pm-body{padding:5px}
+ .palette-mini .pm-card{padding:7px 8px}
+}
+
+/* v2.0.2: كارت الإضافة مفتوح جاهز، والنوع المختار مميز بوضوح */
+.entryHead{display:flex;align-items:baseline;justify-content:space-between;gap:8px 18px;flex-wrap:wrap;margin-bottom:12px}
+.entryHead h2{margin:0;font-size:19px;line-height:1.4}
+.entryHead small{color:var(--mute);line-height:1.6}
+.accActs button[data-entrytype].on{
+ box-shadow:inset 0 0 0 2px currentColor,0 8px 20px rgba(var(--shadow-rgb),.16)}
+.accActs button[data-entrytype="inv"].on{background:color-mix(in srgb,var(--c-inv) 30%,var(--card))}
+.accActs button[data-entrytype="pay"].on{background:color-mix(in srgb,var(--c-pay) 30%,var(--card))}
+.accActs button[data-entrytype="ret"].on{background:color-mix(in srgb,var(--c-ret) 30%,var(--card))}
+@media screen and (max-width:700px){
+ .entryHead{display:block;margin-bottom:10px}
+ .entryHead h2{font-size:18px}
+ .entryHead small{display:block;margin-top:2px}
+}
+.accActs[hidden]{display:none!important}

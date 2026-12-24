@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""بناء مثبت Windows ل«دفتر الصيدلية» 2.0.1:
+"""بناء مثبت Windows ل«دفتر الصيدلية» 2.0.2:
 Electron runtime (نفس نسخة المعاينة المجرّبة) + موارد البرنامج الجديد + NSIS.
 الأيقونة icon.ico البنفسجية للمثبت والـEXE والاختصار.
   python3 desktop/build-desktop.py
-الناتج: ~/workspace/your_files/PharmacyLedger-Setup-2.0.1.exe"""
+الناتج: ~/workspace/your_files/PharmacyLedger-Setup-2.0.2.exe"""
 import json, os, pathlib, shutil, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DESK = ROOT / 'desktop'
 RUNTIME_SRC = pathlib.Path.home() / 'workspace/pharmacy-identity-preview-2026-12-20/desktop-preview/build-app'
 MAKENSIS = pathlib.Path.home() / '.cache/electron-builder/nsis-3.0.4.1/nsis-3.0.4.1-1mx3n/linux/makensis'
-OUT = pathlib.Path.home() / 'workspace/your_files/PharmacyLedger-Setup-2.0.1.exe'
+OUT = pathlib.Path.home() / 'workspace/your_files/PharmacyLedger-Setup-2.0.2.exe'
 BUILD = DESK / 'build-app'
 APP = BUILD / 'resources/app'
 EXE = BUILD / 'PharmacyLedger.exe'
-VERSION = '2.0.1'
+VERSION = '2.0.2'
 
 
 def patch_exe(exe):

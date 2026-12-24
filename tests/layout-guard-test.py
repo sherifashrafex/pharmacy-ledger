@@ -109,7 +109,7 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.1');
+ localStorage.setItem('ledger-seen-ver','2.0.2');
  localStorage.setItem('ledger-zoom-v4',String(cfg.zoom||100));
  localStorage.setItem('ledger-view-v2',JSON.stringify({users:{own:{zoom:cfg.zoom||100,auto:false,preset:'manual',density:cfg.density||'compact'}}}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
@@ -146,9 +146,9 @@ TEST = r"""<script>
   if(innerWidth>1100)nav('close');
   else{nav('more');await wait(200);sheet('close')}
   await wait(450)}
- async function openAccount(tab){
-  await goAcc('co');
-  click(document.querySelector('#hb tr[data-id="a0"]'));await wait(450);
+ async function openAccount(tab,kind,id){
+  await goAcc(kind||'co');
+  click(document.querySelector('#hb tr[data-id="'+(id||'a0')+'"]'));await wait(450);
   if(tab){click(document.querySelector('#aTabs [data-tab="'+tab+'"]'));await wait(450)}}
  async function openSettings(tab){
   click(document.getElementById('setBtn'));await wait(350);
@@ -160,7 +160,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[],modalIssues:[],paletteIssues:[],entryIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -545,8 +545,65 @@ TEST = r"""<script>
   var supHead=document.querySelector('.supHead h2');
   if(supHead&&vis(supHead)&&cfg.mode==='s'&&/تفاصيل/.test(supHead.textContent))
    out.modeTitleIssues.push({el:label(supHead),mode:cfg.mode});
+
+  /* v2.0.2: نافذة الإعدادات والنوافذ الكبيرة متوسطة في مساحة المحتوى
+     (شمال الجانبي اللي على اليمين)، وكروت الثيمات أعرض وكلامها مقروء */
+  if(innerWidth>1100){
+   var railEl=document.querySelector('.rail'),railW=railEl&&vis(railEl)?railEl.getBoundingClientRect().width:0;
+   var contentCx=(innerWidth-railW)/2;
+   var sp=document.getElementById('setPanel');
+   if(sp&&vis(sp)){
+    var sr2=sp.getBoundingClientRect(),scx=sr2.left+sr2.width/2;
+    if(Math.abs(scx-contentCx)>4*zf)
+     out.modalIssues.push({why:'settings-not-centered-in-content',el:label(sp),
+      cx:Math.round(scx),contentCx:Math.round(contentCx),left:Math.round(sr2.left),
+      right:Math.round(sr2.right),railW:Math.round(railW),mini:document.body.classList.contains('railmini')});
+    var tbEl=document.querySelector('.topbar'),contentTop=tbEl&&vis(tbEl)?tbEl.getBoundingClientRect().bottom:0;
+    var contentCy=(contentTop+innerHeight)/2,scy=sr2.top+sr2.height/2;
+    if(Math.abs(scy-contentCy)>5*zf)
+     out.modalIssues.push({why:'settings-not-centered-vertically',el:label(sp),
+      cy:Math.round(scy),contentCy:Math.round(contentCy),top:Math.round(sr2.top),
+      bottom:Math.round(sr2.bottom),contentTop:Math.round(contentTop)})}
+   $$('.dbox').filter(vis).forEach(function(db){
+    var dr=db.getBoundingClientRect(),dcx=dr.left+dr.width/2;
+    if(Math.abs(dcx-contentCx)>5*zf)
+     out.modalIssues.push({why:'dialog-not-centered-in-content',el:label(db),
+      cx:Math.round(dcx),contentCx:Math.round(contentCx),left:Math.round(dr.left),
+      right:Math.round(dr.right),railW:Math.round(railW)})})}
+  $$('.palette-card').filter(vis).forEach(function(card){
+   var cr=card.getBoundingClientRect();
+   if(cr.width<118*zf)
+    out.paletteIssues.push({why:'palette-card-too-narrow',el:label(card),w:Math.round(cr.width)});
+   var pm=card.querySelector('.pm-card');
+   if(pm&&vis(pm)&&pm.getBoundingClientRect().width<92*zf)
+    out.paletteIssues.push({why:'palette-mini-too-narrow',el:label(card),
+     w:Math.round(pm.getBoundingClientRect().width)});
+   $$('.pm-card small,.pm-card b,.palette-meta b,.palette-card small.desc',card).filter(vis).forEach(function(el){
+    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+    if(el.scrollWidth>el.clientWidth+1||cs.overflowWrap==='anywhere'||cs.wordBreak==='break-all'||
+       (r.width<64*zf&&r.height>42*zf))
+     out.paletteIssues.push({why:'palette-text-squeezed',el:label(el),
+      w:Math.round(r.width),h:Math.round(r.height),sw:el.scrollWidth,cw:el.clientWidth})})});
+  var accActsEl=document.querySelector('.accActs'),entryEl=document.getElementById('entry');
+  if(accActsEl){
+   var fType0=document.getElementById('fType');
+   if(fType0&&fType0.value==='رصيد سابق'){
+    if(vis(accActsEl))out.entryIssues.push({why:'open-balance-type-buttons-visible'});
+    if(!entryEl||entryEl.hidden||!vis(entryEl))out.entryIssues.push({why:'entry-card-not-open'})}
+   else if(!vis(accActsEl))out.entryIssues.push({why:'entry-type-buttons-hidden'});
+   else if(!entryEl||entryEl.hidden||!vis(entryEl))out.entryIssues.push({why:'entry-card-not-open'});
+   else{
+    var typeBtns=$$('[data-entrytype]',accActsEl),activeBtns=typeBtns.filter(function(b){return b.classList.contains('on')&&b.getAttribute('aria-pressed')==='true'});
+    if(typeBtns.length!==3||typeBtns.some(function(b){return !vis(b)}))
+     out.entryIssues.push({why:'entry-type-buttons-not-visible',n:typeBtns.length});
+    if(activeBtns.length!==1)out.entryIssues.push({why:'entry-active-type-count',n:activeBtns.length});
+    var fType=document.getElementById('fType'),typeNames={inv:'فاتورة',pay:'دفع',ret:'مرتجع'};
+    if(activeBtns.length===1&&fType&&typeNames[activeBtns[0].dataset.entrytype]!==fType.value)
+     out.entryIssues.push({why:'entry-active-type-mismatch',active:activeBtns[0].dataset.entrytype,field:fType.value});
+    ['fDate','fAmt','fNo','fNote','saveAll'].forEach(function(id){
+     var el=document.getElementById(id);if(!el||!vis(el))out.entryIssues.push({why:'entry-field-hidden',id:id})})}}
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues']
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues']
    .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
 
   return out}
@@ -556,6 +613,7 @@ TEST = r"""<script>
   var p=page.replace(/-(s|f|empty|few|none)$/,'');
   if(p==='home'||p==='welcome'){nav('home');await wait(450)}
   else if(p==='railmini'){nav('home');await wait(300);if(innerWidth>1100){click(document.getElementById('railToggle'));await wait(350)}}
+  else if(p==='set-ap-mini'){nav('home');await wait(300);if(innerWidth>1100){click(document.getElementById('railToggle'));await wait(350)}await openSettings('ap')}
   else if(p==='railsub'||p==='railsub-rep'){
    nav('day');await wait(350);
    if(innerWidth>1100){
@@ -574,9 +632,9 @@ TEST = r"""<script>
   else if(p==='others')await goAcc('ot');
   else if(p==='statement')await openAccount('st');
   else if(p==='monthly')await openAccount('mo');
-  else if(p==='entry'||p==='quick'||p==='arrears'||p==='account-dialog'){
-   await openAccount('st');
-   if(p==='entry'||p==='quick'){click(document.querySelector('[data-entrytype="inv"]'));await wait(450);
+  else if(p==='entry'||p==='entry-other'||p==='quick'||p==='arrears'||p==='account-dialog'){
+   await openAccount('st',p==='entry-other'?'ot':'co',p==='entry-other'?'a10':'a0');
+   if(p==='entry'||p==='entry-other'||p==='quick'){await wait(250);
     if(p==='quick'){click(document.getElementById('qOpen'));await wait(450);
      var q=document.getElementById('quick');if(q)q.scrollIntoView({block:'start'})}
     else{var en=document.getElementById('entry');if(en)en.scrollIntoView({block:'start'})}}
@@ -619,10 +677,13 @@ TEST = r"""<script>
    click(document.querySelector('[data-addacc="'+(p==='add-other'?'oth':'sup')+'"]'));await wait(550)}
   else if(p==='quick-tx'){nav('home');await wait(400);
    click(document.querySelector('[data-qt="inv"]'));await wait(550)}
-  else if(p==='edit-tx'||p==='move-tx'||p==='delete-tx'){
+  else if(p==='edit-tx'||p==='edit-type'||p==='edit-open'||p==='move-tx'||p==='delete-tx'){
    await openAccount('st');
-   var sel=p==='edit-tx'?'[data-edit]':p==='move-tx'?'[data-move]':'[data-del]';
-   click(document.querySelector(sel));await wait(550)}
+   var sel=p==='edit-open'?'[data-edit="a0o"]':(p==='edit-tx'||p==='edit-type')?'[data-edit]':p==='move-tx'?'[data-move]':'[data-del]';
+   click(document.querySelector(sel));await wait(550);
+   if(p==='edit-type'){click(document.querySelector('[data-entrytype="pay"]'));await wait(450);
+    var en2=document.getElementById('entry');if(en2)en2.scrollIntoView({block:'start'})}
+   if(p==='edit-open'){var en3=document.getElementById('entry');if(en3)en3.scrollIntoView({block:'start'})}}
   else if(p==='wa-dialog'||p==='statement-menu'){
    await openAccount('st');
    if(p==='wa-dialog')click(document.querySelector('#aTools [data-act="wa"]'));
@@ -636,7 +697,7 @@ TEST = r"""<script>
    click(document.querySelector('[data-health-act]'));await wait(650)}
   $$('#main details,.dbox details').forEach(function(d){d.open=true});
   await wait(250);
-  if(!/^(entry|quick|arrears)$/.test(p))window.scrollTo(0,0);
+  if(!/^(entry|entry-other|quick|arrears|edit-type|edit-open)$/.test(p))window.scrollTo(0,0);
   await wait(150);
   var before=metrics();
   window.__LG_SHOT__=1;
@@ -718,17 +779,17 @@ setTimeout(() => { proc.kill(); process.exit(1); }, 90000);
 """
 
 CORE_STATES = ['home','suppliers','others','statement','monthly','entry','quick','arrears',
- 'sum','pr','fc','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
+ 'entry-other','sum','pr','fc','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
  'set-ab','set-dz','alerts','help','whatsnew','search','more-sheet',
  'reports-sheet','add-sheet','health','audit','employees','account-dialog',
- 'home-detail','railmini','railsub','railsub-rep','login-picker','login-password']
+ 'home-detail','railmini','set-ap-mini','railsub','railsub-rep','login-picker','login-password']
 # «مختصر» صريحًا؛ «كل التفاصيل» هي حالات CORE نفسها (seed mode=f)
 MODE_STATES = ['home-s','suppliers-s','others-s','statement-s','monthly-s']
 EXTRA_STATES = ['welcome-none','home-empty','suppliers-empty','others-empty',
  'statement-empty','monthly-empty','day-empty','day-few','sum-empty','pr-empty',
  'fc-empty','close-empty','home-few','suppliers-few','statement-few',
  'archive','trash','add-supplier','add-other','quick-tx','edit-tx','move-tx',
- 'delete-tx','wa-dialog','statement-menu','settings-search','health-solve']
+ 'delete-tx','edit-type','edit-open','wa-dialog','statement-menu','settings-search','health-solve']
 STATES = CORE_STATES + MODE_STATES + EXTRA_STATES
 if ONLY:
     STATES = [s for s in STATES if s in ONLY]
@@ -759,7 +820,7 @@ def page_html(page, theme, label=''):
                       '.f label{justify-content:center!important}.hcard.wide{grid-column:1/-1!important}.hcard.wide>*{max-width:180px!important}'
                       '.tw th:first-child{width:55%!important}.qacts button,.accActs button{width:70px!important}'
                       '.set-row{grid-template-columns:220px 220px!important;justify-content:space-between!important}'
-                      '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}</style>'
+                      '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}#setPanel{left:auto!important;right:248px!important;margin-inline:0!important}.palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))!important}.palette-card{width:72px!important}#entry{display:none!important}.accActs{display:none!important}</style>'
                       '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36";var t=document.querySelector(".supHead h2");if(t&&window.__LG_CFG__&&window.__LG_CFG__.mode==="s")t.textContent="تفاصيل الموردين"},80)</script></body>')
     return p.replace('</body>', TEST + '</body>')
 
@@ -790,12 +851,12 @@ def run_one(job):
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
               'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
-              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount']:
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount','modalIssuesCount','paletteIssuesCount','entryIssuesCount']:
         bad = bad or worst(k) > 0
     # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
     # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
-    statement_state = (page in ('statement','entry','quick','arrears','account-dialog',
-                                'wa-dialog','statement-menu','edit-tx','move-tx','delete-tx')
+    statement_state = (page in ('statement','entry','entry-other','quick','arrears','account-dialog',
+                                'wa-dialog','statement-menu','edit-tx','edit-type','edit-open','move-tx','delete-tx')
                        or page.startswith('statement-'))
     if statement_state:
         bad = bad or a.get('pdfButtons') != 1 or a.get('printButtons') != (0 if page == 'statement-menu' else 1)
@@ -838,7 +899,7 @@ def run_one(job):
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
             f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
-            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
+            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} modal={a.get('modalIssuesCount')} palette={a.get('paletteIssuesCount')} entry={a.get('entryIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))

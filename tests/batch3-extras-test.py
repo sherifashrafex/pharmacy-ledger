@@ -30,7 +30,7 @@ SEED = r"""<script>
   emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.1');
+ localStorage.setItem('ledger-seen-ver','2.0.2');
  localStorage.setItem('ledger-zoom-v4','100');
   localStorage.setItem('ledger-theme','light');document.documentElement.setAttribute('data-theme','light');
  localStorage.removeItem('ledger-sync-on');
@@ -124,6 +124,8 @@ TEST = r"""<script>
   ok('guide-perms-6',gt.indexOf('حذف الحسابات')>-1&&gt.indexOf('تصدير ومشاركة')>-1);
   ok('guide-trash-30',gt.indexOf('مفيش حذف نهائي يدوي')>-1);
   ok('guide-health-solve',gt.indexOf('حل المشكلة')>-1);
+  ok('guide-entry-open',gt.indexOf('مفتوح جاهز على طول')>-1&&gt.indexOf('بعد الحفظ الكارت يفضل مفتوح على نفس النوع')>-1);
+  ok('guide-edit-type',gt.indexOf('تغيّر نوعها نفسه')>-1&&gt.indexOf('الرصيد السابق نوعه ثابت')>-1);
   ok('guide-no-corrupt-entry',gt.indexOf("'ac'")===-1&&gt.indexOf('#empBtn')===-1);
   /* بحث الإعدادات: كل نتيجة تفتح لوحتها */
   if($('#setPanel').style.display!=='block'){document.getElementById('setBtn').click();await wait(350)}
