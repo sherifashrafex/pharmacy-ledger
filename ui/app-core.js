@@ -303,7 +303,7 @@ function renderMain(){
  var tabs=[['st','كشف الحساب'],['mo','التقرير الشهري']];
  h+='<div class="card accStmt"><div class="tabs np" id="aTabs">'+tabs.map(function(x){return '<button data-tab="'+x[0]+'" class="'+(tab===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>';
  var viewFilter=tab==='mo'?'':'<div class="f"><label for="aFilter">عرض</label><select id="aFilter">'+[['all','كل الحركات'],['inv','الفواتير فقط'],['ret','المرتجعات فقط'],['pay','الدفع فقط']].map(function(x){return '<option value="'+x[0]+'"'+(statementKind===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div>';
- var dates=tab==='mo'?'':'<div class="f"><label for="from">من تاريخ<small class="wd">'+dayName(from)+'</small></label><input class="en dt" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="from" value="'+from+'"></div><div class="f"><label for="to">إلى تاريخ<small class="wd">'+dayName(to)+'</small></label><input class="en dt" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="to" value="'+to+'"></div><button class="sec" id="clr">كل الفترة</button>';
+ var dates=tab==='mo'?'':'<div class="f"><label for="from">من تاريخ<small class="wd">'+dayName(from)+'</small></label><input class="en dt" inputmode="numeric" placeholder="24/11/2026" maxlength="10" id="from" value="'+from+'"></div><div class="f"><label for="to">إلى تاريخ<small class="wd">'+dayName(to)+'</small></label><input class="en dt" inputmode="numeric" placeholder="24/11/2026" maxlength="10" id="to" value="'+to+'"></div><button class="sec" id="clr">كل الفترة</button>';
  h+='<div class="np accountTools">'+viewFilter+dates+(tab==='st'?printMenu('aTools'):'')+'</div>';
  var aTitle=tab==='mo'?'التقرير الشهري':(statementKind==='inv'?'الفواتير':statementKind==='ret'?'المرتجعات':statementKind==='pay'?'الدفع':'كشف حساب');
  if(tab==='st')h+='<div class="pr"><h1 class="accountPrintTitle">'+aTitle+': <span class="accountPrintName">'+esc(a.name)+'</span></h1>'+(tab==='mo'?'':'<div>الفترة: '+(from||'البداية')+' إلى '+(to||today())+'</div>')+'<div>تاريخ الطباعة: '+today()+'</div><div>'+(tab!=='mo'?'رصيد نهاية الفترة (حتى '+(to||today())+'): <b>'+fmt(statementRows(a).last)+'</b>'+(statementKind!=='all'?' (لكل الحركات)':'')+' | ':'')+'الرصيد الحالي النهارده: <b>'+fmt(Math.abs(t.b))+'</b>'+(t.b<0?' (لصالحك)':'')+(o?'':' | المتأخرات (اليوم): '+fmt(ag0.arrears))+'</div><br></div>';
@@ -498,7 +498,7 @@ function accountsPage(o){
  var SO=[['',o?'ترتيب: الأعلى رصيد':'ترتيب: الأكثر متأخرات'],['bal','ترتيب: الأعلى مديونية'],['name','ترتيب: الاسم (أ-ي)'],['last','ترتيب: الأحدث حركة']];
  var tool='<div class="np htool"><div class="searchSlot" id="homeSearch"></div><select id="hs" title="ترتيب" aria-label="ترتيب القائمة">'+SO.map(function(q){return '<option value="'+q[0]+'"'+(hs===q[0]?' selected':'')+'>'+q[1]+'</option>'}).join('')+'</select>'+modeSegHtml('+4')+'</div>'+chipsHtml(o);
  var tbl='<div class="tw mobileRowsWrap'+(o&&!X?' compact2':'')+'" id="hTable"><table class="mobileRows"><thead><tr><th>'+(o?'الحساب':'المورد')+'</th>'+(X?'<th>الحركات</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th>':'')+(o?'':'<th>آخر فواتير</th><th>آخر دفع</th><th>المتأخرات</th>')+'<th>الرصيد الحالي</th></tr></thead><tbody id="hb">'+r[0]+'</tbody><tfoot id="hf">'+r[1]+'</tfoot></table></div>';
- return '<div class="page">'+head+bar+'<div class="card supCard"><div class="supHead np"><h2>'+(o?'تفاصيل موردين أخرى':'تفاصيل الموردين')+'</h2></div>'+tool+tbl+'</div></div>'}
+ return '<div class="page">'+head+bar+ '<div class="card supCard"><div class="supHead np"><h2>'+(X?(o?'تفاصيل موردين أخرى':'تفاصيل الموردين'):(o?'موردين أخرى':'الموردين'))+'</h2></div>'+tool+tbl+'</div></div>'}
 function renderHome(m){
  if(htab==='sum'){m.innerHTML='<div class="page"><div class="card"><h1>إجمالي المديونية كاملة</h1>'+sumHtml()+'</div></div>';return}
  if(htab==='day'){m.innerHTML='<div class="page"><div class="card"><h1>حركة يوم</h1>'+dayCard()+'</div></div>';return}
@@ -2528,11 +2528,11 @@ function forecastHtml(){
   '<td data-label="الرصيد">'+fmt(r.balance)+(r.balance<0?' <small>(لصالحك)</small>':'')+'</td></tr>'}).join('');
  return '<div class="page"><div class="card">'+
   '<div class="np reportHead"><h1>توقع الدفعات</h1></div>'+
-  '<p class="np reportNote">المطلوب سداده للموردين خلال 7 أيام و30 يوم. المتأخر والرصيد السابق داخلين في الاتنين، و30 يوم شاملة الـ7.</p>'+
+  '<p class="np reportNote">المتأخر والرصيد السابق داخلين في مدة 7 أيام و30 يوم.</p>'+
   '<div class="stats"><div class="stat main">المطلوب خلال 7 أيام<b>'+fmt(f.d7)+'</b><small>شامل المتأخر والرصيد السابق</small></div>'+
   '<div class="stat">المطلوب خلال 30 يوم<b>'+fmt(f.d30)+'</b><small>شامل الـ7 أيام</small></div>'+
   '<div class="stat r">المتأخرات<b>'+fmt(f.arrears)+'</b><small>إجمالي من غير خصم أرصدة لصالحك</small></div>'+
-  '</div><p class="np reportNote">إجمالي مديونية الموردين الصافي: <b>'+fmt(f.total)+'</b>'+(f.credit?' (عليك '+fmt(f.gross)+' وليك عند موردين '+fmt(f.credit)+')':'')+' — نفس رقم إجمالي المديونية، فمش مكرر في كارت لوحده.</p>'+
+  '</div><p class="np reportNote">إجمالي مديونية الموردين الصافي: <b>'+fmt(f.total)+'</b>'+(f.credit?' (عليك '+fmt(f.gross)+' وليك عند موردين '+fmt(f.credit)+')':'')+'</p>'+
   '<div class="tw mobileRowsWrap"><table class="mobileRows fcRows"><thead><tr><th>المورد</th><th>أقرب استحقاق</th><th>متأخرات</th><th>خلال 7 أيام</th><th>خلال 30 يوم</th><th>الرصيد</th></tr></thead><tbody>'+
   (rows||'<tr><td colspan="6" class="empty">'+emp('مفيش دفعات مطلوبة قريب','')+'</td></tr>')+
   '</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th data-label="خلال 7 أيام">'+fmt(f.d7)+'</th><th data-label="خلال 30 يوم">'+fmt(f.d30)+'</th><th data-label="الرصيد">'+fmt(f.total)+'</th></tr></tfoot></table></div></div></div>'}
@@ -2675,6 +2675,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.0.1',date:'24 ديسمبر 2026',summary:'إصلاح تنسيق من صور الكمبيوتر عند حجم 55% والموبايل: شريط تمرير مخفي الشكل، كروت وأدوات وجداول على قد محتواها، وتقرير فترة وتقفيل يوم وإعدادات موبايل من غير قص أو نص عمودي أو كارت يتيم.',
+  major:['شريط التمرير بقى مخفي الشكل في الصفحة وكل النوافذ والقوائم والإعدادات، والتمرير بالعجلة واللمس والكيبورد شغال زي ما هو في كل الأحجام والثيمات.'],
+  minor:['كمبيوتر 55%: كروت وأدوات وجداول أضيق على قد محتواها، مختصر الرئيسية أضيق فعلًا، عنوان الموردين في مختصر صح، إعدادات من غير فراغ ضخم، وكشف حساب متوازن بحقول تاريخ أوضح وصفوف أقصر.','موبايل: تقرير فترة ذيوله سطر كامل من غير نص عمودي، تقفيل اليوم أزراره وحالته صفوف كاملة، تبويبات الإعدادات وأسماء الشهور كاملة، ومفيش كارت يتيم ممدود أو كلمة متكسرة من نصها.']},
  {v:'2.0.0',date:'24 ديسمبر 2026',summary:'حجم برنامج مستقل عن الشاشة لكل مستخدم، كثافة عرض، تظبيط إعدادات وصفحات وموبايل، وإصلاح تنبيهات المرتجعات وتقفيل اليوم.',
   major:[
   'رقم المرتجع عند الموردين هو رقم الفاتورة نفسها، والفاتورة الواحدة ممكن يبقى عليها أكثر من مرتجع بنفس الرقم. فحص الصحة ما بقاش يطلع تنبيه «رقم مكرر» على المرتجعات دي، ولا نافذة حل رقم مكرر لها.',

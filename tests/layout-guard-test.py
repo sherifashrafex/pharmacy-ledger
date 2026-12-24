@@ -109,7 +109,7 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.0');
+ localStorage.setItem('ledger-seen-ver','2.0.1');
  localStorage.setItem('ledger-zoom-v4',String(cfg.zoom||100));
  localStorage.setItem('ledger-view-v2',JSON.stringify({users:{own:{zoom:cfg.zoom||100,auto:false,preset:'manual',density:cfg.density||'compact'}}}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
@@ -160,7 +160,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -284,8 +284,8 @@ TEST = r"""<script>
     var railBg=effBg(rail);
     var comp=bc?[0,1,2].map(function(i){return bc.rgb[i]*bc.a+railBg[i]*(1-bc.a)}):railBg;
     var bratio=ratio(comp,railBg);
-    var gutter=rail.offsetWidth-rail.clientWidth;
-    if(rcs.scrollbarWidth!=='none'||gutter>1||bw<0.8||bw>1.6||bratio<1.12||bratio>3.2)
+    var gutter=Math.max(0,rail.offsetWidth-rail.clientWidth-bw);
+    if(rcs.scrollbarWidth!=='none'||gutter>1.05/zf||bw<0.8/zf||bw>1.6/zf||bratio<1.12||bratio>3.2)
      out.railIssues.push({palette:palette,mini:document.body.classList.contains('railmini'),
       scrollbarWidth:rcs.scrollbarWidth,gutter:gutter,borderW:bw,
       borderColor:rcs.borderInlineEndColor,borderRatio:Math.round(bratio*100)/100})});
@@ -473,9 +473,9 @@ TEST = r"""<script>
         labelRight:Math.round(tr.right),ctlRight:Math.round(cr.right)})}}})});
   var aTabs=document.getElementById('aTabs');
   if(aTabs&&vis(aTabs)){
-   var tw2=aTabs.getBoundingClientRect(),pw=aTabs.parentElement.getBoundingClientRect();
-   if(Math.abs(tw2.width-pw.width)>3)
-    out.stmtIssues.push({why:'tabs-not-full-width',w:Math.round(tw2.width),boxW:Math.round(pw.width)})}
+   var tw2=aTabs.getBoundingClientRect(),pw=aTabs.parentElement.getBoundingClientRect(),pcs=getComputedStyle(aTabs.parentElement),pcw=pw.width-parseFloat(pcs.paddingLeft)-parseFloat(pcs.paddingRight);
+   if(Math.abs(tw2.width-pcw)>3.2*zf)
+    out.stmtIssues.push({why:'tabs-not-full-width',w:Math.round(tw2.width),boxW:Math.round(pcw)})}
   var accActs=document.querySelector('.accActs');
   if(accActs&&vis(accActs)&&innerWidth>700){
    var tops=$$('button',accActs).filter(vis).map(function(b){return Math.round(b.getBoundingClientRect().top)});
@@ -509,8 +509,44 @@ TEST = r"""<script>
   $$('.healthGroup').filter(vis).forEach(function(g){
    var r=g.getBoundingClientRect(),txt=(g.textContent||'').replace(/\s+/g,' ').trim();
    if(txt.length>90&&r.height<54)out.layoutIssues.push({why:'health-squeezed',el:label(g),h:Math.round(r.height),len:txt.length})});
+
+  /* v2.0.1: شريط تمرير مخفي، لا نص عمودي، لا يتيم، شهور وتبويبات كاملة */
+  var rootCs=getComputedStyle(document.documentElement),bodyCs=getComputedStyle(document.body);
+  if(rootCs.scrollbarWidth!=='none'||bodyCs.scrollbarWidth!=='none')
+   out.scrollbarIssues.push({why:'root-scrollbar-visible',root:rootCs.scrollbarWidth,body:bodyCs.scrollbarWidth});
+  $$('#setPanel .stabs,#setPanel .set-body,.dbox,.sheet,.tw,.rail,.ddm,#alPanel').filter(vis).forEach(function(el){
+   var cs=getComputedStyle(el);
+   if(cs.scrollbarWidth!=='none')out.scrollbarIssues.push({why:'panel-scrollbar-visible',el:label(el),w:cs.scrollbarWidth})});
+  $$('button,td,th,.stat,.hcard,.closeStat,.reportNote').filter(function(el){return !el.closest('thead')}).filter(vis).forEach(function(el){
+   var cs=getComputedStyle(el),txt=(el.textContent||'').replace(/\s+/g,' ').trim();
+   if(cs.overflowWrap==='anywhere'||cs.wordBreak==='break-all')
+    out.verticalText.push({el:label(el),why:'break-anywhere',overflowWrap:cs.overflowWrap,wordBreak:cs.wordBreak});
+   var r=el.getBoundingClientRect();
+   if(txt.length>=8&&r.width>0&&r.width<34*zf&&r.height>90*zf)
+    out.verticalText.push({el:label(el),why:'narrow-tall-text',w:Math.round(r.width),h:Math.round(r.height),text:txt.slice(0,50),grid:getComputedStyle(el.parentElement).gridTemplateColumns,display:getComputedStyle(el.parentElement).display,col:cs.gridColumn,parentW:Math.round(el.parentElement.getBoundingClientRect().width)})});
+  $$('.stats,.closeStats,.homeGrid').filter(vis).forEach(function(box){
+   var kids=$$(':scope > *',box).filter(vis);if(kids.length<3)return;
+   var rows={};kids.forEach(function(k){var key=Math.round(k.getBoundingClientRect().top);(rows[key]=rows[key]||[]).push(k)});
+   var keys=Object.keys(rows).sort(function(a,b){return a-b});
+   if(keys.length>1&&rows[keys[keys.length-1]].length===1){
+    var last=rows[keys[keys.length-1]][0],lr=last.getBoundingClientRect(),br=box.getBoundingClientRect();
+    if(lr.width>br.width*.62)out.orphanCards.push({el:label(last),w:Math.round(lr.width),boxW:Math.round(br.width)})}});
+  $$('.mc small').filter(vis).forEach(function(el){
+   var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+   if(el.scrollWidth>el.clientWidth+1||cs.whiteSpace!=='nowrap'||r.height>24*zf)
+    out.monthIssues.push({el:label(el),sw:el.scrollWidth,cw:el.clientWidth,h:Math.round(r.height),ws:cs.whiteSpace})});
+  var stabs=document.querySelector('#setPanel .stabs');
+  if(stabs&&vis(stabs)){
+   var sr=stabs.getBoundingClientRect();
+   $$('button',stabs).filter(vis).forEach(function(b){
+    var r=b.getBoundingClientRect();
+    if(innerWidth<=700&&(r.left<sr.left-1||r.right>sr.right+1))
+     out.settingsTabIssues.push({el:label(b),left:Math.round(r.left),right:Math.round(r.right),boxLeft:Math.round(sr.left),boxRight:Math.round(sr.right)})})}
+  var supHead=document.querySelector('.supHead h2');
+  if(supHead&&vis(supHead)&&cfg.mode==='s'&&/تفاصيل/.test(supHead.textContent))
+   out.modeTitleIssues.push({el:label(supHead),mode:cfg.mode});
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues']
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues']
    .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
 
   return out}
@@ -723,8 +759,8 @@ def page_html(page, theme, label=''):
                       '.f label{justify-content:center!important}.hcard.wide{grid-column:1/-1!important}.hcard.wide>*{max-width:180px!important}'
                       '.tw th:first-child{width:55%!important}.qacts button,.accActs button{width:70px!important}'
                       '.set-row{grid-template-columns:220px 220px!important;justify-content:space-between!important}'
-                      '.healthGroup{height:34px!important;overflow:hidden!important}</style>'
-                      '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36"},80)</script></body>')
+                      '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}</style>'
+                      '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36";var t=document.querySelector(".supHead h2");if(t&&window.__LG_CFG__&&window.__LG_CFG__.mode==="s")t.textContent="تفاصيل الموردين"},80)</script></body>')
     return p.replace('</body>', TEST + '</body>')
 
 def run_one(job):
@@ -754,7 +790,7 @@ def run_one(job):
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
               'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
-              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount']:
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount']:
         bad = bad or worst(k) > 0
     # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
     # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
@@ -802,7 +838,7 @@ def run_one(job):
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
             f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
-            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
+            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))
@@ -825,7 +861,9 @@ for p in ['home','home-s','suppliers','others-s','statement','day','close','set-
     if ONLY and p not in ONLY: continue
     for z in [50,55,65,70,85,100,125]:
         for t in ['light','dark']:
-            jobs.append((p,t,f'desktop1024-z{z}','1024,768'))
+            lab=f'desktop1024-z{z}'
+            if SIZE_ONLY and lab not in SIZE_ONLY: continue
+            jobs.append((p,t,lab,f'{round(1024*100/z)},{round(768*100/z)}'))
 results, fails = {}, 0
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
     for stem, res, bad, line in ex.map(run_one, jobs):
