@@ -79,7 +79,9 @@
   }
 
   function duplicateNumber(account, type, no, excludeId) {
-    if (!no) return null;
+    /* رقم المرتجع هو رقم الفاتورة نفسها عند الموردين، والفاتورة الواحدة
+       ممكن يبقى عليها أكثر من مرتجع بنفس الرقم — ده طبيعي ومش تكرار. */
+    if (!no || type === 'ret') return null;
     return (account.tx || []).find(function (t) {
       return t.type === type && String(t.no) === String(no) && t.id !== excludeId;
     }) || null;

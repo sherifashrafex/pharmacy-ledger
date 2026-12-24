@@ -355,8 +355,9 @@
       var n = timeVal(v);
       if (!n) return '';
       var d = new Date(n), p = function (x) { return String(x).padStart(2, '0'); };
+      var h = d.getHours(), ap = h < 12 ? 'ص' : 'م'; h = h % 12 || 12;
       return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) +
-        ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+        ' ' + h + ':' + p(d.getMinutes()) + ' ' + ap;
     }
     function accLabel(a) {
       if (!isObj(a)) return '';
@@ -467,7 +468,9 @@
         if (t.dateReview) warn('date-review', 'حركة محتاجة مراجعة تاريخ', aid, txid, '', txLabel(a, t));
         var no = str(t.no).trim();
         if (t.type === 'inv' && !no) warn('invoice-no-number', 'فاتورة بلا رقم', aid, txid, '', txLabel(a, t));
-        if (no && t.type !== 'open') {
+        /* المرتجعات مستثناة: رقمها رقم الفاتورة، وتكراره على أكثر من
+           مرتجع لنفس الفاتورة طبيعي عند الموردين ومش تنبيه صحة. */
+        if (no && t.type !== 'open' && t.type !== 'ret') {
           var noKey = t.type + '|' + no;
           if (!seenNumber[noKey]) seenNumber[noKey] = { no: no, type: t.type, list: [] };
           if (seenNumber[noKey].list.length === 1) dupNumbers.push(seenNumber[noKey]);
@@ -503,7 +506,7 @@
     if (isObj(db) && db.audit != null && !Array.isArray(db.audit)) {
       block('audit-structure', 'بنية سجل التدقيق غير صالحة');
     }
-    var seenAuditId = {}, auditResolved = {};
+    var seenAuditId = {}, auditResolved = {}, sensitiveNoReason = [];
     (isObj(db) && Array.isArray(db.audit) ? db.audit : []).forEach(function (e) {
       if (isObj(e) && str(e.refId) && str(e.reason).trim()) auditResolved[str(e.refId)] = 1;
     });
@@ -514,11 +517,27 @@
       else if (seenAuditId[id]) warn('audit-duplicate', 'معرّف سجل تدقيق مكرر', e.aid, e.txid, '',
         auditLabel(e, accById) + ' · نفس معرّف سجل ' + seenAuditId[id]);
       else seenAuditId[id] = auditLabel(e, accById);
-      if (e.sensitive && !str(e.reason).trim() && !auditResolved[id]) {
-        warn('audit-sensitive-no-reason', 'عملية حساسة في سجل التدقيق بلا سبب مكتوب', e.aid, e.txid, '',
-          auditLabel(e, accById), { ref: id });
+      /* تقفيل اليوم العادي عملية نظامية يومية، مش عملية حساسة محتاجة سبب؛
+         سجلاته القديمة بلا سبب ما تطلعش تنبيهات. إعادة فتح اليوم تفضل
+         حساسة ومحتاجة سبب مكتوب. */
+      if (e.sensitive && str(e.act).trim() !== 'تقفيل يوم' &&
+          !str(e.reason).trim() && !auditResolved[id]) {
+        sensitiveNoReason.push(e);
       }
     });
+    if (sensitiveNoReason.length) {
+      var examples = sensitiveNoReason.slice(0, 3).map(function (e) {
+        return auditLabel(e, accById);
+      }).join('، و');
+      warn('audit-sensitive-no-reason',
+        'عمليات قديمة محتاجة سبب أو مراجعة مدير',
+        sensitiveNoReason[0].aid, sensitiveNoReason[0].txid, '',
+        'عددها ' + sensitiveNoReason.length + ' عملية اتسجلت من غير سبب مكتوب. ' +
+          'تقفيل اليوم العادي مش داخل فيها. أمثلة: ' + examples +
+          (sensitiveNoReason.length > 3 ? '، وغيرها.' : '.'),
+        { ref: str(sensitiveNoReason[0].id),
+          refs: sensitiveNoReason.map(function (e) { return str(e.id); }) });
+    }
 
     var sync = isObj(opts.sync) ? opts.sync : null;
     if (sync) {
