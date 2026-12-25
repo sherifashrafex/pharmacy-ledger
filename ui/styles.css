@@ -52,7 +52,15 @@ body{
   font-size:15px;line-height:1.6;font-weight:400;
   -webkit-font-smoothing:antialiased;
   transition:background .18s,color .18s;
+  /* كلام الواجهة الأساسي ما يتحددش بالضغط والسحب */
+  -webkit-user-select:none;user-select:none;
 }
+/* خانات الكتابة وبيانات الجداول وكشف الحساب تفضل قابلة للتحديد والنسخ */
+input,textarea,select,[contenteditable="true"],
+.tw td,.tw th,.dbody p,.dbody li,.guide p,.guide li{
+  -webkit-user-select:text;user-select:text;
+}
+.tw td button,.tw th button{-webkit-user-select:none;user-select:none}
 h1,h2,h3,b,strong,th,label,button{font-weight:700}
 h1{font-size:22px;line-height:1.35;margin:0 0 16px;color:var(--ink)}
 h2{font-size:15px;line-height:1.4;margin:0 0 12px}
@@ -987,6 +995,7 @@ body.locked .rail,body.locked .bottomnav{display:none!important}
   .tw table.qtable tbody{display:table-row-group}
   .tw table.qtable tr{display:table-row;padding:0;border:0}
   .tw table.qtable td,.tw table.qtable th{display:table-cell;padding:6px}
+  .tw table.qtable th[hidden],.tw table.qtable td[hidden]{display:none!important}
 }
 
 @media (max-width:700px){
@@ -2816,8 +2825,18 @@ html,body{overflow-x:clip}
     margin-inline:-16px;padding-inline:16px}
   .closePage .card{padding-bottom:84px}
   .qtable{table-layout:fixed;width:100%}
-  .qtable td,.qtable th{min-width:0;overflow-wrap:anywhere}
-  .qtable input{min-width:0;width:100%}
+  .qtable td,.qtable th{min-width:0;max-width:0;overflow-wrap:anywhere;padding:4px 3px}
+  .qtable td{overflow:hidden}
+  .qtable th{font-size:13px;line-height:1.35;white-space:normal}
+  .qtable th:nth-child(1){width:36px;padding-inline:1px}
+  .qtable th:nth-child(2){width:23%}
+  .qtable th:nth-child(3){width:20%}
+  .qtable th:nth-child(4){width:28%}
+  .qtable input,.qtable select{min-width:0!important;max-width:100%;width:100%;box-sizing:border-box;padding-inline:5px;font-size:14px}
+  .qtable select.qpm{font-size:12.5px;padding:0 3px 0 14px}
+  .qtable td:first-child{padding-inline:1px;text-align:center}
+  .qtable td:first-child .num{font-size:13px}
+  .qtable th[hidden],.qtable td[hidden]{display:none!important}
 }
 @media print{
   .tw{overflow:visible}
