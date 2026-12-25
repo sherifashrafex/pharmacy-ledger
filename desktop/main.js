@@ -3,6 +3,7 @@ app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 const path = require('path');
 const fs = require('fs');
+const { execFile, spawn } = require('child_process');
 let win, splash;
 const { splashTheme } = require('./splash-themes');
 function themePath(){return path.join(app.getPath('userData'),'theme.json')}
@@ -10,6 +11,249 @@ function savedTheme(){try{const t=JSON.parse(fs.readFileSync(themePath(),'utf8')
 function resolvedSplash(){const t=savedTheme();const mode=t.mode==='light'||t.mode==='dark'?t.mode:(t.palette?(nativeTheme.shouldUseDarkColors?'dark':'light'):'dark');return splashTheme(t.palette||'violet-gold',mode)}
 ipcMain.handle('theme:save',(e,palette,mode)=>{try{const t=splashTheme(String(palette||''),mode==='light'?'light':'dark');const m=['light','dark','auto'].includes(mode)?mode:'auto';fs.mkdirSync(path.dirname(themePath()),{recursive:true});const tmp=themePath()+'.tmp';fs.writeFileSync(tmp,JSON.stringify({palette:t.id,mode:m}));fs.renameSync(tmp,themePath());return true}catch(x){return false}});
 const ICON = path.join(__dirname, 'icon.png');
+
+// ===== دقة الشاشة المؤقتة والبرنامج في المقدمة (زي اللعبة) =====
+const { createResolutionController } = require('./resolution-controller');
+const { createWindowResolutionState } = require('./window-resolution-state');
+// Carry window bounds/maximized across resolution switches (fix4): without
+// this the maximized window stayed 1024x768 in the corner of the 1920 screen.
+const windowResolutionState = createWindowResolutionState({
+  getWindow: () => win,
+  getDisplay: () => {
+    try { return win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay(); }
+    catch (e) { return screen.getPrimaryDisplay(); }
+  },
+});
+const RESOLUTION_HELPER = path.join(__dirname, 'resolution-helper.ps1');
+function resolutionHelperArgs(action, payload) {
+  payload = payload || {};
+  const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', RESOLUTION_HELPER, '-Action', action];
+  if (payload.device) args.push('-Device', String(payload.device));
+  if (payload.width) args.push('-Width', String(payload.width));
+  if (payload.height) args.push('-Height', String(payload.height));
+  if (payload.refresh) args.push('-Refresh', String(payload.refresh));
+  if (payload.bits) args.push('-Bits', String(payload.bits));
+  return args;
+}
+function resolutionHelperOnce(action, payload) {
+  const args = resolutionHelperArgs(action, payload);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (fn, value) => { if (!settled) { settled = true; clearTimeout(hardTimer); fn(value); } };
+    const child = execFile('powershell.exe', args, { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+      const lines = String(stdout || '').trim().split(/\r?\n/).filter(Boolean);
+      let parsed = null;
+      for (let i = lines.length - 1; i >= 0 && !parsed; i--) {
+        try { parsed = JSON.parse(lines[i]); } catch (e) {}
+      }
+      if (parsed) return finish(resolve, parsed);
+      finish(reject, new Error('مساعد الدقة ما ردش بنتيجة مفهومة' +
+        (String(stderr || '').trim() ? ': ' + String(stderr).trim().slice(0, 300) : '') +
+        '؛ الشاشة فضلت على دقتها الأصلية.'));
+    });
+    // execFile's timeout can wait on stdio held by a PowerShell grandchild
+    // (Add-Type compiler). Bound the IPC reply regardless and kill the helper.
+    const hardTimer = setTimeout(() => {
+      try { child.kill(); } catch (e) {}
+      finish(reject, new Error('مساعد الدقة أخد وقت طويل وما ردش؛ الشاشة فضلت على دقتها الأصلية.'));
+    }, 20000);
+  });
+}
+// CDS_FULLSCREEN modes are owned by the process that set them: Windows
+// restores the original mode automatically when that process exits. The
+// one-shot helper therefore blacked the screen and silently reverted.
+// Keep a holder PowerShell process alive for as long as the mode is applied;
+// it restores on our stdin line, and if Electron dies the pipe closes and
+// it restores by itself. Killing the holder also auto-restores.
+let resolutionHolder = null;
+function startResolutionHolder(payload) {
+  return (async () => {
+    if (resolutionHolder) await stopResolutionHolder();
+    const child = spawn('powershell.exe', resolutionHelperArgs('hold', payload),
+      { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const holder = {
+      child, buffer: '', stderr: '', result: null,
+      intentionalStop: false, firstSettled: false, restoreResolve: null,
+    };
+    resolutionHolder = holder;
+    return await new Promise((resolve, reject) => {
+      const hardTimer = setTimeout(() => {
+        if (holder.firstSettled) return;
+        holder.firstSettled = true;
+        holder.intentionalStop = true;
+        try { child.kill(); } catch (e) {}
+        if (resolutionHolder === holder) resolutionHolder = null;
+        reject(new Error('عملية تثبيت الدقة أخدت وقت طويل وما ردتش؛ الشاشة فضلت على دقتها الأصلية.'));
+      }, 25000);
+      child.stdout.setEncoding('utf8');
+      child.stdout.on('data', (chunk) => {
+        holder.buffer += chunk;
+        let idx;
+        while ((idx = holder.buffer.indexOf('\n')) >= 0) {
+          const line = holder.buffer.slice(0, idx).trim();
+          holder.buffer = holder.buffer.slice(idx + 1);
+          if (!line) continue;
+          let parsed = null;
+          try { parsed = JSON.parse(line); } catch (e) { continue; }
+          if (!holder.firstSettled) {
+            holder.firstSettled = true;
+            holder.result = parsed;
+            clearTimeout(hardTimer);
+            if (!parsed.ok && resolutionHolder === holder) resolutionHolder = null;
+            resolve(parsed);
+          } else if (holder.restoreResolve) {
+            const done = holder.restoreResolve;
+            holder.restoreResolve = null;
+            done(parsed);
+          }
+        }
+      });
+      child.stderr.setEncoding('utf8');
+      child.stderr.on('data', (chunk) => { holder.stderr = (holder.stderr + chunk).slice(-1000); });
+      child.on('error', (err) => {
+        clearTimeout(hardTimer);
+        if (resolutionHolder === holder) resolutionHolder = null;
+        if (!holder.firstSettled) {
+          holder.firstSettled = true;
+          reject(new Error('ما قدرناش نشغّل عملية تثبيت الدقة: ' + String((err && err.message) || err) + '؛ الشاشة فضلت على أصلها.'));
+        } else if (holder.restoreResolve) {
+          const done = holder.restoreResolve; holder.restoreResolve = null;
+          done({ ok: true, holderExited: true });
+        } else if (!holder.intentionalStop) {
+          try { resolution.invalidateApplied('عملية تثبيت الدقة وقفت، فالويندوز رجّع الشاشة لدقتها الأصلية لوحده. اختار الدقة من جديد أو بدّل وارجع عشان نحاول تاني.'); } catch (e) {}
+        }
+      });
+      child.on('exit', () => {
+        clearTimeout(hardTimer);
+        const wasCurrent = resolutionHolder === holder;
+        if (wasCurrent) resolutionHolder = null;
+        if (!holder.firstSettled) {
+          holder.firstSettled = true;
+          reject(new Error('عملية تثبيت الدقة قفلت قبل ما ترد' +
+            (holder.stderr.trim() ? ': ' + holder.stderr.trim().slice(0, 300) : '') +
+            '؛ الشاشة فضلت على دقتها الأصلية.'));
+        } else if (holder.restoreResolve) {
+          const done = holder.restoreResolve; holder.restoreResolve = null;
+          done({ ok: true, holderExited: true });
+        } else if (wasCurrent && holder.result && holder.result.ok && !holder.intentionalStop) {
+          try { resolution.invalidateApplied('عملية تثبيت الدقة وقفت، فالويندوز رجّع الشاشة لدقتها الأصلية لوحده. اختار الدقة من جديد أو بدّل وارجع عشان نحاول تاني.'); } catch (e) {}
+        }
+      });
+    });
+  })();
+}
+function stopResolutionHolder() {
+  const holder = resolutionHolder;
+  if (!holder) return Promise.resolve(null);
+  resolutionHolder = null;
+  holder.intentionalStop = true;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (value) => { if (!settled) { settled = true; clearTimeout(timer); resolve(value); } };
+    const timer = setTimeout(() => {
+      // Killing the holder makes Windows auto-restore the temporary mode.
+      try { holder.child.kill(); } catch (e) {}
+      finish({ ok: true, holderKilled: true });
+    }, 12000);
+    holder.restoreResolve = finish;
+    try {
+      holder.child.stdin.write('restore\n');
+      holder.child.stdin.end();
+    } catch (e) {
+      try { holder.child.kill(); } catch (x) {}
+      finish({ ok: true, holderKilled: true });
+    }
+  });
+}
+async function resolutionHelper(action, payload) {
+  if (action === 'set') return startResolutionHolder(payload);
+  if (action === 'restore' && resolutionHolder) {
+    const stopped = await stopResolutionHolder();
+    if (stopped && stopped.ok) return stopped;
+    return resolutionHelperOnce(action, payload);
+  }
+  return resolutionHelperOnce(action, payload);
+}
+function startResolutionWatchdog(record) {
+  if (process.platform !== 'win32') return null;
+  const child = spawn('powershell.exe', [
+    '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', RESOLUTION_HELPER,
+    '-Action', 'watch', '-WatchPid', String(record.pid), '-RecoveryPath', String(record.recoveryPath)
+  ], { detached: true, stdio: 'ignore', windowsHide: true });
+  child.unref();
+  return child;
+}
+const resolution = createResolutionController({
+  helper: resolutionHelper,
+  recoveryPath: path.join(app.getPath('userData'), 'resolution-recovery.json'),
+  platform: process.platform,
+  pid: process.pid,
+  debounceMs: 120,
+  getDisplay: () => {
+    try {
+      const d = win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay();
+      // displayCount gates the controller's single-screen fallback: it may
+      // only guess the primary adapter when Electron sees exactly one screen.
+      return { ...d, displayCount: screen.getAllDisplays().length };
+    } catch (e) { return screen.getPrimaryDisplay(); }
+  },
+  startWatchdog: startResolutionWatchdog,
+  onBeforeApply: () => windowResolutionState.beforeApply(),
+  onAfterApply: (mode) => windowResolutionState.afterApply(mode),
+  onBeforeRestore: () => windowResolutionState.beforeRestore(),
+  onAfterRestore: (mode) => windowResolutionState.afterRestore(mode),
+  onApplyFailed: () => windowResolutionState.applyFailed(),
+  onStatus: (st) => {
+    try { if (win && !win.isDestroyed()) win.webContents.send('resolution:status', st); } catch (e) {}
+  }
+});
+// دقة الشاشة: تلقائي يعني بلا أي تغيير ويشتغل على دقة الكمبيوتر الطبيعية؛ التغيير لدقة محددة بس.
+function resolutionChoicePath() { return path.join(app.getPath('userData'), 'resolution-choice.json'); }
+let resolutionChoice = 'auto';
+try {
+  const saved = JSON.parse(fs.readFileSync(resolutionChoicePath(), 'utf8')).choice;
+  if (saved === 'auto' || /^\d+x\d+$/.test(String(saved || ''))) resolutionChoice = saved;
+} catch (e) {}
+async function applyResolutionChoice(choice) {
+  resolutionChoice = (choice === 'auto' || /^\d+x\d+$/.test(String(choice || ''))) ? choice : 'auto';
+  try { fs.writeFileSync(resolutionChoicePath(), JSON.stringify({ choice: resolutionChoice })); } catch (e) {}
+  if (win && !win.isDestroyed()) resolution.setFocused(win.isFocused());
+  if (resolutionChoice !== 'auto') {
+    const [width, height] = resolutionChoice.split('x').map(Number);
+    return resolution.setDesired({ width, height });
+  }
+  // تلقائي: ما نطلبش أي دقة أصلًا، ولو كانت دقة محددة مطبقة نرجع الأصلية.
+  return resolution.setDesired(null);
+}
+applyResolutionChoice(resolutionChoice).catch(() => {});
+ipcMain.handle('resolution:getChoice', () => ({ choice: resolutionChoice, status: resolution.status() }));
+ipcMain.handle('resolution:setChoice', async (e, choice) => {
+  try { return await applyResolutionChoice(choice); }
+  catch (err) { return { ...resolution.status(), error: String((err && err.message) || err) }; }
+});
+ipcMain.handle('resolution:listModes', async () => {
+  try { return await resolution.listModes(); }
+  catch (e) { return { ok: false, supported: false, modes: [], error: String((e && e.message) || e) }; }
+});
+ipcMain.handle('resolution:getStatus', () => resolution.status());
+async function withResolutionSuppressed(fn) {
+  await resolution.setSuppressed(true);
+  try { return await fn(); }
+  finally { await resolution.setSuppressed(false); }
+}
+let resolutionCloseStarted = false;
+async function closeAfterResolutionRestore() {
+  if (resolutionCloseStarted) return;
+  resolutionCloseStarted = true;
+  try {
+    await Promise.race([
+      resolution.close(),
+      new Promise(resolve => setTimeout(resolve, 4000))
+    ]);
+  } catch (e) {}
+  if (win && !win.isDestroyed()) win.destroy();
+  app.quit();
+}
 
 function cfgPath() { return path.join(app.getPath('userData'), 'backup-config.json'); }
 function getDir() {
@@ -97,7 +341,7 @@ ipcMain.handle('app:info', () => ({ version: app.getVersion(), os: osLabel() }))
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('backup:info', () => ({ dir: getDir() }));
 ipcMain.handle('backup:choose', async () => {
-  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
+  const r = await withResolutionSuppressed(() => dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }));
   if (r.canceled || !r.filePaths.length) return null;
   try { fs.writeFileSync(cfgPath(), JSON.stringify({ dir: r.filePaths[0] })); } catch (x) { return null; }
   return r.filePaths[0];
@@ -435,7 +679,7 @@ ipcMain.handle('sync:graph', async (e, req) => {
 ipcMain.handle('pdf:save', async (e, name) => {
   try {
     const safe = String(name || 'document').replace(/[\\/:*?"<>|]/g, '-').slice(0, 120);
-    const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), safe + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    const r = await withResolutionSuppressed(() => dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), safe + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] }));
     if (r.canceled || !r.filePath) return { ok: false, canceled: true };
     const buf = await win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true });
     fs.writeFileSync(r.filePath, buf);
@@ -445,9 +689,6 @@ ipcMain.handle('pdf:save', async (e, name) => {
 });
 ipcMain.on('refocus', () => { if (win) { win.blur(); win.focus(); } });
 
-// ===== automatic UI size: base design 1024x768 (content ~1024x700), follows the window/screen it is on, re-evaluated on any change =====
-let manualZoom = null, zT = null;
-// (BKRE, the backup file name pattern, is declared at the top of this file and used by backup:save too.)
 ipcMain.handle('backup:list', () => {
   try { const dir = getDir(); return fs.readdirSync(dir).filter(f => BKRE.test(f)).sort().reverse().map(f => { const st = fs.statSync(path.join(dir, f)); return { name: f, size: st.size }; }); }
   catch (e) { return []; }
@@ -456,33 +697,26 @@ ipcMain.handle('backup:read', (e, name) => {
   if (!BKRE.test(String(name))) return null;
   try { return fs.readFileSync(path.join(getDir(), name), 'utf8'); } catch (x) { return null; }
 });
-function zcfg() { return path.join(app.getPath('userData'), 'zoom-config.json'); }
-// الحجم اليدوي القديم (من الإصدارات السابقة) بيتتجاهل مرة واحدة عشان الحجم التلقائي الجديد يشتغل (v:2)
-try { const zc = JSON.parse(fs.readFileSync(zcfg(), 'utf8')); if (zc.v === 3 && zc.manual >= 0.5 && zc.manual <= 1.5) manualZoom = zc.manual; } catch (e) {}
-// المرجع: 1440x820 = 100%. التكبير التلقائي مابيكبّرش أبدًا فوق 100%، وبيصغّر شوية (لحد 75%) على الشاشات الصغيرة زي 1366x768.
-const AUTO_REF_W = 1600, AUTO_REF_H = 900, AUTO_MIN = 0.7, AUTO_MAX = 0.9;
-function autoFactor() {
-  if (!win || win.isDestroyed()) return 1;
-  const [w, h] = win.getContentSize();
-  // Never magnify: Windows already scales everything, and on a 1366x768 screen extra zoom
-  // only pushes content off the screen. Shrink a little when the window is small instead.
-  const f = Math.min(w / AUTO_REF_W, h / AUTO_REF_H);
-  return Math.round(Math.max(AUTO_MIN, Math.min(AUTO_MAX, f)) * 20) / 20;
-}
-function currentFactor() { return manualZoom || autoFactor(); }
+// ===== عرض يدوي بس: عامل محفوظ على الجهاز، من غير حجم تلقائي أو اختيارات جاهزة =====
+let manualZoom = 1;
+function zoomCfgPath() { return path.join(app.getPath('userData'), 'zoom-config.json'); }
+try {
+  const zc = JSON.parse(fs.readFileSync(zoomCfgPath(), 'utf8'));
+  if (zc.v === 4 && zc.manual >= 0.5 && zc.manual <= 1.5) manualZoom = Math.round(zc.manual * 20) / 20;
+} catch (e) {}
 function applyZoom() {
   if (!win || win.isDestroyed()) return;
-  const f = currentFactor(), wc = win.webContents;
-  if (Math.abs(wc.getZoomFactor() - f) > 0.001) wc.setZoomFactor(f);
-  wc.send('zoom:changed', { factor: f, auto: manualZoom === null });
+  const wc = win.webContents;
+  if (Math.abs(wc.getZoomFactor() - manualZoom) > 0.001) wc.setZoomFactor(manualZoom);
 }
-function schedZoom() { clearTimeout(zT); zT = setTimeout(applyZoom, 100); }
-ipcMain.handle('zoom:get', () => ({ factor: currentFactor(), auto: manualZoom === null }));
+ipcMain.handle('zoom:get', () => ({ factor: manualZoom }));
 ipcMain.handle('zoom:set', (e, f) => {
-  manualZoom = (typeof f === 'number' && f >= 0.5 && f <= 1.5) ? f : null;
-  try { fs.writeFileSync(zcfg(), JSON.stringify({ manual: manualZoom, v: 3 })); } catch (x) {}
+  if (typeof f === 'number' && f >= 0.5 && f <= 1.5) {
+    manualZoom = Math.round(f * 20) / 20;
+    try { fs.writeFileSync(zoomCfgPath(), JSON.stringify({ manual: manualZoom, v: 4 })); } catch (x) {}
+  }
   applyZoom();
-  return { factor: currentFactor(), auto: manualZoom === null };
+  return { factor: manualZoom };
 });
 
 let splashAt = 0;
@@ -532,15 +766,27 @@ function createWindow() {
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/wa\.me\/\d+/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (ev, url) => { if (!url.startsWith('file:')) ev.preventDefault(); });
-  win.on('resized', () => { if (!win.isMaximized() && !win.isFullScreen()) userSized = true; });
+  win.on('focus', () => { windowResolutionState.onWindowShown(); applyZoom(); resolution.setFocused(true); });
+  win.on('blur', () => { resolution.setFocused(false); });
+  win.on('minimize', () => { resolution.setFocused(false); });
+  win.on('hide', () => { resolution.setFocused(false); });
+  win.on('restore', () => { windowResolutionState.onWindowShown(); if (win.isFocused()) resolution.setFocused(true); });
+  win.on('show', () => { windowResolutionState.onWindowShown(); if (win.isFocused()) resolution.setFocused(true); });
+  win.on('move', () => { resolution.reconcile(); });
+  win.on('close', (ev) => {
+    if (!resolutionCloseStarted) { ev.preventDefault(); closeAfterResolutionRestore(); }
+  });
+  win.on('resized', () => { if (!windowResolutionState.isAdjusting() && !win.isMaximized() && !win.isFullScreen()) userSized = true; });
   win.on('unmaximize', () => {
+    if (windowResolutionState.isAdjusting()) return;
+    if (windowResolutionState.handleUnmaximize()) return;
+    if (resolution.status().applied) return;
     if (userSized) return;
     try { win.setBounds(normalBounds(screen.getDisplayMatching(win.getBounds()).workArea)); } catch (e) {}
   });
   win.webContents.setVisualZoomLevelLimits(1, 1);
   win.webContents.on('dom-ready', applyZoom);
-  ['resize', 'move', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach(ev => win.on(ev, schedZoom));
-  ['display-metrics-changed', 'display-added', 'display-removed'].forEach(ev => screen.on(ev, schedZoom));
+  ['display-metrics-changed', 'display-added', 'display-removed'].forEach(ev => screen.on(ev, () => { windowResolutionState.onDisplayMetricsChanged(); applyZoom(); resolution.reconcile(); }));
   win.maximize();
   win.once('ready-to-show', () => showMain(false));
   win.webContents.once('did-finish-load', () => setTimeout(() => showMain(false), 1500));
@@ -552,6 +798,15 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', () => { if (win) { if (!mainShown) showMain(true); if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
-  app.whenReady().then(createWindow);
+  app.whenReady().then(async () => {
+    try { await resolution.recoverOnStartup(); } catch (e) {}
+    createWindow();
+  });
 }
+app.on('before-quit', (ev) => {
+  if (!resolutionCloseStarted && win && !win.isDestroyed()) {
+    ev.preventDefault();
+    closeAfterResolutionRestore();
+  }
+});
 app.on('window-all-closed', () => app.quit());

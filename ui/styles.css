@@ -453,8 +453,6 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 #setPanel button{width:100%;margin-bottom:6px}
 #setPanel .row button{flex:1;margin:0}
 #setPanel input,#setPanel select{margin-bottom:6px}
-#setPanel .zg{justify-content:space-between;width:100%}
-#setPanel .zg button{width:auto;flex:1;margin:0}
 .stabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 #setPanel .stabs button{
   width:auto;flex:1 1 auto;padding:6px 7px;margin:0;font-size:12px;font-weight:700;white-space:nowrap;
@@ -464,9 +462,6 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 #setPanel .stabs button.on{background:var(--gl);color:var(--g);border-color:color-mix(in srgb,var(--g) 26%,transparent)}
 .spg{display:none}
 .spg.on{display:block}
-.zg{display:flex;align-items:center;gap:6px}
-.zg button{padding:6px 10px}
-.zg b{min-width:52px;text-align:center;font-size:13.5px;color:var(--ink)}
 #setPanel .seg button{width:auto;margin:0}
 #setPanel .seg button svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;margin-inline-end:5px;vertical-align:-3px}
 
@@ -3213,8 +3208,8 @@ html,body{overflow-x:clip}
 .mode-seg button{padding-inline:10px}
 @media screen and (max-width:700px){
   .mode-seg button{font-size:13.5px;padding-inline:8px}
-  #alPanel{width:calc((100vw - 24px)/var(--zoom,1));max-width:calc((100vw - 24px)/var(--zoom,1))}
-  .dbox{max-width:calc((100vw - 24px)/var(--zoom,1))}
+  #alPanel{width:calc(100vw - 24px);max-width:calc(100vw - 24px)}
+  .dbox{max-width:calc(100vw - 24px)}
 }
 @media screen and (max-width:700px){.mode-seg button svg{display:none}}
 .empty{padding:12px 14px}
@@ -3568,26 +3563,10 @@ body.railmini #railAva .uava{width:38px;height:38px}
 .prRows th:nth-child(1){width:7%}.prRows th:nth-child(2){width:34%}.prRows th:nth-child(3){width:18%}.prRows th:nth-child(4){width:18%}.prRows th:nth-child(5){width:23%}
 
 /* ===== v2.0.0: حجم لكل مستخدم + كثافة + موبايل Reno6 ===== */
-.zpresets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-block:4px 8px}
-.zpreset{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px 6px;line-height:1.35}
-.zpreset small{color:var(--mute);font-size:11.5px}
-.zpreset.on{background:var(--pri);color:#fff;border-color:var(--pri)}
-.zpreset.on small{color:#fff;opacity:.88}
-.zpreview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px dashed var(--line2);border-radius:14px;padding:10px 14px;margin-block:8px;background:var(--soft)}
-.zpreview span{color:var(--mute);font-size:12px}.zpreview strong{font-size:20px}
-.railsize{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:8px 10px;border-radius:12px}
-.railsize svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
-.railsize:hover,.railsize:focus-visible{background:rgba(255,255,255,.12);outline:2px solid var(--gold);outline-offset:-2px}
-body.railmini .railsize{justify-content:center}body.railmini .railsize span{display:none}
 .homeAttention{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;margin-top:16px;padding:14px 18px;border:1px solid var(--line2);border-radius:18px;background:var(--card);box-shadow:var(--shadow)}
 .homeCompact .hcard{min-height:96px;padding:14px 16px}.homeCompact .hcard.hero,.homeCompact .hcard.r,.homeCompact .hcard.wide{min-height:118px}.homeCompact .hcard.day{min-height:92px}
 .dheadBtn{min-height:40px;padding-inline:12px}
 .zeroMonths td{text-align:center;color:var(--mute)}
-body.density-compact .card{padding-block:14px}
-body.density-compact .tw td{padding-block:6px}body.density-compact .tw th{padding-block:7px}
-body.density-compact .drow{padding-block:6px}body.density-compact .settings-card{padding:13px 16px}
-body.density-compact .set-row{padding-block:9px}body.density-compact .stat{padding-block:12px}
-body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,body.density-compact .hcard.r,body.density-compact .hcard.wide{min-height:126px}
 @media screen and (min-width:1101px){
  body{padding-inline-start:236px}.rail{width:236px}#dlg{padding-inline-start:calc(236px + 16px)}
  body.railmini{padding-inline-start:86px}body.railmini .rail{width:86px}body.railmini #dlg{padding-inline-start:calc(86px + 16px)} #setPanel{left:calc(236px + (100vw - 236px)/2);width:min(1020px,calc(100vw - 236px - 40px))}
@@ -3596,8 +3575,6 @@ body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,bo
  .fcRows th:nth-child(1){width:24%}.fcRows th:nth-child(2){width:20%}
 }
 @media screen and (max-width:700px){
- .zpresets{grid-template-columns:repeat(2,minmax(0,1fr))}.zpreset:last-child{grid-column:1/-1}
- .zpreview{gap:8px}.homeAttention{padding:12px 14px}
  /* OPPO Reno6: عرض CSS حوالي 360، خط مقروء ولمس 44px */
  .page{padding-inline:10px}.card{padding:13px}
  .qacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%}
@@ -3637,7 +3614,6 @@ body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,bo
  body.railmini{padding-inline-start:86px}body.railmini .rail{width:86px}body.railmini #dlg{padding-inline-start:calc(86px + 16px)}
  body.railmini #setPanel{left:calc(86px + (100vw - 86px)/2);width:min(1020px,calc(100vw - 86px - 40px))}
 }
-.zpreset.on{background:var(--grad-btn);border-color:transparent}
 .palette-card{padding:8px}.pm-btn{padding-inline:6px;font-size:11px;max-width:100%}
 .closeChecksBar{align-items:start}.closeCheck{min-height:0}
 .palette-mini .pm-body{grid-template-columns:30px minmax(0,1fr);gap:6px;padding:7px}
@@ -3648,10 +3624,10 @@ body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,bo
 .palette-mini .pm-btn{padding:3px 5px;font-size:10.5px}
 @media screen and (max-width:700px){.htool .mode-seg{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr)}.htool .mode-thumb{width:calc(41% - 4px)}.htool .mode-seg[data-active=f] .mode-thumb{transform:translateX(-144%)}}
 @media screen and (min-width:701px){.dayRows.noNote th:nth-child(1){width:18%}.dayRows.noNote th:nth-child(2){width:34%}.dayRows.noNote th:nth-child(3){width:22%}.dayRows.noNote th:nth-child(4){width:26%}}
-.homeGrid,.stats,.closeStats,.homeExtra,.ins,.closeChecksBar{gap:calc(16px / var(--zoom,1))}
-#main .tw,#main .dcard,#main .chartCard{margin-top:calc(6px / var(--zoom,1))}
-#main .tw,#main .dcard,#main .chartCard,.homeExtra{margin-top:calc(14px / var(--zoom,1))}
-.closeDebt,.closeChecksBar{margin-top:calc(14px / var(--zoom,1))}
+.homeGrid,.stats,.closeStats,.homeExtra,.ins,.closeChecksBar{gap:16px}
+#main .tw,#main .dcard,#main .chartCard{margin-top:6px}
+#main .tw,#main .dcard,#main .chartCard,.homeExtra{margin-top:14px}
+.closeDebt,.closeChecksBar{margin-top:14px}
 
 /* ===== v2.0.1: إصلاح صور كمبيوتر 55% وموبايل Reno6 ===== */
 @media screen{
@@ -3766,7 +3742,7 @@ body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,bo
 @media screen{
  button,td,th,.stat,.hcard,.closeStat,.reportNote,.tw td *,.tw th *{
   overflow-wrap:normal!important;word-break:normal!important;hyphens:none!important}
- .homeGrid,.stats,.closeStats,.homeExtra,.ins,.closeChecksBar{gap:calc(16px / var(--zoom,1))!important}
+ .homeGrid,.stats,.closeStats,.homeExtra,.ins,.closeChecksBar{gap:16px!important}
 }
 @media screen and (max-width:700px){
  .stats,.closeStats,.homeGrid{gap:14px!important}
@@ -3948,3 +3924,51 @@ body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,bo
  .entryHead small{display:block;margin-top:2px}
 }
 .accActs[hidden]{display:none!important}
+
+/* ===== عرض يدوي + كثافة (تجريبية الدقة) ===== */
+.zg{display:flex;align-items:center;gap:6px}
+.zg button{padding:6px 10px;min-width:44px;min-height:44px}
+.zg b{min-width:58px;text-align:center;font-size:14px;color:var(--ink)}
+#setPanel .zg{justify-content:space-between;width:100%}
+#setPanel .zg button{width:auto;flex:1;margin:0}
+body.density-compact .card{padding-block:14px}
+body.density-compact .tw td{padding-block:6px}body.density-compact .tw th{padding-block:7px}
+body.density-compact .drow{padding-block:6px}body.density-compact .settings-card{padding:13px 16px}
+body.density-compact .set-row{padding-block:9px}body.density-compact .stat{padding-block:12px}
+body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,body.density-compact .hcard.r,body.density-compact .hcard.wide{min-height:126px}
+
+/* ===== تنسيق 1920×1080: محتوى متوازن لا كروت ممدودة فاضية ===== */
+@media screen and (min-width:1600px){
+ .page{max-width:1420px}
+ .app{padding:24px 32px}
+ .hcard{min-height:96px;padding:16px 20px;justify-content:space-between}
+ .hcard.hero,.hcard.r,.hcard.wide{min-height:118px}
+ .hcard.day{min-height:88px}
+ .hcard b{font-size:30px}.hcard.hero b{font-size:42px}
+ .homeCompact{max-width:1280px}
+ .homeCompact .hcard{min-height:104px}
+ .homeCompact .hcard.hero,.homeCompact .hcard.r,.homeCompact .hcard.wide{min-height:132px}
+ .homeCompact .hcard.day{min-height:100px}
+ .homeAttention{padding:16px 20px;font-size:15px}
+ .homeExtra .drow{padding-block:7px}
+ .stat{min-height:88px;padding:14px 18px;justify-content:space-between}
+ .stat.main{min-height:104px}
+ .closeStat{min-height:82px}
+ .dayTools,.prTools,.closeTools{width:100%;justify-content:space-between}
+ .dayTools .f,.prTools .f,.closeTools .f{flex:0 1 240px}
+ .htool{max-width:none;width:100%}
+ .fchips{width:auto;max-width:780px}
+ .tw.compact2{max-width:1180px}
+ .accountTools{width:100%;justify-content:space-between}
+ .chartCard{max-width:none;width:100%}
+ .mc{height:190px}.mc .bars i{max-width:34px}
+ .tw td{padding-block:7px}.tw th{padding-block:9px}
+ #entry{padding:18px 20px}
+ .accActs{width:100%}.accActs button{flex:1 1 0}
+ #setPanel{width:min(1080px,calc(100vw - 248px - 48px))}
+ body.railmini #setPanel{width:min(1080px,calc(100vw - 86px - 48px))}
+ .settings-card{max-width:940px}
+}
+@media screen and (min-width:1600px){
+ .page.homeCompact{min-height:calc(100vh - 190px);justify-content:center}
+}

@@ -23,7 +23,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تعديل فقط',salt:'y',hash:'h2',perms:{edit:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify(%SESSION%));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.3');
+ localStorage.setItem('ledger-seen-ver','2.0.4');
  window.__EMP=%EMP%;
  window.__PHARMACY_TEST__=1;
 })();

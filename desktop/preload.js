@@ -23,8 +23,14 @@ contextBridge.exposeInMainWorld('pharmacyPDF', {
 });
 contextBridge.exposeInMainWorld('pharmacyZoom', {
   get: () => ipcRenderer.invoke('zoom:get'),
-  set: (f) => ipcRenderer.invoke('zoom:set', f),
-  onChange: (cb) => ipcRenderer.on('zoom:changed', (e, d) => cb(d))
+  set: (f) => ipcRenderer.invoke('zoom:set', f)
+});
+contextBridge.exposeInMainWorld('pharmacyResolution', {
+  getChoice: () => ipcRenderer.invoke('resolution:getChoice'),
+  setChoice: (choice) => ipcRenderer.invoke('resolution:setChoice', choice),
+  listModes: () => ipcRenderer.invoke('resolution:listModes'),
+  getStatus: () => ipcRenderer.invoke('resolution:getStatus'),
+  onStatus: (cb) => ipcRenderer.on('resolution:status', (e, d) => cb(d))
 });
 
 // OneDrive sync (v6): sign-in and every Graph call happen in the main process.

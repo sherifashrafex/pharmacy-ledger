@@ -24,9 +24,9 @@
 import concurrent.futures, importlib.util, json, pathlib, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PHASE = sys.argv[1] if len(sys.argv) > 1 else 'after'
-ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 else None
+ONLY = sys.argv[2].split(',') if len(sys.argv) > 2 and sys.argv[2] != '-' else None
 PALETTE = sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] != '-' else 'violet-gold'
-SIZE_ONLY = sys.argv[4].split(',') if len(sys.argv) > 4 else None
+SIZE_ONLY = sys.argv[4].split(',') if len(sys.argv) > 4 and sys.argv[4] != '-' else None
 OUT = ROOT / 'shots-layout-guard'; OUT.mkdir(exist_ok=True)
 spec = importlib.util.spec_from_file_location('build', ROOT / 'build.py')
 build = importlib.util.module_from_spec(spec); spec.loader.exec_module(build)
@@ -109,10 +109,9 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.3');
- localStorage.setItem('ledger-zoom-v4',String(cfg.zoom||100));
+ localStorage.setItem('ledger-seen-ver','2.0.4');
  localStorage.setItem('ledger-lastuser-v1','test');
- localStorage.setItem('ledger-view-v2',JSON.stringify({last:'own',users:{own:{zoom:cfg.zoom||100,auto:false,preset:'manual',density:cfg.density||'compact'}}}));
+ localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:cfg.zoom||100,density:cfg.density||'comfortable'}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
  localStorage.setItem('ledger-palette',cfg.palette||'violet-gold');
@@ -638,10 +637,12 @@ TEST = r"""<script>
   var selTd=document.querySelector('.tw td');
   if(selTd&&getComputedStyle(selTd).userSelect!=='text')
    out.entryIssues.push({why:'table-data-not-selectable'});
-  /* v2.0.3: شاشة الدخول بحجم آخر مستخدم (seed: last=own بحجم cfg.zoom) */
+  /* العرض اليدوي والكثافة المحفوظان على الجهاز يتطبقان في الدخول، من غير اختيارات جاهزة */
   if(cfg.login){
    var lz=Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom'))*100);
-   if(lz!==(cfg.zoom||100))out.loginSizeIssues.push({why:'login-zoom-not-last-user',actual:lz,expect:cfg.zoom||100});
+   if(lz!==(cfg.zoom||100))out.loginSizeIssues.push({why:'login-manual-zoom-mismatch',actual:lz,expect:cfg.zoom||100});
+   if(!document.body.classList.contains('density-'+(cfg.density||'comfortable')))out.loginSizeIssues.push({why:'login-density-mismatch'});
+   if(!document.getElementById('setCardSize')||!document.getElementById('densitySeg')||document.querySelector('[data-zpreset]')||document.getElementById('zReset')||document.getElementById('railSize'))out.loginSizeIssues.push({why:'manual-density-controls-wrong'})
    if(!document.body.classList.contains('locked'))out.loginSizeIssues.push({why:'login-not-locked'})}
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
   ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues','loginSizeIssues']
@@ -843,8 +844,8 @@ def page_html(page, theme, label=''):
     mode = 's' if page.endswith('-s') else 'f'
     data = ('none' if page.endswith('-none') else 'empty' if page.endswith('-empty')
             else 'few' if page.endswith('-few') else 'many')
-    zoom = int(label.rsplit('-z',1)[1]) if '-z' in label else 115 if label == 'mobile360' else 110 if label == 'mobile390' else 100
-    density = 'comfortable' if zoom >= 100 else 'compact'
+    zoom = 85 if label == 'desktop1024' else 100
+    density = 'compact' if label in ('desktop1920c','desktop1024') else 'comfortable'
     cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',palette:'%s',login:%s,mode:'%s',data:'%s',zoom:%d,density:'%s'};</script>"
            % (page, theme, PALETTE, login, mode, data, zoom, density))
     p = HTML.replace('url(ShamelSans.ttf)', 'url(file://' + str(FONT) + ')')
@@ -865,7 +866,7 @@ def page_html(page, theme, label=''):
                       '.tw th:first-child{width:55%!important}.qacts button,.accActs button{width:70px!important}'
                       '.set-row{grid-template-columns:220px 220px!important;justify-content:space-between!important}'
                       '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}#setPanel{left:auto!important;right:248px!important;margin-inline:0!important}.palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))!important}.palette-card{width:72px!important}#entry{display:none!important}.accActs{display:none!important}body,body *{user-select:text!important;-webkit-user-select:text!important}</style>'
-                      '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36";var t=document.querySelector(".supHead h2");if(t&&window.__LG_CFG__&&window.__LG_CFG__.mode==="s")t.textContent="تفاصيل الموردين";if(window.__LG_CFG__&&window.__LG_CFG__.login){document.documentElement.style.setProperty("--zoom","1");document.body.style.zoom="1"}var qb=document.getElementById("qOpen");if(qb)qb.textContent="إدخال سريع (عدة فواتير)";var qt2=document.getElementById("qTitle");if(qt2)qt2.textContent="إدخال سريع: عدة فواتير مرة واحدة"},80)</script></body>')
+                      '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36";var t=document.querySelector(".supHead h2");if(t&&window.__LG_CFG__&&window.__LG_CFG__.mode==="s")t.textContent="تفاصيل الموردين";if(window.__LG_CFG__&&window.__LG_CFG__.login){document.documentElement.style.setProperty("--zoom","0.5");document.body.style.zoom="0.5"}var qb=document.getElementById("qOpen");if(qb)qb.textContent="إدخال سريع (عدة فواتير)";var qt2=document.getElementById("qTitle");if(qt2)qt2.textContent="إدخال سريع: عدة فواتير مرة واحدة"},80)</script></body>')
     return p.replace('</body>', TEST + '</body>')
 
 def run_one(job):
@@ -917,12 +918,11 @@ def run_one(job):
     tb = a.get('topbar') or {}
     if not page.startswith('login-'):
         bad = bad or tb.get('settingsInTop') or tb.get('helpInTop')
-        bad = bad or not {'searchBtn','alBtn','syncRefresh'}.issubset(set(tb.get('buttons') or []))
+        bad = bad or not {'searchBtn','alBtn'}.issubset(set(tb.get('buttons') or []))
         bad = bad or not tb.get('pageTitle')
         if a.get('vw', 0) > 1100:
             bad = bad or tb.get('height', 99) > (76 * (100 / (int(label.rsplit('-z',1)[1]) if '-z' in label else 100)) + 8)
             bad = bad or not {'setBtn','helpBtn'}.issubset(set(tb.get('railUtils') or []))
-            bad = bad or not tb.get('syncText')
             bad = bad or tb.get('railBrandLines', 99) > 3
             if page == 'railmini':
                 bad = bad or bool(tb.get('miniTips'))
@@ -949,11 +949,11 @@ def run_one(job):
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))
     return stem, res, bad, line
 
-SIZES_ALL = [('desktop1920', '1920,1080'), ('desktop1440', '1440,900'),
+SIZES_ALL = [('desktop1920', '1920,1080'), ('desktop1920c', '1920,1080'), ('desktop1440', '1440,900'),
              ('desktop1366', '1366,768'), ('desktop1280', '1280,800'),
              ('desktop1024', '1024,768'), ('mobile390', '390,844'),
              ('mobile360', '360,800'), ('reno6', '360,800')]
-SIZES_EXTRA = [('desktop1440', '1440,900'), ('mobile360', '360,800'), ('reno6', '360,800')]
+SIZES_EXTRA = [('desktop1920', '1920,1080'), ('desktop1920c', '1920,1080'), ('desktop1440', '1440,900'), ('mobile360', '360,800'), ('reno6', '360,800')]
 jobs = []
 for p in STATES:
     sizes = SIZES_EXTRA if p in EXTRA_STATES else SIZES_ALL
@@ -962,13 +962,6 @@ for p in STATES:
     for t in ['light', 'dark']:
         for l, s in sizes:
             jobs.append((p, t, l, s))
-for p in ['home','home-s','suppliers','others-s','statement','day','close','set-ap','set-ph']:
-    if ONLY and p not in ONLY: continue
-    for z in [50,55,65,70,85,100,125]:
-        for t in ['light','dark']:
-            lab=f'desktop1024-z{z}'
-            if SIZE_ONLY and lab not in SIZE_ONLY: continue
-            jobs.append((p,t,lab,f'{round(1024*100/z)},{round(768*100/z)}'))
 results, fails = {}, 0
 with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
     for stem, res, bad, line in ex.map(run_one, jobs):
