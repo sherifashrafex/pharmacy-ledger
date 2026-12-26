@@ -109,7 +109,7 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.5');
+ localStorage.setItem('ledger-seen-ver','2.0.10');
  localStorage.setItem('ledger-lastuser-v1','test');
  localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:cfg.zoom||100}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
@@ -160,7 +160,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[],modalIssues:[],paletteIssues:[],entryIssues:[],loginSizeIssues:[],themeIssues:[],chipIssues:[],closeBarIssues:[],movesIssues:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[],modalIssues:[],paletteIssues:[],entryIssues:[],loginSizeIssues:[],themeIssues:[],chipIssues:[],closeBarIssues:[],movesIssues:[],fieldRowIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -604,10 +604,53 @@ TEST = r"""<script>
     ['fDate','fAmt','fNote','saveAll'].forEach(function(id){
      var el=document.getElementById(id);if(!el||!vis(el))out.entryIssues.push({why:'entry-field-hidden',id:id})});
     var fNoEl=document.getElementById('fNo');
-    if(actT0==='inv'&&(!fNoEl||!vis(fNoEl)))out.entryIssues.push({why:'entry-invoice-no-hidden'});
-    if((actT0==='ret'||actT0==='pay')&&fNoEl&&vis(fNoEl))out.entryIssues.push({why:'entry-no-field-shown',type:actT0});
+    if((actT0==='inv'||actT0==='ret')&&(!fNoEl||!vis(fNoEl)))out.entryIssues.push({why:'entry-invoice-no-hidden',type:actT0});
+    if(actT0==='pay'&&fNoEl&&vis(fNoEl))out.entryIssues.push({why:'entry-no-field-shown',type:actT0});
+    var fAmtEl=document.getElementById('fAmt');
+    if((actT0==='inv'||actT0==='ret')&&fNoEl&&fAmtEl&&vis(fNoEl)){
+     var nr=fNoEl.getBoundingClientRect(),ar=fAmtEl.getBoundingClientRect();
+     /* رقم الفاتورة قبل المبلغ: يمينه في نفس الصف، أو فوقه لو الصف اتقسم */
+     if(!(nr.top<ar.top-4||(Math.abs(nr.top-ar.top)<=4&&nr.right>ar.right)))
+      out.entryIssues.push({why:'entry-no-not-before-amount',type:actT0}) }
     var fNoteL=document.getElementById('fNoteL');
     if(actT0==='ret'&&(!fNoteL||fNoteL.textContent.indexOf('إجبارية')===-1))out.entryIssues.push({why:'entry-ret-note-not-required-label'})}}
+  /* صف خانات سايب فراغ كبير: بعد حذف خانة لازم الباقي يتوزع على عرض الصف كله.
+     بنجمع الخانات الظاهرة حسب صفها، وأي فراغ في آخر الصف (شمال في RTL)
+     أو بين الخانات أكبر من فجوة الشبكة الطبيعية بكتير يبقى عيب. */
+  $$('.qtg,#entry .erow').filter(vis).forEach(function(row){
+   var cr=row.getBoundingClientRect();if(cr.width<80)return;
+   var kids=[].slice.call(row.children).filter(vis);if(!kids.length)return;
+   var rows={};
+   kids.forEach(function(k){var r=k.getBoundingClientRect();
+    var key=Math.round(r.top/6)*6;(rows[key]=rows[key]||[]).push(r)});
+   Object.keys(rows).forEach(function(key){
+    var rs=rows[key].sort(function(a,b){return a.left-b.left});
+    var endGap=rs[0].left-cr.left;
+    var maxGap=endGap;
+    for(var i=1;i<rs.length;i++)maxGap=Math.max(maxGap,rs[i].left-rs[i-1].right);
+    if(maxGap>Math.max(36*zf,cr.width*0.12))
+     out.fieldRowIssues.push({why:'field-row-empty-gap',row:label(row),
+      gap:Math.round(maxGap),rowW:Math.round(cr.width),kids:rs.length,
+      kidW:rs.map(function(r){return Math.round(r.width)})})})});
+  /* جدول كشف الحساب: عمود ملاحظة أو أعمدة فاضية واسعة تسيب فراغ في النص */
+  if(innerWidth>700)$$('.statementTable,.listRows').filter(vis).forEach(function(tb){
+   var tr=tb.getBoundingClientRect();if(tr.width<300)return;
+   var ths=$$('thead th',tb).filter(vis);
+   ths.forEach(function(th,i){var w=th.getBoundingClientRect().width;
+    if(w>tr.width*0.45)out.fieldRowIssues.push({why:'statement-column-too-wide',col:i,
+     colW:Math.round(w),tableW:Math.round(tr.width)})})});
+  /* توحيد الأزرار: أزرار الشغل 48px وأزرار الصفوف 44px في كل صفحة */
+  $$('button').filter(vis).forEach(function(btn){
+   if(btn.closest('.hcard,.stat,#lock')||btn.classList.contains('hcard')||
+      btn.classList.contains('ib')||btn.classList.contains('bbtn')||
+      btn.classList.contains('fab')||btn.classList.contains('railbtn')||
+      btn.classList.contains('railout')||btn.classList.contains('act'))return;
+   if(document.querySelector('.dbox')&&!btn.closest('.dbox'))return;
+   var h=btn.getBoundingClientRect().height;
+   var want=(btn.closest('td')?44:48)*zf;
+   if(h>want*1.8)
+    out.fieldRowIssues.push({why:'button-height-not-unified',btn:label(btn),
+     h:Math.round(h),want:want})});
   /* v2.0.3: الإدخال السريع حسب نوع كارت الإضافة */
   var qBtn=document.getElementById('qOpen'),qNames={inv:'عدة فواتير',ret:'عدة مرتجعات',pay:'عدة دفعات'},
       qNoNames={inv:'رقم الفاتورة'};
@@ -622,10 +665,13 @@ TEST = r"""<script>
     if(!qT||qT.value!==actT)out.entryIssues.push({why:'quick-type-mismatch',q:qT?qT.value:null,act:actT});
     if(!qTitle||qTitle.textContent.indexOf(qNames[actT])===-1)
      out.entryIssues.push({why:'quick-title-mismatch',title:qTitle?qTitle.textContent:null});
-    if(actT==='inv'&&(!qNoL||qNoL.hidden||qNoL.textContent!==qNoNames[actT]))
+    if(actT!=='pay'&&(!qNoL||qNoL.hidden||qNoL.textContent!=='رقم الفاتورة'))
      out.entryIssues.push({why:'quick-no-label-mismatch',label:qNoL?qNoL.textContent:null});
-    if(actT!=='inv'&&qNoL&&!qNoL.hidden)
+    if(actT==='pay'&&qNoL&&!qNoL.hidden)
      out.entryIssues.push({why:'quick-no-column-shown',type:actT});
+    var qn0=document.querySelector('#qb .qn'),qa0=document.querySelector('#qb .qa');
+    if(actT!=='pay'&&qn0&&qa0&&vis(qn0)&&qn0.getBoundingClientRect().right<=qa0.getBoundingClientRect().right)
+     out.entryIssues.push({why:'quick-no-not-before-amount',type:actT});
     var qNoteL=document.getElementById('qNoteL');
     if(actT==='ret'&&(!qNoteL||qNoteL.textContent.indexOf('إجبارية')===-1))
      out.entryIssues.push({why:'quick-ret-note-not-required-label'});
@@ -717,7 +763,7 @@ TEST = r"""<script>
    rootEl.setAttribute('data-palette',origPalette);
    if(origTheme)rootEl.setAttribute('data-theme',origTheme);else rootEl.removeAttribute('data-theme')}
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues','loginSizeIssues','themeIssues','chipIssues','closeBarIssues','movesIssues']
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues','loginSizeIssues','themeIssues','chipIssues','closeBarIssues','movesIssues','fieldRowIssues']
    .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
 
   return out}
@@ -746,14 +792,14 @@ TEST = r"""<script>
   else if(p==='others')await goAcc('ot');
   else if(p==='statement')await openAccount('st');
   else if(p==='monthly')await openAccount('mo');
-  else if(p==='entry'||p==='entry-other'||p==='quick'||p==='quick-ret'||p==='quick-pay'||p==='arrears'||p==='account-dialog'){
-   await openAccount('st',p==='entry-other'?'ot':'co',p==='entry-other'?'a10':'a0');
-   if(p==='entry'||p==='entry-other'||p.indexOf('quick')===0){await wait(250);
+  else if(p==='entry'||p==='entry-other'||p==='entry-pay'||p==='entry-ret'||p==='entry-other-ret'||p==='quick'||p==='quick-ret'||p==='quick-pay'||p==='arrears'||p==='account-dialog'){
+   await openAccount('st',p.indexOf('entry-other')===0?'ot':'co',p.indexOf('entry-other')===0?'a10':'a0');
+   if(p.indexOf('entry')===0||p.indexOf('quick')===0){await wait(250);
     if(p.indexOf('quick')===0){
      if(p!=='quick'){click(document.querySelector('[data-entrytype="'+p.slice(6)+'"]'));await wait(350)}
      click(document.getElementById('qOpen'));await wait(450);
      var q=document.getElementById('quick');if(q)q.scrollIntoView({block:'start'})}
-    else{var en=document.getElementById('entry');if(en)en.scrollIntoView({block:'start'})}}
+    else{if(p==='entry-pay'||p==='entry-ret'||p==='entry-other-ret'){click(document.querySelector('[data-entrytype="'+p.slice(-3)+'"]'));await wait(350)}var en=document.getElementById('entry');if(en)en.scrollIntoView({block:'start'})}}
    else if(p==='arrears'){click(document.querySelector('[data-ar-toggle]'));await wait(450);
     var ar=document.getElementById('arrearsDetails');if(ar)ar.scrollIntoView({block:'start'})}
    else{click(document.getElementById('editAccBtn'));await wait(450)}}
@@ -793,8 +839,12 @@ TEST = r"""<script>
   else if(p==='add-supplier'||p==='add-other'){
    await goAcc(p==='add-other'?'ot':'co');
    click(document.querySelector('[data-addacc="'+(p==='add-other'?'oth':'sup')+'"]'));await wait(550)}
-  else if(p==='quick-tx'){nav('home');await wait(400);
-   click(document.querySelector('[data-qt="inv"]'));await wait(550)}
+  else if(p.indexOf('quick-tx')===0){nav('home');await wait(400);
+   var qt=p==='quick-tx'?'inv':p.slice(9);
+   if(innerWidth>1100)click(document.querySelector('[data-qt="'+qt+'"]'));
+   else{click(document.getElementById('fabAdd'));await wait(350);
+    click(document.querySelector('[data-act2="'+qt+'"]'))}
+   await wait(550)}
   else if(p==='edit-tx'||p==='edit-type'||p==='edit-open'||p==='move-tx'||p==='delete-tx'){
    await openAccount('st');
    var sel=p==='edit-open'?'[data-edit="a0o"]':(p==='edit-tx'||p==='edit-type')?'[data-edit]':p==='move-tx'?'[data-move]':'[data-del]';
@@ -815,7 +865,7 @@ TEST = r"""<script>
    click(document.querySelector('[data-health-act]'));await wait(650)}
   $$('#main details,.dbox details').forEach(function(d){d.open=true});
   await wait(250);
-  if(!/^(entry|entry-other|quick|quick-ret|quick-pay|arrears|edit-type|edit-open)$/.test(p))window.scrollTo(0,0);
+  if(!/^(entry|entry-other|entry-pay|entry-ret|entry-other-ret|quick|quick-ret|quick-pay|arrears|edit-type|edit-open)$/.test(p))window.scrollTo(0,0);
   await wait(150);
   var before=metrics();
   window.__LG_SHOT__=1;
@@ -908,7 +958,7 @@ EXTRA_STATES = ['welcome-none','home-empty','suppliers-empty','others-empty',
  'fc-empty','close-empty','home-few','suppliers-few','statement-few',
  'archive','trash','add-supplier','add-other','quick-tx','edit-tx','move-tx',
  'delete-tx','edit-type','edit-open','wa-dialog','statement-menu','settings-search','health-solve',
- 'quick-ret','quick-pay']
+ 'quick-ret','quick-pay','entry-pay','entry-ret','entry-other-ret','quick-tx-pay','quick-tx-ret']
 STATES = CORE_STATES + MODE_STATES + EXTRA_STATES
 if ONLY:
     STATES = [s for s in STATES if s in ONLY]
@@ -938,7 +988,7 @@ def page_html(page, theme, label=''):
                       '.f label{justify-content:center!important}.hcard.wide{grid-column:1/-1!important}.hcard.wide>*{max-width:180px!important}'
                       '.tw th:first-child{width:55%!important}.qacts button,.accActs button{width:70px!important}'
                       '.set-row{grid-template-columns:220px 220px!important;justify-content:space-between!important}'
-                      '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}#setPanel{left:auto!important;right:248px!important;margin-inline:0!important}.palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))!important}.palette-card{width:72px!important}#entry{display:none!important}.accActs{display:none!important}body,body *{user-select:text!important;-webkit-user-select:text!important}.fchips{flex-wrap:wrap!important;width:780px!important}.fchips button{flex:0 1 190px!important}body{background:linear-gradient(180deg,#0a1f19,var(--bg) 420px)!important}.closeActionBar{margin-inline:-20px!important;border-radius:0!important;border:0!important;background:var(--card)!important}.bottomnav .bbtn{color:#e9ddff!important}.toast{background:var(--ink)!important}}}}}</style>'
+                      '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}#setPanel{left:auto!important;right:248px!important;margin-inline:0!important}.palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))!important}.palette-card{width:72px!important}#entry{display:none!important}.accActs{display:none!important}body,body *{user-select:text!important;-webkit-user-select:text!important}.fchips{flex-wrap:wrap!important;width:780px!important}.fchips button{flex:0 1 190px!important}body{background:linear-gradient(180deg,#0a1f19,var(--bg) 420px)!important}.closeActionBar{margin-inline:-20px!important;border-radius:0!important;border:0!important;background:var(--card)!important}.bottomnav .bbtn{color:#e9ddff!important}.toast{background:var(--ink)!important}.qtg{grid-template-columns:1fr 1fr 1fr!important}}}}}</style>'
                       '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36";var t=document.querySelector(".supHead h2");if(t&&window.__LG_CFG__&&window.__LG_CFG__.mode==="s")t.textContent="تفاصيل الموردين";if(window.__LG_CFG__&&window.__LG_CFG__.login){document.documentElement.style.setProperty("--zoom","0.5");document.body.style.zoom="0.5"}var qb=document.getElementById("qOpen");if(qb)qb.textContent="إدخال سريع (عدة فواتير)";var qt2=document.getElementById("qTitle");if(qt2)qt2.textContent="إدخال سريع: عدة فواتير مرة واحدة";var mv=document.querySelector("[data-moves-all]");if(mv)mv.removeAttribute("data-moves-all")},80)</script></body>')
     return p.replace('</body>', TEST + '</body>')
 
@@ -969,11 +1019,11 @@ def run_one(job):
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
               'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
-              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount','modalIssuesCount','paletteIssuesCount','entryIssuesCount','loginSizeIssuesCount','themeIssuesCount','chipIssuesCount','closeBarIssuesCount','movesIssuesCount']:
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount','modalIssuesCount','paletteIssuesCount','entryIssuesCount','loginSizeIssuesCount','themeIssuesCount','chipIssuesCount','closeBarIssuesCount','movesIssuesCount','fieldRowIssuesCount']:
         bad = bad or worst(k) > 0
     # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
     # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
-    statement_state = (page in ('statement','entry','entry-other','quick','quick-ret','quick-pay','arrears','account-dialog',
+    statement_state = (page in ('statement','entry','entry-other','entry-pay','entry-ret','entry-other-ret','quick','quick-ret','quick-pay','arrears','account-dialog',
                                 'wa-dialog','statement-menu','edit-tx','edit-type','edit-open','move-tx','delete-tx')
                        or page.startswith('statement-'))
     if statement_state:
@@ -1018,7 +1068,7 @@ def run_one(job):
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
             f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
-            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} modal={a.get('modalIssuesCount')} palette={a.get('paletteIssuesCount')} entry={a.get('entryIssuesCount')} loginSize={a.get('loginSizeIssuesCount')} theme={a.get('themeIssuesCount')} chips={a.get('chipIssuesCount')} closeBar={a.get('closeBarIssuesCount')} moves={a.get('movesIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
+            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} modal={a.get('modalIssuesCount')} palette={a.get('paletteIssuesCount')} entry={a.get('entryIssuesCount')} loginSize={a.get('loginSizeIssuesCount')} theme={a.get('themeIssuesCount')} chips={a.get('chipIssuesCount')} closeBar={a.get('closeBarIssuesCount')} moves={a.get('movesIssuesCount')} fieldRow={a.get('fieldRowIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))

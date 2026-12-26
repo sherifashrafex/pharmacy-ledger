@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""رقم الدفع/المرتجع اتشال، وملاحظة المرتجع إجبارية مع تأكيد قبل إتمامه.
+"""رقم الدفع اتشال، والمرتجع مرتبط بفاتورة بيع عند نفس المورد برقم
+إجباري قبل المبلغ، وملاحظته إجبارية مع تأكيد قبل إتمامه.
 
 بيانات تجريبية فقط. بيختبر: الإضافة والتعديل وتغيير النوع والإدخال السريع
-ونافذة الإضافة من الرئيسية، وعدم ظهور الأرقام القديمة في العروض والبحث
-والتصدير والواتساب، مع بقائها في البيانات. وبيطلع 4 صور معاينة موبايل
-بخط Shamel في ~/workspace/your_files/.
+ونافذة الإضافة من الرئيسية، ورفض الرقم الفاضي أو اللي مش عند المورد،
+وقبول مرتجعات كتير على نفس الرقم، وظهور رقم فاتورة المرتجع في العروض
+والبحث والتصدير والواتساب مع بقاء رقم الدفع القديم مخفيًا في البيانات.
+وبيطلع 4 صور معاينة موبايل بخط Shamel في ~/workspace/your_files/.
 """
 import pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -25,6 +27,7 @@ SEED = r"""<script>
   {id:'s1',name:'شركة النيل للأدوية',term:2,phone:'01001234567',tx:[
    {id:'op',ts:1,type:'open',no:'',date:d(60),amount:50000,note:''},
    {id:'i1',ts:2,type:'inv',no:'101111',date:d(1),amount:20000,note:'فاتورة تجريبية'},
+   {id:'i2',ts:3,type:'inv',no:'101222',date:d(1),amount:9000,note:'فاتورة تانية'},
    {id:'p1',ts:3,type:'pay',no:'777001',date:d(1),amount:1000,note:'دفعة قديمة'},
    {id:'r1',ts:4,type:'ret',no:'888001',date:d(1),amount:500,note:'مرتجع قديم'}]},
   {id:'o1',name:'حساب مستلزمات تجريبي',kind:'oth',tx:[
@@ -36,7 +39,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.9');
+ localStorage.setItem('ledger-seen-ver','2.0.10');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
 })();
@@ -74,18 +77,18 @@ TEST = r"""<script>
   await wait(900);
   ok('font-shamel',document.fonts&&document.fonts.check('16px ShamelSans'));
   /* الرئيسية: الأرقام القديمة مش باينة، ورقم الفاتورة باين */
-  ok('home-hides-old-pay-ret-no',mainTxt().indexOf('777001')===-1&&mainTxt().indexOf('888001')===-1);
+  ok('home-hides-old-pay-no-shows-ret-no',mainTxt().indexOf('777001')===-1&&mainTxt().indexOf('888001')>-1);
   ok('home-shows-invoice-no',mainTxt().indexOf('101111')>-1);
 
   await openAcc('s1',false);
-  ok('statement-hides-old-no',mainTxt().indexOf('777001')===-1&&mainTxt().indexOf('888001')===-1&&mainTxt().indexOf('101111')>-1);
+  ok('statement-hides-pay-no-shows-ret-no',mainTxt().indexOf('777001')===-1&&mainTxt().indexOf('888001')>-1&&mainTxt().indexOf('101111')>-1);
   ok('old-no-kept-in-data',acc('s1').tx.filter(function(t){return t.id==='p1'})[0].no==='777001'&&
      acc('s1').tx.filter(function(t){return t.id==='r1'})[0].no==='888001');
   var f=$('#aFilter');
   f.value='pay';f.dispatchEvent(new Event('change',{bubbles:true}));await wait(300);
   ok('pay-list-no-number-column',mainTxt().indexOf('رقم الدفع')===-1&&mainTxt().indexOf('777001')===-1);
   f=$('#aFilter');f.value='ret';f.dispatchEvent(new Event('change',{bubbles:true}));await wait(300);
-  ok('ret-list-no-number-column',mainTxt().indexOf('رقم المرتجع')===-1&&mainTxt().indexOf('888001')===-1);
+  ok('ret-list-invoice-number-column',mainTxt().indexOf('رقم الفاتورة')>-1&&mainTxt().indexOf('888001')>-1);
   f=$('#aFilter');f.value='all';f.dispatchEvent(new Event('change',{bubbles:true}));await wait(300);
 
   /* إضافة دفع من كارت الحساب: بلا خانة رقم */
@@ -97,9 +100,17 @@ TEST = r"""<script>
 
   /* إضافة مرتجع: ملاحظة إجبارية ثم تأكيد، والإلغاء ما يحفظش */
   $('[data-entrytype="ret"]').click();await wait(200);
-  ok('entry-ret-no-field-hidden',getComputedStyle($('#fNoW')).display==='none');
+  ok('entry-ret-invoice-no-field-shown',getComputedStyle($('#fNoW')).display!=='none'&&$('#fNoL').textContent==='رقم الفاتورة');
+  ok('entry-ret-no-before-amount',$('#fNo').getBoundingClientRect().top<$('#fAmt').getBoundingClientRect().top-4||
+     $('#fNo').getBoundingClientRect().right>$('#fAmt').getBoundingClientRect().right);
   ok('entry-ret-note-required-label',$('#fNoteL').textContent.indexOf('إجبارية')>-1);
-  $('#fAmt').value='200';$('#fNote').value='   ';$('#saveAll').click();await wait(350);
+  $('#fAmt').value='200';$('#fNote').value='مرتجع جديد مؤكد';$('#saveAll').click();await wait(350);
+  ok('ret-empty-invoice-no-rejected',dlgTxt().indexOf('اكتب رقم الفاتورة المرتبطة')>-1&&$('#fNo').classList.contains('reqErr')&&!byNote('s1','مرتجع جديد مؤكد'));
+  dlgBtn('حسنًا').click();await wait(250);
+  $('#fNo').value='999999';$('#saveAll').click();await wait(350);
+  ok('ret-unknown-invoice-no-rejected',dlgTxt().indexOf('مش موجود عند المورد ده')>-1&&$('#fNo').classList.contains('reqErr')&&!byNote('s1','مرتجع جديد مؤكد'));
+  dlgBtn('حسنًا').click();await wait(250);
+  $('#fNo').value='101111';$('#fNote').value='   ';$('#saveAll').click();await wait(350);
   ok('ret-spaces-note-rejected',dlgTxt().indexOf('ملاحظة المرتجع إجبارية')>-1&&!byNote('s1','مرتجع جديد مؤكد'));
   ok('ret-note-field-marked',$('#fNote').classList.contains('reqErr'));
   dlgBtn('حسنًا').click();await wait(250);
@@ -109,22 +120,30 @@ TEST = r"""<script>
   $('#saveAll').click();await wait(350);
   var ct=dlgTxt();
   ok('ret-confirm-shows-details',ct.indexOf('تأكيد المرتجع')>-1&&ct.indexOf('شركة النيل')>-1&&
-     ct.indexOf('200')>-1&&ct.indexOf('مرتجع جديد مؤكد')>-1&&!!dlgBtn('تأكيد المرتجع')&&!!dlgBtn('إلغاء'));
+     ct.indexOf('101111')>-1&&ct.indexOf('200')>-1&&ct.indexOf('مرتجع جديد مؤكد')>-1&&!!dlgBtn('تأكيد المرتجع')&&!!dlgBtn('إلغاء'));
   dlgBtn('إلغاء').click();await wait(300);
-  ok('ret-confirm-cancel-not-saved',!byNote('s1','مرتجع جديد مؤكد')&&$('#fAmt').value==='200'&&$('#fNote').value==='مرتجع جديد مؤكد');
+  ok('ret-confirm-cancel-not-saved',!byNote('s1','مرتجع جديد مؤكد')&&$('#fNo').value==='101111'&&$('#fAmt').value==='200'&&$('#fNote').value==='مرتجع جديد مؤكد');
   $('#saveAll').click();await wait(350);
   dlgBtn('تأكيد المرتجع').click();await wait(350);
   var nr=byNote('s1','مرتجع جديد مؤكد');
-  ok('ret-confirm-saved-no-number',!!nr&&nr.type==='ret'&&nr.no===''&&nr.amount===200);
+  ok('ret-confirm-saved-with-invoice-no',!!nr&&nr.type==='ret'&&nr.no==='101111'&&nr.amount===200);
+  /* مرتجع تاني على نفس رقم الفاتورة مسموح من غير تنبيه تكرار */
+  $('#fNo').value='101111';$('#fAmt').value='50';$('#fNote').value='مرتجع تاني نفس الفاتورة';$('#saveAll').click();await wait(350);
+  ok('ret-second-same-invoice-confirm',dlgTxt().indexOf('تأكيد المرتجع')>-1&&dlgTxt().indexOf('مكرر')===-1);
+  dlgBtn('تأكيد المرتجع').click();await wait(350);
+  ok('ret-second-same-invoice-saved',!!byNote('s1','مرتجع تاني نفس الفاتورة')&&byNote('s1','مرتجع تاني نفس الفاتورة').no==='101111');
 
   /* تعديل مرتجع قديم: الرقم يفضل في البيانات ومش باين، والتأكيد لازم */
   document.querySelector('[data-edit="r1"]').click();await wait(300);
-  ok('edit-ret-no-field-hidden',getComputedStyle($('#fNoW')).display==='none'&&$('#fType').value==='مرتجع');
+  ok('edit-ret-old-no-in-field',getComputedStyle($('#fNoW')).display!=='none'&&$('#fType').value==='مرتجع'&&$('#fNo').value==='888001');
   $('#fAmt').value='550';$('#saveAll').click();await wait(350);
-  ok('edit-ret-confirm-shown',dlgTxt().indexOf('تأكيد المرتجع')>-1);
+  ok('edit-ret-unmatched-no-rejected',dlgTxt().indexOf('مش موجود عند المورد ده')>-1&&$('#fNo').classList.contains('reqErr'));
+  dlgBtn('حسنًا').click();await wait(250);
+  $('#fNo').value='101222';$('#saveAll').click();await wait(350);
+  ok('edit-ret-confirm-shown',dlgTxt().indexOf('تأكيد المرتجع')>-1&&dlgTxt().indexOf('101222')>-1);
   dlgBtn('تأكيد المرتجع').click();await wait(350);
   var r1=acc('s1').tx.filter(function(t){return t.id==='r1'})[0];
-  ok('edit-ret-old-no-preserved-hidden',r1.amount===550&&r1.no==='888001'&&mainTxt().indexOf('888001')===-1);
+  ok('edit-ret-corrected-no-saved-shown',r1.amount===550&&r1.no==='101222'&&mainTxt().indexOf('101222')>-1);
 
   /* تغيير نوع: فاتورة لدفع بلا رقم، ودفع لمرتجع بملاحظة وتأكيد */
   document.querySelector('[data-edit="i1"]').click();await wait(300);
@@ -135,6 +154,7 @@ TEST = r"""<script>
   ok('edit-inv-to-pay-saved',i1.type==='pay');
   document.querySelector('[data-edit="i1"]').click();await wait(300);
   $('[data-entrytype="ret"]').click();await wait(200);
+  $('#fNo').value='101222';
   $('#fNote').value='اتحولت مرتجع';$('#saveAll').click();await wait(350);
   ok('edit-pay-to-ret-confirm',dlgTxt().indexOf('تأكيد المرتجع')>-1&&dlgTxt().indexOf('اتحولت مرتجع')>-1);
   dlgBtn('إلغاء').click();await wait(300);
@@ -145,7 +165,8 @@ TEST = r"""<script>
   /* رجّعها فاتورة برقمها عشان باقي الفحوص */
   document.querySelector('[data-edit="i1"]').click();await wait(300);
   $('[data-entrytype="inv"]').click();await wait(200);
-  ok('edit-ret-to-inv-no-field-back',getComputedStyle($('#fNoW')).display!=='none'&&$('#fNo').value==='101111');
+  ok('edit-ret-to-inv-no-field-back',getComputedStyle($('#fNoW')).display!=='none'&&$('#fNo').value==='101222');
+  $('#fNo').value='101111';
   $('#saveAll').click();await wait(350);
   ok('edit-ret-to-inv-saved',acc('s1').tx.filter(function(t){return t.id==='i1'})[0].type==='inv');
 
@@ -157,30 +178,50 @@ TEST = r"""<script>
   var qp=byNote('s1','دفع سريع بلا رقم');
   ok('quicktx-pay-saved',!!qp&&qp.no==='');
   await quickTx('ret');
-  ok('quicktx-ret-no-field-note-required',!$('#qtNo')&&dlgTxt().indexOf('رقم المرتجع')===-1&&dlgTxt().indexOf('ملاحظة (إجبارية)')>-1);
-  $('#qtAcc').value='s1';$('#qtAmt').value='75';$('#qtNote').value='';
+  ok('quicktx-ret-invoice-no-field-note-required',!!$('#qtNo')&&dlgTxt().indexOf('رقم الفاتورة')>-1&&dlgTxt().indexOf('ملاحظة (إجبارية)')>-1);
+  ok('quicktx-ret-no-before-amount',$('#qtNo').getBoundingClientRect().right>$('#qtAmt').getBoundingClientRect().right||
+     $('#qtNo').getBoundingClientRect().top<$('#qtAmt').getBoundingClientRect().top-4);
+  $('#qtAcc').value='s1';$('#qtAmt').value='75';$('#qtNote').value='مرتجع سريع مؤكد';
+  dlgBtn('حفظ').click();await wait(300);
+  ok('quicktx-ret-empty-no-rejected',dlgTxt().indexOf('اكتب رقم الفاتورة المرتبطة')>-1&&$('#qtNo').classList.contains('reqErr'));
+  $('#qtNo').value='999999';dlgBtn('حفظ').click();await wait(300);
+  ok('quicktx-ret-unknown-no-rejected',dlgTxt().indexOf('مش موجود عند المورد ده')>-1&&$('#qtNo').classList.contains('reqErr'));
+  $('#qtNo').value='101111';$('#qtNote').value='';
   dlgBtn('حفظ').click();await wait(300);
   ok('quicktx-ret-note-rejected',dlgTxt().indexOf('ملاحظة المرتجع إجبارية')>-1&&$('#qtNote').classList.contains('reqErr')&&!byNote('s1','مرتجع سريع مؤكد'));
   $('#qtNote').value='مرتجع سريع مؤكد';
   dlgBtn('حفظ').click();await wait(350);
-  ok('quicktx-ret-confirm',dlgTxt().indexOf('تأكيد المرتجع')>-1&&dlgTxt().indexOf('مرتجع سريع مؤكد')>-1);
+  ok('quicktx-ret-confirm',dlgTxt().indexOf('تأكيد المرتجع')>-1&&dlgTxt().indexOf('101111')>-1&&dlgTxt().indexOf('مرتجع سريع مؤكد')>-1);
   dlgBtn('إلغاء').click();await wait(350);
-  ok('quicktx-ret-cancel-restores-form',!!$('#qtNote')&&$('#qtNote').value==='مرتجع سريع مؤكد'&&!byNote('s1','مرتجع سريع مؤكد'));
+  ok('quicktx-ret-cancel-restores-form',!!$('#qtNote')&&$('#qtNo').value==='101111'&&$('#qtNote').value==='مرتجع سريع مؤكد'&&!byNote('s1','مرتجع سريع مؤكد'));
   dlgBtn('حفظ').click();await wait(350);
   dlgBtn('تأكيد المرتجع').click();await wait(350);
   var qr=byNote('s1','مرتجع سريع مؤكد');
-  ok('quicktx-ret-saved',!!qr&&qr.no==='');
+  ok('quicktx-ret-saved',!!qr&&qr.no==='101111');
 
   /* الإدخال السريع لعدة مرتجعات: تأكيد واحد مجمع */
   await openAcc('s1',false);
   $('[data-entrytype="ret"]').click();await wait(200);
   $('#qOpen').click();await wait(300);
-  ok('bulk-ret-no-column',document.getElementById('qNoL').hidden&&
-     getComputedStyle(document.querySelector('#qb .qnw')).display==='none'&&
+  ok('bulk-ret-invoice-no-column',!document.getElementById('qNoL').hidden&&
+     getComputedStyle(document.querySelector('#qb .qnw')).display!=='none'&&
      document.getElementById('qNoteL').textContent.indexOf('إجبارية')>-1);
+  ok('bulk-ret-no-before-amount',document.querySelector('#qb .qn').getBoundingClientRect().right>
+     document.querySelector('#qb .qa').getBoundingClientRect().right);
   var rows=document.querySelectorAll('#qb tr');
+  rows[0].querySelector('.qn').value='101111';
   rows[0].querySelector('.qa').value='30';rows[0].querySelector('.qo').value='مرتجع جماعي أول';
-  rows[1].querySelector('.qa').value='20';
+  rows[1].querySelector('.qa').value='20';rows[1].querySelector('.qo').value='مرتجع جماعي تاني';
+  $('#qSave').click();await wait(350);
+  ok('bulk-ret-row-empty-no-rejected',dlgTxt().indexOf('اكتب رقم الفاتورة المرتبطة')>-1&&
+     rows[1].querySelector('.qn').classList.contains('reqErr')&&!byNote('s1','مرتجع جماعي أول'));
+  dlgBtn('حسنًا').click();await wait(250);
+  rows[1].querySelector('.qn').value='999999';
+  $('#qSave').click();await wait(350);
+  ok('bulk-ret-row-unknown-no-rejected',dlgTxt().indexOf('مش موجود عند المورد ده')>-1&&
+     rows[1].querySelector('.qn').classList.contains('reqErr')&&!byNote('s1','مرتجع جماعي أول'));
+  dlgBtn('حسنًا').click();await wait(250);
+  rows[1].querySelector('.qn').value='101111';rows[1].querySelector('.qo').value='';
   $('#qSave').click();await wait(350);
   ok('bulk-ret-row-note-rejected',dlgTxt().indexOf('ملاحظة المرتجع إجبارية')>-1&&
      rows[1].querySelector('.qo').classList.contains('reqErr')&&!byNote('s1','مرتجع جماعي أول'));
@@ -189,13 +230,13 @@ TEST = r"""<script>
   $('#qSave').click();await wait(350);
   var bt=dlgTxt();
   ok('bulk-ret-one-confirm-all-rows',bt.indexOf('تأكيد المرتجعات')>-1&&bt.indexOf('مرتجع جماعي أول')>-1&&
-     bt.indexOf('مرتجع جماعي تاني')>-1&&bt.indexOf('50')>-1);
+     bt.indexOf('مرتجع جماعي تاني')>-1&&bt.indexOf('101111')>-1&&bt.indexOf('50')>-1);
   dlgBtn('إلغاء').click();await wait(300);
   ok('bulk-ret-cancel-not-saved',!byNote('s1','مرتجع جماعي أول')&&!!$('#quick'));
   $('#qSave').click();await wait(350);
   dlgBtn('تأكيد المرتجع').click();await wait(350);
-  ok('bulk-ret-saved-no-numbers',!!byNote('s1','مرتجع جماعي أول')&&!!byNote('s1','مرتجع جماعي تاني')&&
-     byNote('s1','مرتجع جماعي أول').no===''&&byNote('s1','مرتجع جماعي تاني').no==='');
+  ok('bulk-ret-saved-same-invoice-no',!!byNote('s1','مرتجع جماعي أول')&&!!byNote('s1','مرتجع جماعي تاني')&&
+     byNote('s1','مرتجع جماعي أول').no==='101111'&&byNote('s1','مرتجع جماعي تاني').no==='101111');
 
   /* إدخال سريع دفعات: بلا عمود رقم */
   $('[data-entrytype="pay"]').click();await wait(200);
@@ -210,13 +251,17 @@ TEST = r"""<script>
 
   /* موردين أخرى: نفس القواعد */
   await openAcc('o1',true);
-  ok('oth-statement-hides-old-no',mainTxt().indexOf('777002')===-1&&mainTxt().indexOf('888002')===-1&&mainTxt().indexOf('202222')>-1);
+  ok('oth-statement-hides-pay-no-shows-ret-no',mainTxt().indexOf('777002')===-1&&mainTxt().indexOf('888002')>-1&&mainTxt().indexOf('202222')>-1);
   $('[data-entrytype="ret"]').click();await wait(200);
-  ok('oth-entry-ret-no-field',getComputedStyle($('#fNoW')).display==='none');
+  ok('oth-entry-ret-invoice-no-field',getComputedStyle($('#fNoW')).display!=='none');
+  $('#fNo').value='101111';
   $('#fAmt').value='90';$('#fNote').value='مرتجع أخرى مؤكد';$('#saveAll').click();await wait(350);
+  ok('oth-ret-other-supplier-invoice-rejected',dlgTxt().indexOf('مش موجود عند المورد ده')>-1&&!byNote('o1','مرتجع أخرى مؤكد'));
+  dlgBtn('حسنًا').click();await wait(250);
+  $('#fNo').value='202222';$('#saveAll').click();await wait(350);
   ok('oth-ret-confirm',dlgTxt().indexOf('تأكيد المرتجع')>-1);
   dlgBtn('تأكيد المرتجع').click();await wait(350);
-  ok('oth-ret-saved',!!byNote('o1','مرتجع أخرى مؤكد')&&byNote('o1','مرتجع أخرى مؤكد').no==='');
+  ok('oth-ret-saved',!!byNote('o1','مرتجع أخرى مؤكد')&&byNote('o1','مرتجع أخرى مؤكد').no==='202222');
   $('[data-entrytype="pay"]').click();await wait(200);
   $('#fAmt').value='80';$('#fNote').value='دفع أخرى بلا رقم';$('#saveAll').click();await wait(350);
   ok('oth-pay-saved',!!byNote('o1','دفع أخرى بلا رقم')&&byNote('o1','دفع أخرى بلا رقم').no==='');
@@ -226,8 +271,8 @@ TEST = r"""<script>
   var gq=$('#gq');
   if(gq){gq.value='777001';gq.dispatchEvent(new Event('input',{bubbles:true}));await wait(300);
    ok('search-hides-old-pay-no',document.getElementById('gr').textContent.indexOf('777001')===-1);
-   gq.value='888001';gq.dispatchEvent(new Event('input',{bubbles:true}));await wait(300);
-   ok('search-hides-old-ret-no',document.getElementById('gr').textContent.indexOf('888001')===-1);
+   gq.value='101222';gq.dispatchEvent(new Event('input',{bubbles:true}));await wait(300);
+   ok('search-ret-invoice-no-works',document.getElementById('gr').textContent.indexOf('101222')>-1);
    gq.value='101111';gq.dispatchEvent(new Event('input',{bubbles:true}));await wait(300);
    ok('search-invoice-no-works',document.getElementById('gr').textContent.indexOf('101111')>-1);
    dlgBtn('إغلاق').click();await wait(250);
@@ -235,10 +280,10 @@ TEST = r"""<script>
 
   /* حركة يوم وتقفيل اليوم: الأرقام القديمة مش باينة */
   nav('day');await wait(400);
-  ok('day-hides-old-no',mainTxt().indexOf('777001')===-1&&mainTxt().indexOf('888001')===-1&&
-     mainTxt().indexOf('777002')===-1&&mainTxt().indexOf('888002')===-1);
+  ok('day-hides-pay-no-shows-ret-no',mainTxt().indexOf('777001')===-1&&
+     mainTxt().indexOf('777002')===-1&&mainTxt().indexOf('101111')>-1);
   nav('close');await wait(500);
-  ok('close-hides-old-no',mainTxt().indexOf('777001')===-1&&mainTxt().indexOf('888001')===-1);
+  ok('close-hides-pay-no',mainTxt().indexOf('777001')===-1);
   ok('close-health-no-number-warning',mainTxt().indexOf('رقم مكرر')===-1&&mainTxt().indexOf('فاتورة بلا رقم')===-1);
 
   /* التصدير والواتساب من كشف الحساب */
@@ -248,11 +293,11 @@ TEST = r"""<script>
   if(T&&T.statementExport){
    var all=T.statementExport('s1','all'),pay=T.statementExport('s1','pay'),ret=T.statementExport('s1','ret');
    var flat=function(v){return JSON.stringify(v.rows)};
-   ok('export-all-hides-old-no',flat(all).indexOf('777001')===-1&&flat(all).indexOf('888001')===-1&&flat(all).indexOf('101111')>-1);
+   ok('export-all-hides-pay-no-shows-ret-no',flat(all).indexOf('777001')===-1&&flat(all).indexOf('101111')>-1);
    ok('export-pay-no-number-column',pay.rows[0].indexOf('الرقم')===-1&&flat(pay).indexOf('777001')===-1);
-   ok('export-ret-no-number-column',ret.rows[0].indexOf('الرقم')===-1&&flat(ret).indexOf('888001')===-1);
+   ok('export-ret-invoice-number-column',ret.rows[0].indexOf('الرقم')>-1&&flat(ret).indexOf('101111')>-1);
    var wa=T.waText('s1');
-   ok('whatsapp-hides-old-no',wa.indexOf('777001')===-1&&wa.indexOf('888001')===-1);
+   ok('whatsapp-hides-pay-no',wa.indexOf('777001')===-1);
   }
   ok('no-horizontal-overflow',document.documentElement.scrollWidth<=innerWidth+1);
  }catch(e){R.push('FAIL exc '+e.message)}
@@ -273,6 +318,7 @@ SHOTS = {
      navHome();openQt('ret');
      setTimeout(function(){
       document.getElementById('qtAcc').value='s1';
+      document.getElementById('qtNo').value='101111';
       document.getElementById('qtAmt').value='450';
       document.getElementById('qtNote').value='أصناف تالفة رجعت للمورد';
      },1700);""",
@@ -280,6 +326,7 @@ SHOTS = {
      navHome();openQt('ret');
      setTimeout(function(){
       document.getElementById('qtAcc').value='s1';
+      document.getElementById('qtNo').value='101111';
       document.getElementById('qtAmt').value='450';
       document.getElementById('qtNote').value='أصناف تالفة رجعت للمورد';
       dlgBtn('حفظ').click();
@@ -288,6 +335,7 @@ SHOTS = {
      navHome();openQt('ret');
      setTimeout(function(){
       document.getElementById('qtAcc').value='s1';
+      document.getElementById('qtNo').value='101111';
       document.getElementById('qtAmt').value='450';
       dlgBtn('حفظ').click();
      },1700);""",

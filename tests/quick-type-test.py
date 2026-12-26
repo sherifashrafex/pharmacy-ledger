@@ -7,7 +7,7 @@ SEED = """<script>
  var db={sel:null,grace:7,pname:'صيدلية تجريبية',accounts:[
   {id:'s1',name:'مورد تجريبي',term:1,tx:[{id:'a1',ts:1,type:'inv',no:'900',date:'2026-12-20',amount:100000,note:''}]},
   {id:'s2',name:'مستثنى تجريبي',invToday:true,tx:[{id:'b1',ts:1,type:'inv',no:'901',date:'2026-12-20',amount:100000,note:''}]},
-  {id:'o1',name:'أخرى تجريبي',kind:'oth',tx:[{id:'e1',ts:1,type:'inv',no:'',date:'2026-12-20',amount:100000,note:''}]}],
+  {id:'o1',name:'أخرى تجريبي',kind:'oth',tx:[{id:'e1',ts:1,type:'inv',no:'5',date:'2026-12-20',amount:100000,note:''}]}],
   trash:[],del:[],log:[],dayCloses:[],audit:[]};
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
@@ -47,12 +47,12 @@ var steps=[
   $('#qOpen').click()},
  function(){ok('quick ret title',$('#qTitle').textContent.indexOf('عدة مرتجعات')>-1);
   ok('quick ret date yesterday',$('#qDate').value===wd(-1));
-  ok('quick ret no column hidden',$('#qNoL').hidden&&rows()[0].querySelector('.qnw').hidden&&$('#qNoteL').textContent.indexOf('إجبارية')>-1);
+  ok('quick ret invoice no column shown',!$('#qNoL').hidden&&!rows()[0].querySelector('.qnw').hidden&&$('#qNoteL').textContent.indexOf('إجبارية')>-1);
   ok('quick ret pm hidden',$('#qPmL').hidden&&rows()[0].querySelector('.qpmw').hidden);
   fill(0,'10','900','مرتجع جماعي أ');fill(1,'20','900','مرتجع جماعي ب')},
  function(){$('#qSave').click();var cb=$$('.dbtn button').filter(function(x){return x.textContent.indexOf('تأكيد المرتجع')>-1})[0];ok('bulk ret confirm shown',!!cb);if(cb)cb.click()},
  function(){var a=byNote('s1','مرتجع جماعي أ'),b=byNote('s1','مرتجع جماعي ب');
-  ok('ret same inv no saved no dup warn',!!a&&!!b&&a.type==='ret'&&b.type==='ret'&&a.no===''&&a.date===wd(-1));
+  ok('ret same inv no saved no dup warn',!!a&&!!b&&a.type==='ret'&&b.type==='ret'&&a.no==='900'&&b.no==='900'&&a.date===wd(-1));
   ok('ret audit',db().audit.some(function(x){return x.act&&x.act.indexOf('إدخال سريع')>-1}))},
  function(){$('[data-entrytype=pay]').click();
   ok('button pay label',$('#qOpen').textContent.indexOf('عدة دفعات')>-1);

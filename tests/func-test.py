@@ -76,7 +76,7 @@ var steps=[
   ok('pay saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in pay))},
  function(){ok('entry stays open after pay save',!$('#entry').hidden&&$('#fType').value==='دفع'&&$('[data-entrytype=pay]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');
   var before=acc('s1').tx.length;$('[data-entrytype=ret]').click();
-  $('#fAmt').value='200';$('#fNote').value='مرتجع تجريبي';$('#saveAll').click();
+  $('#fNo').value='999';$('#fAmt').value='200';$('#fNote').value='مرتجع تجريبي';$('#saveAll').click();
   var cb=$$('.dbtn button').filter(function(x){return x.textContent.indexOf('تأكيد المرتجع')>-1})[0];if(cb)cb.click();
   var ret=acc('s1').tx.filter(function(t){return t.type==='ret'}).pop();
   ok('return saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in ret))},

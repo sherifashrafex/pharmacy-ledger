@@ -34,6 +34,7 @@
     if (t.dateReview === true) o.dateReview = true;
     if (t.type === 'pay' && (t.pm === 'chq' || t.pm === 'trf')) o.pm = t.pm;
     if (t.pm === 'chq' && Dates.okDate(t.chq)) o.chq = t.chq;
+    if (t.type === 'pay' && t.rcpt != null && String(t.rcpt).trim()) o.rcpt = String(t.rcpt).trim();
     return o;
   }
   function migrateLegacy(legacy, today) {
@@ -49,6 +50,7 @@
         else if (parseInt(a.term, 10) > 1) o.term = Math.min(52, parseInt(a.term, 10));
         if (a.invToday === true) o.invToday = true;
       }
+      if (a.payRcpt === true) o.payRcpt = true;
       (a.tx || []).forEach(function (t) { var c = cleanTx(t, dropped); if (c) o.tx.push(c); });
       return o;
     });

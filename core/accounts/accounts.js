@@ -141,7 +141,7 @@
       if (a.name.toLowerCase().indexOf(q) > -1) out.push({ account: a, tx: null });
       (a.tx || []).forEach(function (t) {
         if (t.type === 'open') return;
-        var noTxt = t.type === 'inv' ? (t.no || '') : '';
+        var noTxt = (t.type === 'inv' || t.type === 'ret') ? (t.no || '') : (t.type === 'pay' ? (t.rcpt || '') : '');
         if ((noTxt + ' ' + (t.note || '')).toLowerCase().indexOf(q) > -1) out.push({ account: a, tx: t });
       });
     });

@@ -185,7 +185,7 @@ function cleanTx(t,ids){
  var am=parseFloat(t.amount);if(!isFinite(am))return null;
  var id=String(t.id==null?'':t.id);if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||ids[id])id=uid();ids[id]=1;
  var dt=okDate(t.date)?t.date:(/^\d{4}-\d{2}-\d{2}$/.test(String(t.date))?ymdL(pd(t.date)):today());
- var o={id:id,ts:isFinite(+t.ts)?+t.ts:Date.now(),type:t.type,no:String(t.no==null?'':t.no),date:dt,amount:r2(am),note:String(t.note==null?'':t.note)};if(t.dateReview===true||dt>today())o.dateReview=true;var pm=t.type==='pay'&&(t.pm==='chq'||t.pm==='trf')?t.pm:'';if(pm){o.pm=pm;if(pm==='chq'&&okDate(t.chq))o.chq=t.chq}if(isFinite(+t.up)&&+t.up>0)o.up=+t.up;
+ var o={id:id,ts:isFinite(+t.ts)?+t.ts:Date.now(),type:t.type,no:String(t.no==null?'':t.no),date:dt,amount:r2(am),note:String(t.note==null?'':t.note)};if(t.dateReview===true||dt>today())o.dateReview=true;var pm=t.type==='pay'&&(t.pm==='chq'||t.pm==='trf')?t.pm:'';if(pm){o.pm=pm;if(pm==='chq'&&okDate(t.chq))o.chq=t.chq}if(t.type==='pay'&&t.rcpt!=null&&String(t.rcpt).trim())o.rcpt=String(t.rcpt).trim();if(isFinite(+t.up)&&+t.up>0)o.up=+t.up;
  if(/^[A-Za-z0-9_-]{1,40}$/.test(String(t.movedFrom||'')))o.movedFrom=String(t.movedFrom);
  if(/^[A-Za-z0-9_-]{1,40}$/.test(String(t.movedFromAcc||'')))o.movedFromAcc=String(t.movedFromAcc);
  if((t.type==='pay'||t.type==='ret')&&Array.isArray(t.alloc)){var al=[],seenA={};
@@ -202,7 +202,7 @@ function cleanAcc(a,ids){
  if(!a||typeof a!=='object')return null;
  var id=String(a.id==null?'':a.id);if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||ids['a'+id])id=uid();ids['a'+id]=1;
  var o={id:id,name:(String(a.name==null?'':a.name)||'بدون اسم'),tx:[]};if(a.kind==='oth')o.kind='oth';cutWarn('اسم الحساب',o.name,200);
- ['phone','rep','memo'].forEach(function(k){if(a[k]!=null&&String(a[k]).trim()){o[k]=String(a[k]);cutWarn(k==='memo'?'الملاحظة الثابتة':(k==='phone'?'التليفون':'المندوب'),o[k],k==='memo'?500:100)}});var tm=parseInt(a.term,10);if(a.tu==='d'){o.tu='d';o.term=(tm>=1&&tm<=365)?tm:1}else if(tm>1&&tm<=52)o.term=tm;if(a.invToday===true)o.invToday=true;var dl=parseFloat(a.debtLimit);if(isFinite(dl)&&dl>0)o.debtLimit=r2(dl);
+ ['phone','rep','memo'].forEach(function(k){if(a[k]!=null&&String(a[k]).trim()){o[k]=String(a[k]);cutWarn(k==='memo'?'الملاحظة الثابتة':(k==='phone'?'التليفون':'المندوب'),o[k],k==='memo'?500:100)}});var tm=parseInt(a.term,10);if(a.tu==='d'){o.tu='d';o.term=(tm>=1&&tm<=365)?tm:1}else if(tm>1&&tm<=52)o.term=tm;if(a.invToday===true)o.invToday=true;if(a.payRcpt===true)o.payRcpt=true;var dl=parseFloat(a.debtLimit);if(isFinite(dl)&&dl>0)o.debtLimit=r2(dl);
  (Array.isArray(a.tx)?a.tx:[]).forEach(function(t){var c=cleanTx(t,ids);if(c)o.tx.push(c)});return o}
 /* صف موجود في الحساب ما ينفعش يفضل في السلة ولا عليه علامة حذف: لو فضل، بيترجع تاني
    والمبلغ بيتضاعف. القاعدة بتقرا الصف نفسه، مش أي وقت. */
@@ -266,35 +266,47 @@ function cleanDb(d){
  if(window.PharmacyIntegration)d.audit=window.PharmacyIntegration.mergeAudit(d.audit,[]);
  d.sel=null;tidyMarks(d);return d}
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-function dayName(s){return okDate(s)?DAYS[pd(s).getDay()]:''}
+var _dnC={};function dayName(s){if(!okDate(s))return '';if(!_dnC)_dnC={};var r=_dnC[s];if(r===undefined){if(Object.keys(_dnC).length>800)_dnC={};r=_dnC[s]=DAYS[pd(s).getDay()]}return r}
 function D(s){var n=dayName(s);return (n?'<small>'+n+'</small> ':'')+'<span class="num">'+esc(s)+'</span>'}
 function parseDate(v){return Dates.parseEntryDate(v,today())}
 function wdUpd(el){var w=el.parentNode.querySelector('.wd');if(w)w.textContent=dayName(parseDate(el.value))}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function workCfg(){var c=(db&&db.settings)||{};return{dayStart:Dates.validClock(c.dayStart,'02:00'),dayEntryCheck:Dates.validClock(c.dayEntryCheck,'00:00')}}
 /* «النهاردة» في البرنامج كله = يوم الشغل: قبل تبديل اليوم (02:00) يفضل امبارح التقويمي */
-function today(){return Dates.workday(new Date(),workCfg().dayStart)}
+var _tdC={k:'',v:''};function today(){if(!_tdC)_tdC={k:'',v:''};var n=new Date(),ds=(db&&db.settings&&db.settings.dayStart)||'',k=n.getFullYear()+'-'+n.getMonth()+'-'+n.getDate()+' '+n.getHours()+':'+n.getMinutes()+'|'+ds;
+ if(_tdC.k===k)return _tdC.v;var v=Dates.workday(n,workCfg().dayStart);_tdC={k:k,v:v};return v}
 /* التاريخ الأساسي: للموردين الدفع النهارده والفواتير والمرتجعات امبارح (المستثناة فواتيرها النهارده)، وموردين أخرى كل حركتها النهارده */
 function entryDate(t,a){return Dates.entryDate(t,a,today())}
 var FUTURE_DATE='التاريخ ده في المستقبل. اختار تاريخ النهارده أو يوم قبله.';
 function pastDate(d){return Dates.pastDate(d,today())}
 function posted(a,cutoff){return Accounts.posted(a,cutoff||today())}
-function fmt(n){var v=Math.round(Number(n||0)*100)/100;if(!isFinite(v))v=0;if(v===0)v=0;return '<span class="num">'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:true})+'</span>'}
+var _fmtF=null;function fmt(n){var v=Math.round(Number(n||0)*100)/100;if(!isFinite(v))v=0;if(v===0)v=0;
+ if(!_fmtF)_fmtF=new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:true});
+ return '<span class="num">'+_fmtF.format(v)+'</span>'}
 function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function acc(){return db.accounts.find(function(a){return a.id===db.sel})}
 var NAME={inv:'فاتورة',ret:'مرتجع',pay:'دفع',open:'رصيد سابق'};
-/* رقم الدفع والمرتجع اتشال من الإدخال والعرض كله بقرار شريف: الرقم القديم
-   يفضل في البيانات زي ما هو، بس ما يظهرش في أي شاشة أو بحث أو تصدير.
-   رقم الفاتورة (ومرجع الرصيد السابق) زي ما هو. */
-function dispNo(t){return t&&(t.type==='inv'||t.type==='open')?String(t.no||''):''}
-function cellNo(t){var n=dispNo(t);return n?esc(n):(t&&t.type==='inv'?'—':'')}
+/* رقم الدفع اتشال من الإدخال والعرض كله بقرار شريف: الرقم القديم يفضل
+   في البيانات زي ما هو، بس ما يظهرش في أي شاشة أو بحث أو تصدير.
+   رقم المرتجع هو رقم فاتورة البيع المرتبطة بيه، فبيظهر زي رقم الفاتورة. */
+function dispNo(t){if(!t)return '';if(t.type==='pay')return String(t.rcpt||'');return (t.type==='inv'||t.type==='ret'||t.type==='open')?String(t.no||''):''}
+function cellNo(t){var n=dispNo(t);return n?esc(n):(t&&(t.type==='inv'||t.type==='ret')?'—':'')}
+/* المرتجع مرتبط بفاتورة بيع عند نفس الحساب: الرقم لازم يطابق فاتورة
+   مسجلة عنده، ومرتجعات كتير على نفس الرقم مسموحة. */
+function retInvOk(a,no,excludeId){no=String(no||'').trim();if(!a||!no)return false;
+ return a.tx.some(function(x){return x.type==='inv'&&x.id!==excludeId&&String(x.no||'').trim()===no})}
+function retNoErr(a,no,excludeId){
+ if(!String(no||'').trim())return 'اكتب رقم الفاتورة المرتبطة بالمرتجع';
+ if(!retInvOk(a,no,excludeId))return 'رقم الفاتورة ده مش موجود عند المورد ده، راجعه';
+ return ''}
 function markReq(el){if(!el)return;el.classList.add('reqErr');el.setAttribute('aria-invalid','true');el.focus()}
 function clearReq(el){if(!el)return;el.classList.remove('reqErr');el.removeAttribute('aria-invalid')}
 function confirmRet(a,items,date,go,onCancel){
  var total=r2(items.reduce(function(r,x){return r+x.amt},0));
  var rows=[['الحساب','<b>'+esc(a.name)+'</b>'],['التاريخ',D(date)]];
  if(items.length===1){
-  rows.push(['المبلغ','<b class="c-ret">'+fmt(items[0].amt)+'</b>'],
+  rows.push(['رقم الفاتورة','<span class="num">'+esc(items[0].no||'')+'</span>'],
+   ['المبلغ','<b class="c-ret">'+fmt(items[0].amt)+'</b>'],
    ['ملاحظة (إجبارية)',esc(items[0].note)]);
  }else{
   rows.push(['عدد المرتجعات','<span class="num">'+items.length+'</span>'],
@@ -303,7 +315,7 @@ function confirmRet(a,items,date,go,onCancel){
  var body=delInfo(rows,'راجع المرتجع قبل ما يتم. الحفظ مش هيحصل غير لما تدوس «تأكيد المرتجع».');
  if(items.length>1){
   body+='<div class="tw kvWrap"><table class="kvTable"><tbody>'+items.map(function(x,i){
-   return '<tr><th><span class="num">'+(i+1)+'</span> · <b class="c-ret">'+fmt(x.amt)+'</b></th><td>'+esc(x.note)+'</td></tr>'}).join('')+
+   return '<tr><th><span class="num">'+(i+1)+'</span> · فاتورة <span class="num">'+esc(x.no||'')+'</span> · <b class="c-ret">'+fmt(x.amt)+'</b></th><td>'+esc(x.note)+'</td></tr>'}).join('')+
    '</tbody></table></div>';
  }
  dlg(items.length>1?'تأكيد المرتجعات':'تأكيد المرتجع',body,
@@ -325,7 +337,7 @@ function statementRows(a){var open=0,run=0,list=[],sum={inv:0,ret:0,pay:0};sorte
 
 function statement(a){
  var v=statementRows(a),open=v.open,list=v.list,s=v.sum,last=v.last;
- var h='<div class="tw mobileRowsWrap"><table class="statementTable mobileRows"><thead><tr><th>التاريخ</th><th>البيان</th><th>الرقم</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>الرصيد</th><th class="np"></th></tr></thead>';
+ var h='<div class="tw mobileRowsWrap"><table class="statementTable mobileRows"><colgroup><col style="width:14%"><col style="width:13%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:13%"><col style="width:13%"></colgroup><thead><tr><th>التاريخ</th><th>البيان</th><th>الرقم</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>الرصيد</th><th class="np"></th></tr></thead>';
  var openRow=from?'<tr><td>'+D(from)+'</td><td>رصيد سابق</td><td></td><td></td><td></td><td></td><td data-label="الرصيد"><b>'+fmt(open)+'</b></td><td class="np"></td></tr>':'';
  var hideN=(!pgAll&&list.length>PGN+20)?list.length-PGN:0;
  var rowH=function(x,btn){var q=x.t,ck=q.type==='open'?(q.amount>=0?'inv':'pay'):q.type,av=Math.abs(q.amount);
@@ -346,12 +358,12 @@ function statement(a){
 
 function listMatch(t,type){return t.type===type||(t.type==='open'&&((type==='inv'&&t.amount>0)||(type==='pay'&&t.amount<0)))}
 function listOf(a,type){
- var l=sorted(a).filter(function(t){return listMatch(t,type)&&inRange(t)}),sum=0,hasNo=type==='inv';
- var h='<div class="tw mobileRowsWrap"><table class="mobileRows listRows"><thead><tr><th>التاريخ</th><th>المبلغ</th>'+(hasNo?'<th>رقم الفاتورة</th>':'')+'<th>ملاحظة</th><th class="np"></th></tr></thead>';
+ var l=sorted(a).filter(function(t){return listMatch(t,type)&&inRange(t)}),sum=0,hasNo=(type==='inv'||type==='ret'||(type==='pay'&&(a.payRcpt||l.some(function(t){return t.rcpt})))),noLbl=type==='pay'?'رقم الإيصال':'رقم الفاتورة';
+ var h='<div class="tw mobileRowsWrap"><table class="mobileRows listRows"><colgroup>'+(hasNo?'<col style="width:17%"><col style="width:15%"><col style="width:15%"><col style="width:33%"><col style="width:20%">':'<col style="width:20%"><col style="width:18%"><col style="width:42%"><col style="width:20%">')+'</colgroup><thead><tr><th>التاريخ</th><th>المبلغ</th>'+(hasNo?'<th>'+noLbl+'</th>':'')+'<th>ملاحظة</th><th class="np"></th></tr></thead>';
  var hN=(!pgAll&&l.length>PGN+20)?l.length-PGN:0;
  l.forEach(function(q){sum+=Math.abs(q.amount)});
  var rowH=function(q,btn){var av=Math.abs(q.amount);
-  return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td>'+(hasNo?'<td data-label="رقم الفاتورة">'+(q.type==='open'?'رصيد سابق':cellNo(q))+'</td>':'')+'<td data-label="ملاحظة">'+esc(q.note)+'</td><td class="np rowActions">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
+  return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td>'+(hasNo?'<td data-label="'+noLbl+'">'+(q.type==='open'?'رصيد سابق':cellNo(q))+'</td>':'')+'<td data-label="ملاحظة">'+esc(q.note)+'</td><td class="np rowActions">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
  if(!l.length)h+='<tbody><tr><td colspan="'+(hasNo?5:4)+'" class="empty">'+emp('لا توجد بيانات','')+'</td></tr></tbody>';
  else{
   var scr='',prn='',k;
@@ -385,8 +397,9 @@ function renderMain(){
  h+='<div class="card np" id="entry"><div class="entryHead"><h2>'+(editId?'تعديل حركة':'إضافة حركة')+'</h2><small>'+(editId?(editOpen?'الرصيد السابق نوعه ثابت ومش بيتبدل لفاتورة أو دفع أو مرتجع.':'تقدر تغيّر نوع الحركة من أزرار فاتورة ودفع ومرتجع، والتاريخ هيتظبط تلقائيًا على النوع الجديد وتقدر تعدّله يدويًا بعدها.'):'الكارت جاهز على طول: اختار النوع واكتب المبلغ، وبعد الحفظ يفضل مفتوح للي بعدها.')+'</small></div><div class="erow">'+
  '<div class="f" style="flex:1 1 140px"><label>النوع</label><input id="fType" readonly tabindex="-1" aria-readonly="true" value="'+NAME[ftype]+'"></div>'+
  '<div class="f" style="flex:1 1 165px"><label>التاريخ<small class="wd">'+dayName(entryDate(ftype,a))+'</small></label><input class="en dt" inputmode="numeric" placeholder="24 أو 24/11 أو 24/11/2026" maxlength="10" id="fDate" value="'+entryDate(ftype,a)+'"></div>'+
- '<div class="f" style="flex:1 1 140px"><label>المبلغ</label><input class="en" inputmode="decimal" placeholder="0.00" id="fAmt"></div>'+
  '<div class="f" id="fNoW" style="flex:1 1 140px"><label id="fNoL">رقم الفاتورة</label><input id="fNo"></div>'+
+ '<div class="f" id="fRcptW" style="flex:1 1 140px;display:none"><label>رقم الإيصال (اختياري)</label><input id="fRcpt"></div>'+
+ '<div class="f" style="flex:1 1 140px"><label>المبلغ</label><input class="en" inputmode="decimal" placeholder="0.00" id="fAmt"></div>'+
  '<div class="f" id="fPmW" style="flex:1 1 120px;display:none"><label>طريقة الدفع</label><select id="fPm"><option value="">كاش</option><option value="trf">تحويل</option></select></div>'+
  '<div class="f" style="flex:2 1 190px"><label id="fNoteL">ملاحظة</label><input id="fNote"></div>'+
  '</div><div class="eact"><button class="sec" id="qOpen">إدخال سريع ('+(QNAME[ftype]||QNAME.inv)+')</button>'+(editId?'':'<button class="sec" id="entryCancel">مسح الخانات</button>')+'<button id="saveAll">حفظ</button></div></div><div id="qslot"></div>';
@@ -407,7 +420,7 @@ function fillEdit(){
  var a=acc(),t=a&&a.tx.find(function(x){return x.id===editId});
  if(!t){editId=null;return}
  var g=function(k){return document.getElementById('f'+k)};
- setType(t.type);g('No').value=t.no;g('Date').value=t.date;g('Amt').value=t.amount;g('Note').value=t.note||'';if(g('Pm')){if(t.pm==='chq'&&!g('Pm').querySelector('[value=chq]'))g('Pm').insertAdjacentHTML('beforeend','<option value="chq">شيك (قديم)</option>');g('Pm').value=t.pm||'';pmSync()}
+ setType(t.type);g('No').value=t.no;if(g('Rcpt'))g('Rcpt').value=t.rcpt||'';g('Date').value=t.date;g('Amt').value=t.amount;g('Note').value=t.note||'';if(g('Pm')){if(t.pm==='chq'&&!g('Pm').querySelector('[value=chq]'))g('Pm').insertAdjacentHTML('beforeend','<option value="chq">شيك (قديم)</option>');g('Pm').value=t.pm||'';pmSync()}
  var b=document.getElementById('saveAll'),c=document.getElementById('entry');
  b.textContent='حفظ التعديل';c.style.borderColor='var(--g)';c.classList.add('editing');
  var x=document.createElement('button');x.className='sec';x.dataset.cancel='1';x.textContent='إلغاء التعديل';b.after(x);if(t.dateReview||t.date>today()){var y=document.createElement('button');y.className='sec';y.dataset.del=t.id;y.textContent='حذف الحركة';x.after(y)}
@@ -428,9 +441,9 @@ function arrears(a){
  if(ag.current>0)h+='<tr><th colspan="4">مستحق لم يحن موعده</th><th data-label="المستحق">'+fmt(ag.current)+'</th><th></th></tr>';
  return h+'</tfoot></table></div>';
 }
-function createAcc(n,op,kind,tr,limit){var a={id:uid(),name:n,tx:[]};if(kind==='oth')a.kind='oth';else if(tr)setTerm(a,tr.n,tr.u);if(kind!=='oth'&&limit>0)a.debtLimit=r2(limit);op=r2(op);if(op)a.tx.push({id:uid(),ts:Date.now(),type:'open',no:'',date:today(),amount:op,note:''});db.accounts.push(a);lg('إضافة حساب',n,op?'رصيد سابق '+op:'');audit('إضافة حساب',a,null,null,JSON.parse(JSON.stringify(a)),'',false);htab=kind==='oth'?'ot':'co';selAcc(a.id);from=to='';tab='st';editId=null;save();render()}
-var ftype='inv',NOL={inv:'رقم الفاتورة',open:'مرجع (اختياري)'},QNAME={inv:'عدة فواتير',ret:'عدة مرتجعات',pay:'عدة دفعات'};
-function setType(t){ftype=t;var x=document.getElementById('fType');if(x)x.value=NAME[t];var l=document.getElementById('fNoL');if(l)l.textContent=NOL[t]||'رقم الفاتورة';var nw=document.getElementById('fNoW');if(nw)nw.style.display=(t==='inv'||t==='open')?'':'none';var nl=document.getElementById('fNoteL');if(nl)nl.textContent=t==='ret'?'ملاحظة (إجبارية)':'ملاحظة';var nn=document.getElementById('fNote');if(nn&&t!=='ret')clearReq(nn);var qb=document.getElementById('qOpen');if(qb&&QNAME[t])qb.textContent='إدخال سريع ('+QNAME[t]+')';var am=document.getElementById('fAmt');if(am)am.placeholder=t==='open'?'5000 (عليك) أو -500 (لك)':'0.00';document.querySelectorAll('[data-entrytype]').forEach(function(b){var on=b.dataset.entrytype===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});pmSync()}
+function createAcc(n,op,kind,tr,limit,payRcpt){var a={id:uid(),name:n,tx:[]};if(payRcpt)a.payRcpt=true;if(kind==='oth')a.kind='oth';else if(tr)setTerm(a,tr.n,tr.u);if(kind!=='oth'&&limit>0)a.debtLimit=r2(limit);op=r2(op);if(op)a.tx.push({id:uid(),ts:Date.now(),type:'open',no:'',date:today(),amount:op,note:''});db.accounts.push(a);lg('إضافة حساب',n,op?'رصيد سابق '+op:'');audit('إضافة حساب',a,null,null,JSON.parse(JSON.stringify(a)),'',false);htab=kind==='oth'?'ot':'co';selAcc(a.id);from=to='';tab='st';editId=null;save();render()}
+var ftype='inv',NOL={inv:'رقم الفاتورة',ret:'رقم الفاتورة',open:'مرجع (اختياري)'},QNAME={inv:'عدة فواتير',ret:'عدة مرتجعات',pay:'عدة دفعات'};
+function setType(t){ftype=t;var x=document.getElementById('fType');if(x)x.value=NAME[t];var l=document.getElementById('fNoL');if(l)l.textContent=NOL[t]||'رقم الفاتورة';var nw=document.getElementById('fNoW');if(nw)nw.style.display=(t==='pay')?'none':'';var rw=document.getElementById('fRcptW');if(rw){var ca=acc();rw.style.display=(t==='pay'&&ca&&ca.payRcpt)?'':'none'}var nl=document.getElementById('fNoteL');if(nl)nl.textContent=t==='ret'?'ملاحظة (إجبارية)':'ملاحظة';var nn=document.getElementById('fNote');if(nn&&t!=='ret')clearReq(nn);var nno=document.getElementById('fNo');if(nno&&t!=='ret')clearReq(nno);var qb=document.getElementById('qOpen');if(qb&&QNAME[t])qb.textContent='إدخال سريع ('+QNAME[t]+')';var am=document.getElementById('fAmt');if(am)am.placeholder=t==='open'?'5000 (عليك) أو -500 (لك)':'0.00';document.querySelectorAll('[data-entrytype]').forEach(function(b){var on=b.dataset.entrytype===t;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});pmSync()}
 function focusEntryAmt(delay){if(!can('tx')&&!editId)return;setTimeout(function(){var fa=document.getElementById('fAmt');if(fa)fa.focus()},delay||60)}
 function switchEntryType(type,scroll){
  if(editId){
@@ -458,8 +471,8 @@ function lastOf(a,type){var d='',l=[];posted(a).forEach(function(t){if(t.type!==
 function lastCell(a,type){var x=lastOf(a,type);if(!x)return '<td class="lc none" data-label="'+(type==='inv'?'آخر فواتير':'آخر دفع')+'">—</td>';
  return '<td class="lc" data-label="'+(type==='inv'?'آخر فواتير':'آخر دفع')+'" data-last="'+type+'" data-id="'+a.id+'" title="اضغط لعرض التفاصيل"><b class="c-'+type+'">'+fmt(x.sum)+'</b><div class="ld">'+D(x.date)+(x.n>1?' · <span class="num">'+x.n+'</span> '+(type==='inv'?'فواتير':'دفعات'):'')+'</div></td>'}
 function showLast(id,type){var a=db.accounts.find(function(z){return z.id===id}),x=a&&lastOf(a,type);if(!x)return;
- var tt=type==='inv'?'فواتير':'دفعات',hasNo=type==='inv',rows=x.l.slice().sort(function(p,q){return (p.ts||0)-(q.ts||0)}).map(function(t){return '<tr>'+(hasNo?'<td data-label="رقم الفاتورة">'+cellNo(t)+'</td>':'')+'<td class="c-'+type+'" data-label="المبلغ">'+fmt(t.amount)+'</td><td data-label="ملاحظة">'+esc(t.note||'')+'</td></tr>'}).join('');
- dlg('آخر '+tt+' — '+esc(a.name),'<div style="margin-bottom:8px">'+D(x.date)+' — عدد: <span class="num">'+x.n+'</span></div><div class="tw mobileRowsWrap" style="max-height:50vh;overflow:auto"><table class="mobileRows"><thead><tr>'+(hasNo?'<th>رقم الفاتورة</th>':'')+'<th>المبلغ</th><th>ملاحظة</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>الإجمالي</th><th data-label="المبلغ">'+fmt(x.sum)+'</th><th></th></tr></tfoot></table></div>',[['إغلاق'],['فتح الحساب','',function(){selAcc(id);from=to='';tab='st';editId=null;render()}]],1)}
+ var tt=type==='inv'?'فواتير':'دفعات',hasNo=type==='inv'||x.l.some(function(t){return t.rcpt}),noLbl=type==='inv'?'رقم الفاتورة':'رقم الإيصال',rows=x.l.slice().sort(function(p,q){return (p.ts||0)-(q.ts||0)}).map(function(t){return '<tr>'+(hasNo?'<td data-label="'+noLbl+'">'+cellNo(t)+'</td>':'')+'<td class="c-'+type+'" data-label="المبلغ">'+fmt(t.amount)+'</td><td data-label="ملاحظة">'+esc(t.note||'')+'</td></tr>'}).join('');
+ dlg('آخر '+tt+' — '+esc(a.name),'<div style="margin-bottom:8px">'+D(x.date)+' — عدد: <span class="num">'+x.n+'</span></div><div class="tw mobileRowsWrap" style="max-height:50vh;overflow:auto"><table class="mobileRows detRows"><colgroup>'+(hasNo?'<col style="width:28%"><col style="width:28%"><col style="width:44%">':'<col style="width:38%"><col style="width:62%">')+'</colgroup><thead><tr>'+(hasNo?'<th>'+noLbl+'</th>':'')+'<th>المبلغ</th><th>ملاحظة</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>الإجمالي</th><th data-label="المبلغ">'+fmt(x.sum)+'</th><th></th></tr></tfoot></table></div>',[['إغلاق'],['فتح الحساب','',function(){selAcc(id);from=to='';tab='st';editId=null;render()}]],1)}
 var FMK='ledger-mode-v1',fullMode=false;
 try{fullMode=localStorage.getItem(FMK)==='f'}catch(e){}
 var TIP_AR='فواتير كل أسبوع (من الجمعة للخميس) ميعاد دفعها لحد الجمعة اللي بعدها. اللي عدّى ميعاده ولسه ما اتدفعش هو المتأخرات.',
@@ -692,7 +705,7 @@ function navSnap(){
   from:from,to:to,hq:hq,hfl:hfl,hs:hs,hday:hday,hdt:hdt,hkind:hkind,
   prF:(typeof prF!=='undefined'?prF:''),prT:(typeof prT!=='undefined'?prT:''),prK:(typeof prK!=='undefined'?prK:'pay'),
   closeDaySel:(typeof closeDaySel!=='undefined'?closeDaySel:''),
-  set:setOpen?navSetTab():null,scroll:window.scrollY||0}}
+  set:setOpen?navSetTab():null,scroll:(typeof navCur!=='undefined'&&navCur)?navCur.scroll||0:0}}
 function navBtnSync(){
  var b=document.getElementById('backBtn');if(!b)return;
  var on=navStack.length>0&&!document.body.classList.contains('locked');
@@ -777,9 +790,10 @@ function saveAll(){
  var g=function(k){return document.getElementById('f'+k)};
  var type=ftype,amt=r2(calcVal(g('Amt').value)),note=g('Note').value.trim();
  var etPre=editId&&a.tx.find(function(x){return x.id===editId});
- /* الدفع والمرتجع بلا خانة رقم: الجديد رقمه فاضي، وتعديل القديم يحتفظ برقمه
-    في البيانات من غير ما يظهر. تغيير النوع لفاتورة يرجّع الخانة برقمها. */
- var no=(type==='inv'||type==='open')?g('No').value.trim():(etPre?String(etPre.no||''):'' );
+ /* الدفع بلا خانة رقم: الجديد رقمه فاضي، وتعديل القديم يحتفظ برقمه
+    في البيانات من غير ما يظهر. الفاتورة والمرتجع رقمهما من الخانة،
+    ورقم المرتجع هو رقم فاتورة البيع المرتبطة بيه عند نفس الحساب. */
+ var no=(type==='pay')?(etPre?String(etPre.no||''):'' ):g('No').value.trim();
  if(!({inv:1,ret:1,pay:1,open:1})[type]){notify('نوع الحركة مش واضح، اختار فاتورة أو دفع أو مرتجع');return}
  var et0=editId&&a.tx.find(function(x){return x.id===editId});
  var date=parseDate(g('Date').value)||(et0?et0.date:'');
@@ -788,23 +802,26 @@ function saveAll(){
  if(!okDate(date)){notify('اكتب التاريخ بالشكل ده: 2026-11-23');return}
  if(date>today()){notify(FUTURE_DATE);return}
  if(type==='inv'&&!no){notify('اكتب رقم الفاتورة');return}
+ if(type==='ret'){var rne=retNoErr(a,no,etPre?etPre.id:null);
+  if(rne){markReq(g('No'));notify(rne);return}clearReq(g('No'))}
  if(type==='ret'&&!note){markReq(g('Note'));notify('ملاحظة المرتجع إجبارية، اكتبها الأول');return}
  clearReq(g('Note'));
  var et=editId&&a.tx.find(function(x){return x.id===editId});
  if(et&&((et.type==='open')!==(type==='open'))){notify('الرصيد السابق نوعه ثابت ومش بيتبدل');return}
  var pm=type==='pay'&&g('Pm')?g('Pm').value:'',chq=(pm==='chq'&&et&&et.chq)?et.chq:'';
+ var rcpt=type==='pay'?((a.payRcpt&&g('Rcpt'))?g('Rcpt').value.trim():(et?String(et.rcpt||''):'')):'';
  if(et?!guardOldNew(a,et,{type:type,date:date}):!guardTx(a,{type:type,date:date}))return;
  var W=type==='open'?[]:entryWarns(a,type,amt,date,no,et?et.id:null);
  var sensitive=!!(et&&isOldTx(a,et)&&(et.type!==type||r2(et.amount)!==amt||et.date!==date));
  var commit=function(reason){
   if(et){var old=txSnap(et);lg('تعديل حركة',a.name,fmtTx(et)+'  ←  '+fmtTx({type:type,no:no,amount:amt,date:date}));
    et.type=type;et.no=no;et.date=date;delete et.dateReview;et.amount=amt;et.note=note;et.up=Date.now();
-   if(pm)et.pm=pm;else delete et.pm;if(chq)et.chq=chq;else delete et.chq;
+   if(pm)et.pm=pm;else delete et.pm;if(chq)et.chq=chq;else delete et.chq;if(rcpt)et.rcpt=rcpt;else delete et.rcpt;
    if(type!=='pay'&&type!=='ret')delete et.alloc;
    audit('تعديل حركة',a,et,old,txSnap(et),reason,sensitive);
    editId=null;entryOpen=true;ftype=type;showEntryType(type);save();render();focusEntryAmt();toastUndo('تم حفظ التعديل',function(){undoTx(a.id,old)});return}
   lg('إضافة',a.name,fmtTx({type:type,no:no,amount:amt,date:date}));
-  var nt={id:uid(),ts:Date.now(),type:type,no:no,date:date,amount:amt,note:note};if(pm)nt.pm=pm;if(chq)nt.chq=chq;
+  var nt={id:uid(),ts:Date.now(),type:type,no:no,date:date,amount:amt,note:note};if(pm)nt.pm=pm;if(chq)nt.chq=chq;if(rcpt)nt.rcpt=rcpt;
   a.tx.push(nt);
   audit('إضافة '+NAME[type],a,nt,null,txSnap(nt),'',false);
   showEntryType(type);
@@ -813,7 +830,7 @@ function saveAll(){
  var go0=function(){
   if(sensitive){var parts=[];if(et.type!==type)parts.push('النوع من '+NAME[et.type]+' إلى '+NAME[type]);if(r2(et.amount)!==amt)parts.push('المبلغ');if(et.date!==date)parts.push('التاريخ');askReason('تغيير حركة قديمة','<p style="margin:0;line-height:1.8">دي حركة من يوم شغل فات وبتغيّر '+parts.join(' و')+'. التغيير حساس وبيتسجل قبل وبعد.</p>',commit)}
   else commit('')};
- var go=function(){if(type==='ret')confirmRet(a,[{amt:amt,note:note}],date,go0);else go0()};
+ var go=function(){if(type==='ret')confirmRet(a,[{no:no,amt:amt,note:note}],date,go0);else go0()};
  if(W.length)askW(W,go);else go();
 }
 document.getElementById('main').onclick=function(e){
@@ -877,7 +894,7 @@ document.getElementById('main').oninput=function(e){
  if(e.target.closest&&e.target.closest('#quick')){qSum();return}};
 document.getElementById('main').onkeydown=function(e){
  var tg=e.target;if((e.key==='ArrowUp'||e.key==='ArrowDown')&&tg.classList&&tg.classList.contains('dt')&&tg.id!=='from'&&tg.id!=='to'){var cd=parseDate(tg.value);if(okDate(cd)){e.preventDefault();var nd=addDays(cd,e.key==='ArrowUp'?1:-1);if(nd>today()){notify(FUTURE_DATE);return}tg.value=nd;wdUpd(tg);if(tg.id==='dDate')dayUpd()}return}
- if(e.key!=='Enter')return;if(e.target.closest&&e.target.closest('#quick')){qEnter(e);return}if(e.target.id==='dDate'){dayUpd();return}if(e.target.tagName==='INPUT'&&e.target.closest&&e.target.closest('#entry')){var nx2={fDate:'fAmt',fAmt:(ftype==='inv'||ftype==='open')?'fNo':'fNote'}[e.target.id];if(nx2&&!e.ctrlKey){e.preventDefault();document.getElementById(nx2).focus()}else saveAll()}};
+ if(e.key!=='Enter')return;if(e.target.closest&&e.target.closest('#quick')){qEnter(e);return}if(e.target.id==='dDate'){dayUpd();return}if(e.target.tagName==='INPUT'&&e.target.closest&&e.target.closest('#entry')){var rw2=document.getElementById('fRcptW'),rcOn=rw2&&rw2.style.display!=='none';var nx2=(ftype==='pay'?(rcOn?{fDate:'fRcpt',fRcpt:'fAmt',fAmt:'fNote'}:{fDate:'fAmt',fAmt:'fNote'}):{fDate:'fNo',fNo:'fAmt',fAmt:'fNote'})[e.target.id];if(nx2&&!e.ctrlKey){e.preventDefault();document.getElementById(nx2).focus()}else saveAll()}};
 document.getElementById('main').onchange=function(e){
  if(e.target.id==='aFilter'){statementKind=e.target.value;pgAll=false;renderMain();navObserve();document.getElementById('aFilter').focus({preventScroll:true});return}
  if(e.target.id==='hs'){hs=e.target.value;renderMain();return}
@@ -898,15 +915,17 @@ document.getElementById('main').onchange=function(e){
 function toast(m){if(_localProblem&&_dirty)return;document.querySelectorAll('.toast').forEach(function(x){x.remove()});var t=document.createElement('div');t.textContent=m;t.className='np toast';document.body.appendChild(t);setTimeout(function(){t.remove()},2600)}
 
 /* ===== quick weekly entry ===== */
-function qRowHtml(i){return '<tr><td><span class="num">'+i+'</span></td><td><input class="en qa" inputmode="decimal" placeholder="0.00"></td><td class="qnw"><input class="qn"></td><td class="qpmw" hidden><select class="qpm" aria-label="طريقة الدفع"><option value="">كاش</option><option value="trf">تحويل</option></select></td><td><input class="qo"></td></tr>'}
+function qRowHtml(i){return '<tr><td><span class="num">'+i+'</span></td><td class="qnw"><input class="qn"></td><td><input class="en qa" inputmode="decimal" placeholder="0.00"></td><td class="qpmw" hidden><select class="qpm" aria-label="طريقة الدفع"><option value="">كاش</option><option value="trf">تحويل</option></select></td><td><input class="qo"></td></tr>'}
 function qHelp(type){
- if(type==='inv')return 'اكتب المبلغ ثم رقم الفاتورة واضغط Enter للسطر اللي بعده. تقدر تلصق (Paste) أسطر منسوخة من Excel: رقم ثم مبلغ.';
- if(type==='ret')return 'اكتب المبلغ ثم الملاحظة، والملاحظة إجبارية في كل سطر، واضغط Enter للسطر اللي بعده. قبل الحفظ هيطلع تأكيد واحد بكل السطور. تقدر تلصق (Paste) أسطر منسوخة من Excel: مبلغ ثم ملاحظة.';
+ if(type==='inv')return 'اكتب رقم الفاتورة ثم المبلغ واضغط Enter للسطر اللي بعده. تقدر تلصق (Paste) أسطر منسوخة من Excel: رقم ثم مبلغ.';
+ if(type==='ret')return 'اكتب رقم فاتورة البيع المرتبطة بالمرتجع ثم المبلغ ثم الملاحظة، والرقم لازم يكون فاتورة موجودة عند المورد ده والملاحظة إجبارية في كل سطر، واضغط Enter للسطر اللي بعده. قبل الحفظ هيطلع تأكيد واحد بكل السطور. تقدر تلصق (Paste) أسطر منسوخة من Excel: رقم فاتورة ثم مبلغ ثم ملاحظة.';
+ var ca=acc();if(ca&&ca.payRcpt)return 'اكتب رقم الإيصال (اختياري) ثم المبلغ واضغط Enter للسطر اللي بعده. طريقة الدفع لكل سطر لوحدها: كاش أو تحويل. تقدر تلصق (Paste) أسطر منسوخة من Excel: رقم إيصال ثم مبلغ ثم ملاحظة.';
  return 'اكتب المبلغ واضغط Enter للسطر اللي بعده. طريقة الدفع لكل سطر لوحدها: كاش أو تحويل. تقدر تلصق (Paste) أسطر منسوخة من Excel: مبلغ ثم ملاحظة.'}
 function qSyncType(type){
  var t=document.getElementById('qTitle');if(t)t.textContent='إدخال سريع: '+QNAME[type]+' مرة واحدة';
- var l=document.getElementById('qNoL');if(l){l.textContent='رقم الفاتورة';l.hidden=type!=='inv'}
- document.querySelectorAll('#qb .qnw').forEach(function(c){c.hidden=type!=='inv'});
+ var ca=acc(),rcOn=type==='pay'&&ca&&ca.payRcpt;
+ var l=document.getElementById('qNoL');if(l){l.textContent=rcOn?'رقم الإيصال (اختياري)':'رقم الفاتورة';l.hidden=type==='pay'&&!rcOn}
+ document.querySelectorAll('#qb .qnw').forEach(function(c){c.hidden=type==='pay'&&!rcOn});
  var qnl=document.getElementById('qNoteL');if(qnl)qnl.textContent=type==='ret'?'ملاحظة (إجبارية)':'ملاحظة';
  var h=document.getElementById('qHelp');if(h)h.textContent=qHelp(type);
  var pm=document.getElementById('qPmL');if(pm)pm.hidden=type!=='pay';
@@ -922,7 +941,7 @@ function qRestore(rows){var b=document.getElementById('qb');if(!b)return;
  rows.forEach(function(x,i){var r=b.rows[i];r.querySelector('.qa').value=x.amt;r.querySelector('.qn').value=x.no;
   r.querySelector('.qo').value=x.note;if(r.querySelector('.qpm'))r.querySelector('.qpm').value=x.pm||''});qSum()}
 function qAddRow(n){var b=document.getElementById('qb');if(!b)return;for(var k=0;k<(n||1);k++)b.insertAdjacentHTML('beforeend',qRowHtml(b.rows.length+1));
- var qt=document.getElementById('qType');if(qt)document.querySelectorAll('#qb .qnw').forEach(function(c){c.hidden=qt.value!=='inv'})}
+ var qt=document.getElementById('qType');if(qt){var ca=acc();document.querySelectorAll('#qb .qnw').forEach(function(c){c.hidden=qt.value==='pay'&&!(ca&&ca.payRcpt)})}}
 function closeQuick(){var s=document.getElementById('qslot');if(s)s.innerHTML=''}
 function openQuick(){
  if(!can('tx')){deny();return}
@@ -932,12 +951,12 @@ function openQuick(){
  slot.innerHTML='<div class="card np" id="quick" style="border-color:var(--g);margin-bottom:12px"><h2 id="qTitle">إدخال سريع: '+QNAME[qtype]+' مرة واحدة</h2>'+
  '<div class="row" style="flex-wrap:wrap;align-items:flex-end"><div class="f" style="flex:1 1 170px"><label>التاريخ (لكل السطور)<small class="wd">'+dayName(entryDate(qtype,acc()))+'</small></label><input class="en dt" inputmode="numeric" placeholder="24 أو 24/11 أو 24/11/2026" maxlength="10" id="qDate" value="'+entryDate(qtype,acc())+'"></div>'+
  '<div class="f" style="flex:1 1 150px"><label>النوع</label><select id="qType"><option value="inv">فاتورة</option><option value="ret">مرتجع</option><option value="pay">دفع</option></select></div></div>'+
- '<div class="tw"><table class="qtable"><thead><tr><th>#</th><th>المبلغ</th><th id="qNoL">'+NOL[qtype]+'</th><th id="qPmL" hidden>طريقة الدفع</th><th id="qNoteL">ملاحظة</th></tr></thead><tbody id="qb"></tbody></table></div>'+
+ '<div class="tw"><table class="qtable"><thead><tr><th>#</th><th id="qNoL">'+NOL[qtype]+'</th><th>المبلغ</th><th id="qPmL" hidden>طريقة الدفع</th><th id="qNoteL">ملاحظة</th></tr></thead><tbody id="qb"></tbody></table></div>'+
  '<div class="row" style="margin-top:8px;align-items:center;flex-wrap:wrap"><button class="sec" id="qAdd">+ سطر</button><span>عدد السطور: <b id="qCnt">0</b></span><span>الإجمالي: <b id="qSum">0.00</b></span><button id="qSave">حفظ الكل</button><button class="sec" id="qClose">إغلاق</button></div>'+
  '<div id="qHelp" style="color:var(--mute);font-size:13px">'+qHelp(qtype)+'</div></div>';
  document.getElementById('qType').value=qtype;
  qAddRow(8);qSyncType(qtype);
- var f=document.querySelector('#qb .qa');if(f)f.focus();
+ var f=document.querySelector(qtype==='pay'?'#qb .qa':'#qb .qn');if(f)f.focus();
  document.getElementById('quick').scrollIntoView({block:'nearest'});
 }
 function qSum(){
@@ -951,9 +970,10 @@ function qEnter(e){
  var tr=t.closest('tr');if(!tr)return;
  e.preventDefault();
  var qtype=document.getElementById('qType')?document.getElementById('qType').value:'inv';
- if(t.classList.contains('qa')){(qtype==='inv'?tr.querySelector('.qn'):tr.querySelector('.qo')).focus();return}
+ if(t.classList.contains('qn')){tr.querySelector('.qa').focus();return}
+ if(t.classList.contains('qa')){tr.querySelector('.qo').focus();return}
  var nx=tr.nextElementSibling;if(!nx){qAddRow();nx=tr.nextElementSibling}
- nx.querySelector('.qa').focus();
+ var ca=acc();nx.querySelector(qtype==='pay'&&!(ca&&ca.payRcpt)?'.qa':'.qn').focus();
 }
 function qSave(){
  var a=acc();if(!a)return;if(!can('tx')){deny();return}
@@ -965,14 +985,17 @@ function qSave(){
  if(date>today()){notify(FUTURE_DATE);return}
  var items=[],rows=document.getElementById('qb').rows;
  for(var i=0;i<rows.length;i++){
-  var r=rows[i],no=type==='inv'?r.querySelector('.qn').value.trim():'',raw=r.querySelector('.qa').value.trim(),note=r.querySelector('.qo').value.trim(),pm=type==='pay'&&r.querySelector('.qpm')?r.querySelector('.qpm').value:'';
-  if(raw===''&&!no&&!note)continue;
+  var r=rows[i],no=type==='pay'?'':r.querySelector('.qn').value.trim(),rcpt=type==='pay'&&a.payRcpt?r.querySelector('.qn').value.trim():'',raw=r.querySelector('.qa').value.trim(),note=r.querySelector('.qo').value.trim(),pm=type==='pay'&&r.querySelector('.qpm')?r.querySelector('.qpm').value:'';
+  if(raw===''&&!no&&!rcpt&&!note)continue;
   var amt=r2(calcVal(raw));
   if(!(amt>0)){notify('سطر '+(i+1)+': اكتب مبلغًا أكبر من صفر');return}
   if(type==='inv'&&!no){notify('سطر '+(i+1)+': اكتب رقم الفاتورة');return}
+  if(type==='ret'){var rne2=retNoErr(a,no,null);
+   if(rne2){markReq(r.querySelector('.qn'));notify('سطر '+(i+1)+': '+rne2);return}
+   clearReq(r.querySelector('.qn'))}
   if(type==='ret'&&!note){markReq(r.querySelector('.qo'));notify('سطر '+(i+1)+': ملاحظة المرتجع إجبارية، اكتبها الأول');return}
   clearReq(r.querySelector('.qo'));
-  items.push({no:no,amt:amt,note:note,pm:pm});
+  items.push({no:no,amt:amt,note:note,pm:pm,rcpt:rcpt});
  }
  if(!items.length){notify('مفيش سطور فيها مبالغ');return}
   var W=[];
@@ -985,7 +1008,7 @@ function qSave(){
   if(type==='pay'||type==='ret'){var cb=Math.max(totals(a).b,0);if(Accounts.overpayWarning(a,type,qt,today(),{balance:cb,tolerance:0.005}))W.push('إجمالي ال'+NAME[type]+' ('+n2(qt)+') أكبر من المديونية الحالية ('+n2(cb)+').')}
   var dw=dateWarn(date);if(dw)W.push(dw);
   var go0=function(){var now=Date.now();lg('إدخال سريع',a.name,items.length+' '+NAME[type]);
- items.forEach(function(x,n){var nt={id:uid(),ts:now+n,type:type,no:x.no,date:date,amount:x.amt,note:x.note};if(x.pm)nt.pm=x.pm;
+ items.forEach(function(x,n){var nt={id:uid(),ts:now+n,type:type,no:x.no,date:date,amount:x.amt,note:x.note};if(x.pm)nt.pm=x.pm;if(x.rcpt)nt.rcpt=x.rcpt;
   a.tx.push(nt);audit('إضافة '+NAME[type]+' (إدخال سريع)',a,nt,null,txSnap(nt),'',false)});
  ftype=type;showEntryType(type);
  save();render();toast('تم حفظ '+items.length+' ('+NAME[type]+')');};
@@ -1005,8 +1028,9 @@ document.getElementById('main').onpaste=function(e){
   if(parts.length<2){var m=l.trim().match(/^(.*?)[\s,;]+([\d.,\u0660-\u0669\u066B]+)$/);parts=m?[m[1],m[2]]:[l,'']}
   while(b.rows.length<=idx+k)qAddRow();
   var r=b.rows[idx+k],pt=document.getElementById('qType')?document.getElementById('qType').value:'inv';
-  if(pt==='inv'){r.querySelector('.qn').value=parts[0].trim();r.querySelector('.qa').value=parts[1]||'';
-   if(parts[2])r.querySelector('.qo').value=parts[2].trim()}
+  var ca=acc();
+  if(pt==='inv'||pt==='ret'||(pt==='pay'&&ca&&ca.payRcpt)){r.querySelector('.qn').value=parts[0].trim();r.querySelector('.qa').value=parts[1]||'';
+   if(parts[2])r.querySelector('.qo').value=parts.slice(2).join(' ').trim()}
   else{r.querySelector('.qa').value=parts[0].trim();
    if(parts[1])r.querySelector('.qo').value=parts.slice(1).join(' ').trim()}
  });
@@ -1635,7 +1659,7 @@ function undoMove(from,to,old,res){if(!can('edit')||!can('del'))return;
  lg('تراجع عن نقل',to.name,fmtTx(old)+' ← '+from.name);
  audit('تراجع عن نقل',from,old,txSnap(res.moved),txSnap(old),'',false);
  save();render();toast('رجعت الحركة زي ما كانت')}
-function accMetaOf(a){var m={};if(a.kind==='oth')m.kind='oth';['phone','rep','memo','term','tu','invToday','debtLimit'].forEach(function(k){if(a[k]!=null)m[k]=a[k]});return m}
+function accMetaOf(a){var m={};if(a.kind==='oth')m.kind='oth';['phone','rep','memo','term','tu','invToday','debtLimit','payRcpt'].forEach(function(k){if(a[k]!=null)m[k]=a[k]});return m}
 function delTx(id){var a=acc(),t=a.tx.find(function(x){return x.id===id});if(!t)return;if(!can('del')){deny();return}if(!guardTx(a,t))return;
  dlg('تأكيد حذف حركة',delInfo([['الحساب','<b>'+esc(a.name)+'</b>'],['النوع','<b class="c-'+(t.type==='open'?'inv':t.type)+'">'+NAME[t.type]+'</b>']].concat(dispNo(t)?[['رقم الفاتورة',esc(dispNo(t))]]:[]).concat([['التاريخ',D(t.date)],['المبلغ','<b>'+fmt(t.amount)+'</b>']]).concat(t.note?[['ملاحظة',esc(t.note)]]:[]),'الحركة دي هتتشال من الحساب والرصيد هيتغير. تقدر ترجعها من سلة المحذوفات خلال 30 يوم.'),[['إلغاء'],['حذف الحركة','dng',function(){askReason('سبب حذف الحركة','<p style="margin:0;line-height:1.8">الحذف حساس وبيتسجل في سجل التدقيق قبل الحذف.</p>',function(reason){
  a.tx=a.tx.filter(function(x){return x.id!==id});delMark(id);(db.trash=db.trash||[]).push({id:uid(),k:'tx',ts:Date.now(),aid:a.id,an:a.name,accMeta:accMetaOf(a),tx:t});
@@ -1903,7 +1927,7 @@ function xlsx(rows,filename,opts){opts=opts||{};var enc=new TextEncoder(),widths
 function statementExport(a,formatted){
  var n=formatted?n2:function(x){return x};
  normAccTab();var type=statementKind==='all'?'':statementKind;
- if(type){var total=0,hasNo=type==='inv',rows=[hasNo?['التاريخ','المبلغ','الرقم','ملاحظة']:['التاريخ','المبلغ','ملاحظة']];
+ if(type){var total=0,hasNo=(type==='inv'||type==='ret'||(type==='pay'&&(a.payRcpt||a.tx.some(function(t){return t.type==='pay'&&t.rcpt})))),rows=[hasNo?['التاريخ','المبلغ','الرقم','ملاحظة']:['التاريخ','المبلغ','ملاحظة']];
   sorted(a).forEach(function(t){if(!inRange(t)||!listMatch(t,type))return;var amt=Math.abs(t.amount);total=r2(total+amt);
    rows.push(hasNo?[t.date,n(amt),t.type==='open'?'رصيد سابق':dispNo(t),t.note||'']:[t.date,n(amt),t.note||''])});
   rows.push(hasNo?['الإجمالي',n(total),'','']:['الإجمالي',n(total),'']);
@@ -2106,6 +2130,7 @@ function openAddAcc(kind){if(!can('acc')){deny();return}kind=kind==='oth'?'oth':
   '<label>رصيد سابق (اختياري)</label><input class="en" id="naAmt" inputmode="decimal" placeholder="سيبه فاضي لو مفيش حساب قديم">'+
   '<div class="seg" id="naDir"><button data-d="1">عليّا له (فلوس هدفعها)</button><button data-d="-1">ليّا عنده (رصيد لصالحي)</button></div>'+
   '<div id="naTermW"><label>مدة السداد (الفواتير تتدفع بعد)</label>'+termFields('naTerm',1,'w')+'<label>حد تنبيه المديونية (اختياري)</label><input class="en" id="naLimit" inputmode="decimal" placeholder="سيبه فاضي لو مفيش تنبيه"></div>'+
+  '<label class="chk" style="margin-top:10px"><input type="checkbox" id="naRcpt"> رقم الإيصال في الدفع (خانة اختيارية تظهر عند تسجيل دفع للحساب ده)</label>'+
   '<div id="naErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
   [['إلغاء'],['إضافة','',function(){var ne=document.getElementById('naName'),n=ne.value.trim(),er=document.getElementById('naErr');
    if(!n){er.textContent='اكتب الاسم الأول';ne.focus();return false}
@@ -2114,7 +2139,7 @@ function openAddAcc(kind){if(!can('acc')){deny();return}kind=kind==='oth'?'oth':
    var av=document.getElementById('naAmt'),v=av.value.trim()?calcVal(av.value):0;if(isNaN(v)){er.textContent='اكتب مبلغ رصيد واضح (مثلاً 12.50) أو سيبه فاضي';av.focus();return false}v=Math.abs(v)*dir;
    var tr=kind==='sup'?termRead('naTerm'):null;if(kind==='sup'&&!tr){er.textContent='اكتب مدة السداد: رقم من 1 لـ 365 يوم، أو من 1 لـ 52 أسبوع';document.getElementById('naTermN').focus();return false}
    var lv=document.getElementById('naLimit').value.trim(),lim=lv?calcVal(lv):0;if(kind==='sup'&&lv&&!(lim>0)){er.textContent='حد تنبيه المديونية لازم يكون رقم أكبر من صفر، أو سيبه فاضي';document.getElementById('naLimit').focus();return false}
-   dclose();createAcc(n,v,kind,tr,kind==='sup'?lim:0);toast('تمت الإضافة، سجّل أول فاتورة من الخانة اللي تحت')}]]);
+   dclose();createAcc(n,v,kind,tr,kind==='sup'?lim:0,document.getElementById('naRcpt').checked);toast('تمت الإضافة، سجّل أول فاتورة من الخانة اللي تحت')}]]);
  var sync=function(){dlgEl.querySelectorAll('#naKind [data-k]').forEach(function(b){b.classList.toggle('on',b.dataset.k===kind)});dlgEl.querySelectorAll('#naDir [data-d]').forEach(function(b){b.classList.toggle('on',+b.dataset.d===dir)});document.getElementById('naTermW').style.display=kind==='sup'?'':'none'};
  dlgEl.querySelector('#naKind').onclick=function(e){var b=e.target.closest('[data-k]');if(b){kind=b.dataset.k;sync()}};
  dlgEl.querySelector('#naDir').onclick=function(e){var b=e.target.closest('[data-d]');if(b){dir=+b.dataset.d;sync()}};
@@ -2128,38 +2153,43 @@ function openQuickTx(type,preFill){
  var S=sups(),O=oths(),td=entryDate(type,cur);
  dlg(inv?'تسجيل فاتورة جديدة':ret?'تسجيل مرتجع جديد':'تسجيل دفع جديد','<label>الحساب</label><select id="qtAcc"><option value="">اختار المورد...</option>'+(S.length?'<optgroup label="الموردين">'+opt(S)+'</optgroup>':'')+(O.length?'<optgroup label="موردين أخرى">'+opt(O)+'</optgroup>':'')+'</select>'+
   '<div class="qtg"><div><label>التاريخ <small class="wd">'+dayName(td)+'</small></label><input class="en dt" id="qtDate" inputmode="numeric" maxlength="10" value="'+td+'"></div>'+
-  '<div><label>المبلغ</label><input class="en" id="qtAmt" inputmode="decimal" placeholder="0.00"></div>'+
-  (inv?'<div><label>رقم الفاتورة</label><input id="qtNo"></div>':'')+'</div>'+
-  ((inv||ret)?'':'<div class="qtg" style="grid-template-columns:1fr 1fr"><div><label>طريقة الدفع</label><select id="qtPm"><option value="">كاش</option><option value="trf">تحويل</option></select></div></div>')+
+  ((inv||ret)?'<div><label>رقم الفاتورة</label><input id="qtNo"></div>':'<div id="qtRcptW" style="display:none"><label>رقم الإيصال (اختياري)</label><input id="qtRcpt"></div>')+
+  '<div><label>المبلغ</label><input class="en" id="qtAmt" inputmode="decimal" placeholder="0.00"></div></div>'+
+  ((inv||ret)?'':'<div class="qtg"><div><label>طريقة الدفع</label><select id="qtPm"><option value="">كاش</option><option value="trf">تحويل</option></select></div></div>')+
   '<label>'+(ret?'ملاحظة (إجبارية)':'ملاحظة (اختياري)')+'</label><input id="qtNote">'+
   '<div id="qtErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
   [['إلغاء'],['حفظ','',function(){
    var g=function(k){return document.getElementById('qt'+k)},er=function(m,f){g('Err').textContent=m;if(f)f.focus();return false};
-   var a=db.accounts.find(function(x){return x.id===g('Acc').value}),amt=r2(calcVal(g('Amt').value)),date=parseDate(g('Date').value),no=inv&&g('No')?g('No').value.trim():'',note=g('Note').value.trim();
+   var a=db.accounts.find(function(x){return x.id===g('Acc').value}),amt=r2(calcVal(g('Amt').value)),date=parseDate(g('Date').value),no=g('No')?g('No').value.trim():'',note=g('Note').value.trim();
    if(!a)return er('اختار الحساب الأول',g('Acc'));
    if(!(amt>0))return er('اكتب مبلغ أكبر من صفر',g('Amt'));
    if(!date)return er('اكتب التاريخ',g('Date'));
    if(!okDate(date))return er('اكتب التاريخ بالشكل ده: 2026-11-23',g('Date'));if(date>today())return er(FUTURE_DATE,g('Date'));
    if(inv&&!no)return er('اكتب رقم الفاتورة',g('No'));
+   if(ret){var rne3=retNoErr(a,no,null);
+    if(rne3){markReq(g('No'));return er(rne3,g('No'))}clearReq(g('No'))}
    if(ret&&!note){markReq(g('Note'));return er('ملاحظة المرتجع إجبارية، اكتبها الأول',g('Note'))}
    clearReq(g('Note'));
-   var pm=type==='pay'&&g('Pm')?g('Pm').value:'',chq='';
+   var pm=type==='pay'&&g('Pm')?g('Pm').value:'',chq='',rcpt=type==='pay'&&a.payRcpt&&g('Rcpt')?g('Rcpt').value.trim():'';
    if(!guardTx(a,{type:type,date:date}))return false;
    var commit=function(){lg('إضافة',a.name,fmtTx({type:type,no:no,amount:amt,date:date}));
-    var nt={id:uid(),ts:Date.now(),type:type,no:no,date:date,amount:amt,note:note};if(pm)nt.pm=pm;if(chq)nt.chq=chq;
+    var nt={id:uid(),ts:Date.now(),type:type,no:no,date:date,amount:amt,note:note};if(pm)nt.pm=pm;if(chq)nt.chq=chq;if(rcpt)nt.rcpt=rcpt;
     a.tx.push(nt);
     audit('إضافة '+NAME[type],a,nt,null,txSnap(nt),'',false);
     save();render();toast('تم حفظ '+NAME[type]+' في حساب '+a.name)};
-   var fill={acc:a.id,date:date,amt:g('Amt').value,note:note,pm:type==='pay'&&g('Pm')?g('Pm').value:''};
-   var go=function(){if(ret)confirmRet(a,[{amt:amt,note:note}],date,commit,function(){openQuickTx(type,fill)});else commit()};
+   var fill={acc:a.id,date:date,amt:g('Amt').value,no:no,note:note,pm:type==='pay'&&g('Pm')?g('Pm').value:'',rcpt:rcpt};
+   var go=function(){if(ret)confirmRet(a,[{no:no,amt:amt,note:note}],date,commit,function(){openQuickTx(type,fill)});else commit()};
    var W=entryWarns(a,type,amt,date,no,null);if(W.length){askW(W,go);return}go()}]]);
- var aE=document.getElementById('qtAcc');if(aE)aE.onchange=function(){var a2=db.accounts.find(function(x){return x.id===aE.value}),d2=document.getElementById('qtDate');if(d2){d2.value=entryDate(type,a2);wdUpd(d2)}};
+ var aE=document.getElementById('qtAcc'),rcSync=function(){var a2=db.accounts.find(function(x){return x.id===aE.value}),rw=document.getElementById('qtRcptW');if(rw)rw.style.display=(type==='pay'&&a2&&a2.payRcpt)?'':'none'};
+ if(aE)aE.onchange=function(){var a2=db.accounts.find(function(x){return x.id===aE.value}),d2=document.getElementById('qtDate');if(d2){d2.value=entryDate(type,a2);wdUpd(d2)}rcSync()};rcSync();
  var dE=document.getElementById('qtDate');
  dE.oninput=function(){wdUpd(dE)};dE.onblur=function(){var v=parseDate(dE.value);if(okDate(v)){dE.value=v;wdUpd(dE)}};
- ['qtDate','qtAmt'].forEach(function(k,i){document.getElementById(k).addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();e.stopPropagation();document.getElementById(i?(inv?'qtNo':'qtNote'):'qtAmt').focus()}})});
+ var qtFlow=(inv||ret)?['qtDate','qtNo','qtAmt']:['qtDate','qtAmt'];
+ qtFlow.forEach(function(k,i){document.getElementById(k).addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();e.stopPropagation();document.getElementById(qtFlow[i+1]||'qtNote').focus()}})});
  if(preFill){var pf=function(id,v){var e=document.getElementById(id);if(e&&v!=null)e.value=v};
-  pf('qtDate',preFill.date);pf('qtAmt',preFill.amt);pf('qtNote',preFill.note);pf('qtPm',preFill.pm);
+  pf('qtDate',preFill.date);pf('qtAmt',preFill.amt);pf('qtNo',preFill.no);pf('qtNote',preFill.note);pf('qtPm',preFill.pm);pf('qtRcpt',preFill.rcpt);rcSync();
   var d3=document.getElementById('qtDate');if(d3)wdUpd(d3)}
+ var dlgIn=document.getElementById('dlg');if(dlgIn)dlgIn.oninput=function(e){if(e.target.classList&&e.target.classList.contains('reqErr')&&e.target.value.trim())clearReq(e.target)};
  document.getElementById(pre?'qtAmt':'qtAcc').focus()}
 
 document.getElementById('helpBtn').onclick=function(e){e.stopPropagation();showHelp()};
@@ -2328,11 +2358,12 @@ function undoTx(aid,old){if(!can('edit'))return;var a=db.accounts.find(function(
  lg('تراجع عن تعديل',a.name,fmtTx(t)+'  ←  '+fmtTx(old));Object.keys(t).forEach(function(k){delete t[k]});Object.assign(t,old);
  audit('تراجع عن تعديل',a,t,before,txSnap(t),'',false);
  editId=null;save();render();toast('رجعت الحركة زي ما كانت')}
-function editAcc(){var a=acc();if(!a)return;if(!can('acc')){deny();return}var kind=isO(a)?'oth':'sup',k0=kind,old={name:a.name,kind:a.kind,phone:a.phone,rep:a.rep,memo:a.memo,term:a.term,tu:a.tu,invToday:a.invToday,debtLimit:a.debtLimit};
+function editAcc(){var a=acc();if(!a)return;if(!can('acc')){deny();return}var kind=isO(a)?'oth':'sup',k0=kind,old={name:a.name,kind:a.kind,phone:a.phone,rep:a.rep,memo:a.memo,term:a.term,tu:a.tu,invToday:a.invToday,debtLimit:a.debtLimit,payRcpt:a.payRcpt};
  dlg('بيانات الحساب','<label>الاسم</label><input id="eaName" value="'+esc(a.name)+'">'+
   '<label>نوع الحساب</label><div class="seg" id="eaKind"><button data-k="sup">مورد</button><button data-k="oth">مورد أخرى (تحت التصريف / مستلزمات)</button></div><div id="eaNote" style="color:var(--mute);font-size:13px;line-height:1.7"></div>'+
   '<div class="qtg" style="grid-template-columns:1fr 1fr"><div><label>رقم التليفون / واتساب</label><input class="en" id="eaPhone" inputmode="tel" value="'+esc(a.phone||'')+'" placeholder="01xxxxxxxxx"></div><div><label>اسم المندوب</label><input id="eaRep" value="'+esc(a.rep||'')+'"></div></div>'+
   '<div id="eaTermW"><label>مدة السداد (الفواتير تتدفع بعد)</label>'+termFields('eaTerm',termN(a),termU(a))+'<label class="chk" style="margin-top:10px"><input type="checkbox" id="eaInvToday"'+(a.invToday?' checked':'')+'> فواتيرها بتاريخ اليوم</label><label>حد تنبيه المديونية (اختياري)</label><input class="en" id="eaLimit" inputmode="decimal" value="'+(a.debtLimit>0?a.debtLimit:'')+'" placeholder="سيبه فاضي لو مفيش تنبيه"></div>'+
+  '<label class="chk" style="margin-top:10px"><input type="checkbox" id="eaRcpt"'+(a.payRcpt?' checked':'')+'> رقم الإيصال في الدفع (خانة اختيارية تظهر عند تسجيل دفع للحساب ده)</label>'+
   '<label>ملاحظة ثابتة</label><input id="eaMemo" value="'+esc(a.memo||'')+'" placeholder="مثلاً: بيقبل تحويل بس">'+
   '<div id="eaErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:4px"></div>',
   [['إلغاء'],['حفظ','',function(){var g=function(k){return document.getElementById('ea'+k)},n=g('Name').value.trim(),er=g('Err');
@@ -2344,18 +2375,19 @@ function editAcc(){var a=acc();if(!a)return;if(!can('acc')){deny();return}var ki
    if(rp.length>100){er.textContent='اسم المندوب لازم يكون 100 حرف أو أقل';g('Rep').focus();return false}
    if(mm.length>500){er.textContent='الملاحظة الثابتة لازم تكون 500 حرف أو أقل';g('Memo').focus();return false}
    if(!tr){er.textContent='اكتب مدة السداد: رقم من 1 لـ 365 يوم، أو من 1 لـ 52 أسبوع';g('TermN').focus();return false}
-   var iv=!!(document.getElementById('eaInvToday')||{}).checked;if(kind!=='sup')iv=false;
+   var iv=!!(document.getElementById('eaInvToday')||{}).checked;if(kind!=='sup')iv=false;var prc=!!(document.getElementById('eaRcpt')||{}).checked;
    var lv2=document.getElementById('eaLimit').value.trim(),lim2=lv2?calcVal(lv2):0;if(kind==='sup'&&lv2&&!(lim2>0)){g('Err').textContent='حد تنبيه المديونية لازم يكون رقم أكبر من صفر، أو سيبه فاضي';document.getElementById('eaLimit').focus();return false}if(kind!=='sup')lim2=0;
    var ch=[];if(n!==a.name)ch.push('الاسم: '+a.name+' ← '+n);if(kind!==k0)ch.push('النوع: '+(kind==='oth'?'مورد أخرى':'مورد'));if(ph!==(a.phone||''))ch.push('التليفون: '+(ph||'—'));if(rp!==(a.rep||''))ch.push('المندوب: '+(rp||'—'));if(kind==='sup'&&(tr.n!==termN(a)||tr.u!==termU(a)))ch.push('مدة السداد: '+termTxt({term:tr.n,tu:tr.u}));if(mm!==(a.memo||''))ch.push('الملاحظة');
    if(iv!==!!a.invToday)ch.push('فواتيرها بتاريخ اليوم: '+(iv?'آه':'لأ'));
    if((lim2||0)!==(a.debtLimit||0))ch.push('حد تنبيه المديونية: '+(lim2?lim2:'من غير تنبيه'));
+   if(prc!==!!a.payRcpt)ch.push('رقم الإيصال في الدفع: '+(prc?'مفعّل':'مقفول'));
    if(!ch.length)return;
    if(kind!==k0||iv!==!!a.invToday){var probe={kind:kind,invToday:iv},ct2=a.tx.find(function(t){return (t.type==='inv'||t.type==='ret')&&(!Integ.canMutateTx(db,a,t).ok||!Integ.canMutateTx(db,probe,t).ok)});
     if(ct2){closedMsg(Integ.txWorkday(a,ct2)||Integ.txWorkday(probe,ct2));return false}}
    lg('تعديل حساب',a.name,ch.join(' / '));
-   a.name=n;Accounts.convertKind(a,kind==='oth'?'oth':'sup');['phone','rep','memo'].forEach(function(k){var v={phone:ph,rep:rp,memo:mm}[k];if(v)a[k]=v;else delete a[k]});if(kind==='sup')setTerm(a,tr.n,tr.u);if(iv)a.invToday=true;else delete a.invToday;if(lim2>0)a.debtLimit=r2(lim2);else delete a.debtLimit;
+   a.name=n;Accounts.convertKind(a,kind==='oth'?'oth':'sup');['phone','rep','memo'].forEach(function(k){var v={phone:ph,rep:rp,memo:mm}[k];if(v)a[k]=v;else delete a[k]});if(kind==='sup')setTerm(a,tr.n,tr.u);if(iv)a.invToday=true;else delete a.invToday;if(lim2>0)a.debtLimit=r2(lim2);else delete a.debtLimit;if(prc)a.payRcpt=true;else delete a.payRcpt;
    if(kind!==k0){htab=kind==='oth'?'ot':'co';arrearsOpen=false}
-   audit('تعديل حساب',a,null,old,{name:a.name,kind:a.kind,phone:a.phone,rep:a.rep,memo:a.memo,term:a.term,tu:a.tu,invToday:a.invToday,debtLimit:a.debtLimit},'',false);
+   audit('تعديل حساب',a,null,old,{name:a.name,kind:a.kind,phone:a.phone,rep:a.rep,memo:a.memo,term:a.term,tu:a.tu,invToday:a.invToday,debtLimit:a.debtLimit,payRcpt:a.payRcpt},'',false);
    save();render();toastUndo('تم حفظ بيانات الحساب',function(){var b=db.accounts.find(function(x){return x.id===a.id});if(!b)return;lg('تراجع عن تعديل حساب',b.name,'');Object.keys(old).forEach(function(k){if(old[k]==null)delete b[k];else b[k]=old[k]});save();render();toast('رجعت البيانات زي ما كانت')})}]]);
  var sync=function(){dlgEl.querySelectorAll('#eaKind [data-k]').forEach(function(b){b.classList.toggle('on',b.dataset.k===kind)});document.getElementById('eaTermW').style.display=kind==='sup'?'':'none';
   document.getElementById('eaNote').textContent=kind===k0?'':(kind==='oth'?'الحساب هيتنقل لـ «موردين أخرى»، ومش هيتحسب له متأخرات.':'الحساب هيتنقل لـ «الموردين»، والمتأخرات هتتحسب له.')};
@@ -2917,6 +2949,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.0.10',date:'26 ديسمبر 2026',summary:'مراجعة تنسيق شاملة لكل الصفحات والنوافذ والأزرار، ورقم فاتورة المرتجع رجع إجباري ومطابق، ورقم إيصال اختياري للمورد المفعّل، وإصلاح تقل التنقل والإدخال.',
+  major:['تنسيق كل الصفحات والتبويبات والنوافذ والكروت والجداول اتراجع واتوحد على الموبايل والكمبيوتر نهاري وليلي: الخانات والأعمدة موزعة على قد محتواها من غير فراغات فاضية أو محشورة، وشريط فلاتر كشف الحساب وجداوله وكروت ملخص الحساب متوازنة، والأزرار نفس النوع نفس الشكل والحجم والترتيب في كل صفحة.','رقم الفاتورة رجع في المرتجع قبل المبلغ وبقى إجباري ولازم يطابق فاتورة مسجلة عند نفس المورد، ومرتجعات كتير على نفس الرقم مسموحة. ملاحظة المرتجع الإجبارية والتأكيد قبل إتمامه زي ما هما. ورقم الفاتورة في الفاتورة بقى قبل المبلغ كمان.','رقم الإيصال في الدفع بقى إعداد اختياري لكل حساب لوحده: تفعّله للمورد اللي عايزه من بياناته، فتظهر خانته قبل المبلغ في الدفع وتعبئتها اختيارية، وباقي الموردين ما تظهرش عندهم.'],
+  minor:['التنقل بين الصفحات والإدخال بقوا أخف: حسابات كانت بتتكرر على كل حركة بقت محفوظة مؤقتًا، فالفتح والتبديل والكتابة أسرع من غير تغيير شكل أو أرقام أو بيانات.']},
  {v:'2.0.9',date:'26 ديسمبر 2026',summary:'شيل خانة رقم الدفع وخانة رقم المرتجع، وملاحظة المرتجع بقت إجبارية مع تأكيد قبل ما المرتجع يتم.',
   major:['خانة رقم الدفع اتشالت من الدفع وخانة رقم المرتجع اتشالت من المرتجع، في الإضافة والتعديل والإدخال السريع على الموبايل والكمبيوتر، للموردين وموردين أخرى. أرقام الدفع والمرتجع القديمة ما بقتش تظهر في الحركات وكشف الحساب والتقارير والبحث والطباعة والتصدير وواتساب، وبياناتها نفسها محفوظة زي ما هي. رقم الفاتورة زي ما هو.','ملاحظة المرتجع بقت إجبارية: من غير ملاحظة مكتوبة المرتجع ما بيتحفظش، وبيظهر تنبيه والخانة بتتميز. وقبل ما المرتجع يتم بتطلع نافذة تأكيد فيها الحساب والتاريخ والمبلغ والملاحظة، وما بيتحفظش غير بعد التأكيد. الإدخال السريع لعدة مرتجعات له تأكيد واحد مجمع بكل السطور.'],
   minor:[]},
@@ -3072,7 +3107,7 @@ function guideHtml(){var G=[
  ['الشريط العلوي والجانبي','الشريط العلوي فيه أدوات الشغل اليومي بس: سهم الرجوع، واسم الصفحة الحالية وسياقها، والبحث والإشعارات وحالة المزامنة. الإعدادات والمساعدة تحت القائمة الجانبية على الكمبيوتر ومن «المزيد» على الموبايل، ودخول المدير المؤقت للموظف من نفس المكان. اسم الصيدلية على الكمبيوتر في القائمة الجانبية بس، وعلى الموبايل فوق في الشريط العلوي. القائمة الجانبية تتكبر وتتصغر من زر التصغير تحتها، وكارت المستخدم تحتها فيه الاسم والإصدار والخروج.'],
  ['العرض ودقة الشاشة','العرض من الإعدادات ← المظهر: «تلقائي» يظبط النسبة حسب الشاشة، أو «يدوي» بأزرار ناقص وزائد من 50% لـ150%، من غير اختيارات حجم جاهزة ولا كثافة عرض؛ وبيتحفظ على الجهاز وبيتطبق في الدخول وكل الصفحات. دقة الشاشة تلقائية افتراضيًا، وتلقائي يعني البرنامج يشتغل على دقة الكمبيوتر الطبيعية من غير ما يغيّر أي حاجة. لو حددت دقة بنفسك من الإعدادات ← المظهر، تشتغل والبرنامج قدامك وترجع الأصلية أول ما تبدّل لبرنامج تاني أو تصغّر أو تخرج، من غير تغيير دائم في الويندوز. لو الدقة المحددة مش مدعومة على الشاشة، البرنامج يفضل على الدقة الأصلية ويعرض سببًا مفهومًا. ملء الشاشة من الزر اللي فوق جنب البحث أو F11، والخروج بـEsc أو نفس الزر. مقاس الورق في تبويب الصيدلية، واختصارات الكيبورد في المساعدة.'],
  ['البداية','من الرئيسية اضغط «+ مورد جديد»، واكتب اسم المورد. لو عليك له فلوس من قبل، اكتبها كرصيد سابق واختار «عليّا له». حسابات تحت التصريف والمستلزمات ضيفها من «موردين أخرى».'],
- ['تسجيل فاتورة أو دفع','أسرع طريقة: زرار «+ فاتورة» أو «+ دفع» من الرئيسية يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت. تختار المورد وتكتب التاريخ والمبلغ (ورقم الفاتورة للفاتورة بس؛ الدفع والمرتجع بلا خانة رقم، وملاحظة المرتجع إجبارية وبعدها تأكيد قبل ما يتم)، أو افتح حساب المورد أو موردين أخرى وسجّل من كارت «إضافة حركة» المفتوح جاهز على طول؛ أزرار فاتورة ودفع ومرتجع تبدّل النوع، وبعد الحفظ الكارت يفضل مفتوح على نفس النوع للإدخال اللي بعده. التاريخ بيفتح جاهز: للموردين الفاتورة والمرتجع على امبارح (والشركة اللي مفعّل لها «فواتيرها بتاريخ اليوم» من بيانات الحساب فواتيرها على النهاردة) والدفع على النهاردة، وموردين أخرى الفاتورة والمرتجع والدفع كلهم على النهاردة. ولو بتعدّل حركة موجودة، أزرار فاتورة ودفع ومرتجع تغيّر نوعها نفسه والتاريخ يتظبط تلقائيًا على النوع الجديد وتقدر تعدّله يدويًا بعدها؛ الرصيد السابق نوعه ثابت. في خانة التاريخ تقدر تكتب 24 بس ليوم 24 من الشهر ده، وفي خانة المبلغ تقدر تكتب عملية زي 1200+350.'],
+ ['تسجيل فاتورة أو دفع','أسرع طريقة: زرار «+ فاتورة» أو «+ دفع» من الرئيسية يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت. تختار المورد وتكتب التاريخ ورقم الفاتورة قبل المبلغ (للفاتورة والمرتجع؛ الدفع بلا خانة رقم إلا لو فعّلت «رقم الإيصال في الدفع» للحساب من بياناته، فتظهر خانة رقم إيصال اختيارية عند الدفع له بس، ورقم المرتجع هو رقم فاتورة البيع المرتبطة بيه ولازم يكون فاتورة موجودة عند المورد ده، وملاحظة المرتجع إجبارية وبعدها تأكيد قبل ما يتم)، أو افتح حساب المورد أو موردين أخرى وسجّل من كارت «إضافة حركة» المفتوح جاهز على طول؛ أزرار فاتورة ودفع ومرتجع تبدّل النوع، وبعد الحفظ الكارت يفضل مفتوح على نفس النوع للإدخال اللي بعده. التاريخ بيفتح جاهز: للموردين الفاتورة والمرتجع على امبارح (والشركة اللي مفعّل لها «فواتيرها بتاريخ اليوم» من بيانات الحساب فواتيرها على النهاردة) والدفع على النهاردة، وموردين أخرى الفاتورة والمرتجع والدفع كلهم على النهاردة. ولو بتعدّل حركة موجودة، أزرار فاتورة ودفع ومرتجع تغيّر نوعها نفسه والتاريخ يتظبط تلقائيًا على النوع الجديد وتقدر تعدّله يدويًا بعدها؛ الرصيد السابق نوعه ثابت. في خانة التاريخ تقدر تكتب 24 بس ليوم 24 من الشهر ده، وفي خانة المبلغ تقدر تكتب عملية زي 1200+350.'],
  ['كروت الرئيسية','الرئيسية مالية الصفحة: إجمالي المديونية للموردين والمتأخرات جنبه، وموردين أخرى كارت عريض تحتهم، وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح صفحة الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة بزر إغلاق تحت. كروت اليوم للموردين بس وبمنطق يوم الشغل: فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله، وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم. موردين أخرى مش داخلة في كروت اليوم، وحركتها في حركة يوم بتاريخ نفس اليوم. وتحت الكروت ترتيب أكبر المديونات (كل الموردين مرتبين) وأحدث الحركات على طول.'],
  ['الإدخال السريع','جوه حساب المورد أو موردين أخرى، الإدخال السريع حسب النوع المختار في كارت الإضافة: عدة فواتير أو عدة مرتجعات أو عدة دفعات مرة واحدة، بتاريخ النوع الافتراضي، وطريقة دفع لكل سطر في الدفعات، أو تلصقها من Excel. الفواتير بس لها خانة رقم؛ المرتجعات ملاحظتها إجبارية في كل سطر وقبل الحفظ بيطلع تأكيد واحد بكل السطور.'],
  ['فلتر كشف الحساب','جوه حساب المورد تبويبين بس: كشف الحساب والتقرير الشهري. قائمة «عرض» في كشف الحساب فيها كل الحركات أو الفواتير فقط أو المرتجعات فقط أو الدفع فقط. الاختيار ماشي مع فترة «من تاريخ / إلى تاريخ»، والإجمالي والطباعة وPDF وواتساب والتصدير وتصدير Excel/CSV بيطلعوا بنفس الاختيار.'],
@@ -3081,7 +3116,7 @@ function guideHtml(){var G=[
  ['المتأخرات'+hintH(TIP_AR),'من كارت «المتأخرات» في صفحة المورد تقدر تفتح تفاصيل مواعيد السداد.'],
  ['إجمالي المديونية','من «التقارير» في القائمة الجانبية على الكمبيوتر، أو «المزيد» على الموبايل (أو Alt + 3) تفتح الإجمالي الكلي للموردين وموردين أخرى ورسم حركة الموردين بس آخر 6 شهور وجدول حركة آخر 12 شهر لكل الحسابات، وجنبها في التقارير «تقرير فترة» و«توقع الدفعات».'],
  ['الإشعارات','الجرس فوق بيوريك نوعين بس: لو لسه ما اتدخلتش فواتير أو مدفوعات يوم الشغل بعد وقت الفحص (افتراضي 12 بالليل لحد تبديل اليوم 2 الفجر) والضغط عليه يفتح نموذج التسجيل، ولو مديونية مورد عدّت «حد تنبيه المديونية» اللي بتحدده له في بيانات الحساب والضغط عليه يفتح حسابه.'],
- ['الدفع والمرتجع','الدفع بيتسجل كاش أو تحويل وبلا خانة رقم. المرتجع بلا خانة رقم كمان، بس ملاحظته إجبارية ولازم تأكيد قبل ما يتم. في حساب المورد كارت «إضافة حركة» مفتوح جاهز؛ اضغط «+ دفع» لتبديل النوع إلى «دفع»، وبعدها اختار طريقة الدفع. النوع بيتحدد من الأزرار بس ومش بيتغير من خانة النوع.'],
+ ['الدفع والمرتجع','الدفع بيتسجل كاش أو تحويل وبلا خانة رقم، إلا لو فعّلت «رقم الإيصال في الدفع» لحساب معين من بياناته (مورد أو مورد أخرى)، فتظهر له خانة «رقم الإيصال (اختياري)» عند تسجيل الدفع وتعبئتها اختيارية ويظهر الرقم في كشف الحساب لو اتكتب. المرتجع مرتبط بفاتورة بيع: رقم الفاتورة إجباري قبل المبلغ ولازم يطابق فاتورة مسجلة عند نفس المورد، ومرتجعات كتير على نفس الرقم عادي، وملاحظته إجبارية ولازم تأكيد قبل ما يتم. في حساب المورد كارت «إضافة حركة» مفتوح جاهز؛ اضغط «+ دفع» لتبديل النوع إلى «دفع»، وبعدها اختار طريقة الدفع. النوع بيتحدد من الأزرار بس ومش بيتغير من خانة النوع.'],
  ['الطباعة وPDF والتصدير والواتساب','أدوات الورق كلها في تبويب كشف الحساب فقط: حفظ PDF وطباعة وتصدير Excel وCSV ونص واتساب، ماشيين مع فلتر وفترة الكشف الظاهرين، وتقدر تبعت الكشف واتساب لو رقم التليفون متسجل. مفيش طباعة ولا تصدير ولا واتساب في أي صفحة أو تبويب أو نافذة تانية، بما فيها التقرير الشهري وقوائم الموردين وموردين أخرى وحركة يوم وتقفيل اليوم وإجمالي المديونية وتقرير فترة وتوقع الدفعات والدليل والإعدادات وأرشيف السنين. مقاس الورق في الإعدادات ← الصيدلية بيخدم طباعة وPDF كشف الحساب بس. PDF والتصدير والواتساب بصلاحية «تصدير ومشاركة»؛ من غيرها كشف الحساب بيبقى فيه «طباعة» بس.'],
  ['المزامنة والنسخ الاحتياطي','حالة المزامنة في الشريط العلوي بس، وباينة بنصها على الكمبيوتر وبشارتها على الموبايل، والضغط عليها يحدّث المزامنة دلوقتي. إدارة الاتصال والمزامنة التلقائية وحفظ نسخة بإيدك من الإعدادات ← المزامنة والنسخ، واسترجاع نسخة قديمة من «منطقة الخطر» آخر تبويب في الإعدادات ومقفولة بكلمة سر المدير. أزرار «مزامنة دلوقتي» و«حفظ نسخة» اللي في تقفيل اليوم وفحص الصحة إجراء سياقي وقت المراجعة بس، مش مكان إدارة تاني. على الموبايل والويب النسخ المحلية محفوظة على الجهاز وتتسترجع من قائمة النسخ في منطقة الخطر، وعلى الكمبيوتر في فولدر النسخ.'],
  ['الموظفين والصلاحيات','من الإعدادات ← الحسابات والصلاحيات ← الموظفين والصلاحيات تضيف موظف وتحدد له 6 صلاحيات: تسجيل فواتير ودفع ومرتجعات (وإدخال سريع)، تعديل الحركات، حذف الحركات، إضافة موردين وتعديل بيانات الحسابات، حذف الحسابات، وتصدير ومشاركة (Excel وCSV وواتساب وPDF). الرؤية للكل افتراضيًا، ونقل حركة محتاج تعديل وحذف مع بعض. أغلب الأزرار غير المسموحة بتختفي من قدام الموظف، وأزرار «+ فاتورة/دفع/مرتجع» في صفحة الحساب بتفضل ظاهرة والضغط عليها بيرفض لو مفيش صلاحية تسجيل. الموظف ما بيفتحش تبويبات المدير (الحسابات والصلاحيات، المزامنة والنسخ، البيانات، منطقة الخطر) ولا بحث الإعدادات بيوريهاله، وجولة الشرح بتتظبط على دوره.'],
@@ -3092,7 +3127,7 @@ function guideHtml(){var G=[
  ['ثيمات الألوان','من الإعدادات ← المظهر تختار من 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي حسب الجهاز. اختيارك بيتحفظ ويبان على البرنامج وصفحة البدء، وصفحة الدخول بتتبع نفس الثيم المحفوظ من غير اختيار منها.'],
  ['تقفيل اليوم','من «تقفيل اليوم» في القائمة الجانبية أو «المزيد» على الموبايل تشوف صافي اليوم ومديونية الموردين قبل حركات يوم الشغل وبعدها بمعادلة ثابتة وملخص كل حساب اتحرك وبنود التسوية مع الرئيسية ولقطة الاعتماد المحفوظة، وتراجع الناقص وتنبيهات فحص الصحة المجمعة والمزامنة. حركات اليوم التفصيلية موجودة في قسم قابل للفتح للمراجعة، واعتماد التقفيل يقفل إضافة وتعديل وحذف ونقل حركات اليوم ده على كل الأجهزة بعد المزامنة. إعادة الفتح للمدير بس وبسبب مكتوب يتسجل في سجل التدقيق.'],
  ['التقارير وتوقع الدفعات','«التقارير» في القائمة الجانبية أو «المزيد» فيها إجمالي المديونية وتقرير فترة وتقرير فترة فيه إجمالي الموردين وموردين أخرى منفصلين وصافي الفترة، وتوقع الدفعات: المطلوب سداده للموردين خلال 7 أيام و30 يوم من مواعيد الاستحقاق، والمتأخر والرصيد السابق داخلين في الاتنين، وإجمالي المديونية صافي بعد خصم أرصدة لصالحك وباين تفكيكه.'],
- ['السجل المرجعي وفحص الصحة','من الإعدادات ← البيانات: «السجل المرجعي» سجل واحد للمدير، التدقيق فيه هو المرجع (مين عمل إيه ومتى وقبل وبعد وسبب الحساس) وتاريخ سجل التعديلات القديم باين جواه موسوم، فمش محتاج تدور في سجلين. وفحص صحة البيانات بيوريك أي مشكلة روابط أو تكرار أو أرقام أو تواريخ أو تقفيل أو مزامنة، وكل تنبيه تحته تفاصيل الحساب والحركة أو العملية والوقت وزر «حل المشكلة» أو الخطوة المطلوبة من مكانه، من غير إصلاح أو حذف تلقائي ومن غير ما يكون مجرد تنبيه. والرقم للفواتير بس: الدفع والمرتجع بلا خانة رقم، فلا تنبيه تكرار ولا غياب رقم عليهم، وتنبيه الرقم المكرر شغال على فاتورتين بنفس الرقم. وتقفيل اليوم العادي مش عملية حساسة ومش محتاج سبب، والعمليات القديمة اللي من غير سبب بتتجمع في تنبيه واحد للمراجعة بدل تنبيه لكل عملية؛ إعادة فتح يوم مقفول لسه محتاجة سبب مكتوب.'],
+ ['السجل المرجعي وفحص الصحة','من الإعدادات ← البيانات: «السجل المرجعي» سجل واحد للمدير، التدقيق فيه هو المرجع (مين عمل إيه ومتى وقبل وبعد وسبب الحساس) وتاريخ سجل التعديلات القديم باين جواه موسوم، فمش محتاج تدور في سجلين. وفحص صحة البيانات بيوريك أي مشكلة روابط أو تكرار أو أرقام أو تواريخ أو تقفيل أو مزامنة، وكل تنبيه تحته تفاصيل الحساب والحركة أو العملية والوقت وزر «حل المشكلة» أو الخطوة المطلوبة من مكانه، من غير إصلاح أو حذف تلقائي ومن غير ما يكون مجرد تنبيه. والرقم للفاتورة والمرتجع المرتبط بيها: الدفع بلا خانة رقم فلا تنبيه تكرار ولا غياب رقم عليه، والمرتجع رقمه رقم فاتورته فمرتجعات كتير بنفس الرقم طبيعية من غير تنبيه تكرار، وتنبيه الرقم المكرر شغال على فاتورتين بنفس الرقم. وتقفيل اليوم العادي مش عملية حساسة ومش محتاج سبب، والعمليات القديمة اللي من غير سبب بتتجمع في تنبيه واحد للمراجعة بدل تنبيه لكل عملية؛ إعادة فتح يوم مقفول لسه محتاجة سبب مكتوب.'],
  ['التحديثات','من الإعدادات ← حول البرنامج تقدر تفحص التحديثات. التحديث يدوي دايمًا وبعد نسخة احتياطية، ومفيش تحديث صامت.'],
  ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وبتتزامن على Google Drive بتاعك في مجلد «دفتر الصيدلية — مزامنة» بسجل عمليات لكل جهاز وملف بيانات مرآة ونسخ احتياطية — مفيش سيرفر تاني للبرنامج. وعلى نسخة الكمبيوتر فيه نسخ احتياطية على الجهاز نفسه في مجلد PharmacyBackups جوه Documents. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع. سياسة الخصوصية كاملة من رابط «سياسة الخصوصية» تحت الدليل ده. على الموبايل، لو المزامنة مفعلة ومتصلة بحساب Google ودخوله انتهى، البرنامج بيحاول يجدد الدخول وقت صفحة البدء من غير ما يعطّل الفتح؛ ولو Google منع النافذة من غير لمسة، بيحاول مرة واحدة مع ضغطة «دخول» أو أول لمسة لو تسجيل الدخول محفوظ.'],
  ['إقفال السنة','في أول السنة، من الإعدادات ← منطقة الخطر ← إقفال سنة (بكلمة سر المدير). البرنامج بيرحّل رصيد كل حساب، وبينقل حركات السنة القديمة للأرشيف، وتقدر تشوفها في أي وقت من «أرشيف السنين» في تبويب البيانات.']];
@@ -3465,7 +3500,7 @@ function syncSettle(m,keep){var c=syncStatus&&syncStatus.conflict,segs=m&&m.segs
    p.arr.splice(i,1);break}}}
  if(c&&c.name)syncHideConflict(c.name);save();render();syRender()}
 /* اسم الحقل اللي مختلف، بلغة المستخدم، جنب اسم النسخة */
-var SYNC_FIELD_NAMES={name:'الاسم',phone:'التليفون',rep:'المندوب',memo:'الملاحظة',term:'مدة السداد',tu:'وحدة المدة',kind:'النوع',pname:'اسم البرنامج',logo:'الشعار',grace:'مدة السماح',amount:'المبلغ',date:'التاريخ',type:'نوع الحركة',note:'ملاحظة الحركة',no:'رقم الحركة',pm:'طريقة الدفع',chq:'تاريخ الشيك',carried:'الرصيد المرحّل',users:'المستخدمين',archive:'الأرشيف',debtLimit:'حد تنبيه المديونية',settings:'إعدادات يوم الشغل',invToday:'فواتيرها بتاريخ اليوم'};
+var SYNC_FIELD_NAMES={name:'الاسم',phone:'التليفون',rep:'المندوب',memo:'الملاحظة',term:'مدة السداد',tu:'وحدة المدة',kind:'النوع',pname:'اسم البرنامج',logo:'الشعار',grace:'مدة السماح',amount:'المبلغ',date:'التاريخ',type:'نوع الحركة',note:'ملاحظة الحركة',no:'رقم الحركة',pm:'طريقة الدفع',chq:'تاريخ الشيك',carried:'الرصيد المرحّل',users:'المستخدمين',archive:'الأرشيف',debtLimit:'حد تنبيه المديونية',settings:'إعدادات يوم الشغل',invToday:'فواتيرها بتاريخ اليوم',payRcpt:'رقم الإيصال في الدفع',rcpt:'رقم الإيصال'};
 function syncFieldLabel(f){
  var p=(f&&f.path)||[],key=String(p[p.length-1]||''),nm=SYNC_FIELD_NAMES[key]||key,row='';
  try{

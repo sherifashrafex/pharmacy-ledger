@@ -21,7 +21,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.9');
+ localStorage.setItem('ledger-seen-ver','2.0.10');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
 })();
@@ -59,7 +59,7 @@ TEST = r"""<script>
   $('#fAmt').value='500';$('#fNote').value='دفع حساب مباشر';$('#saveAll').click();await wait(250);
   ok('account-pay-direct',!!byNote('دفع حساب مباشر')&&!('alloc' in byNote('دفع حساب مباشر'))&&noAllocDialog());
   $('[data-entrytype="ret"]').click();await wait(150);
-  $('#fAmt').value='200';$('#fNote').value='مرتجع حساب مباشر';$('#saveAll').click();await wait(250);dlgBtn('تأكيد المرتجع').click();await wait(250);
+  $('#fNo').value='101';$('#fAmt').value='200';$('#fNote').value='مرتجع حساب مباشر';$('#saveAll').click();await wait(250);dlgBtn('تأكيد المرتجع').click();await wait(250);
   ok('account-ret-direct',!!byNote('مرتجع حساب مباشر')&&!('alloc' in byNote('مرتجع حساب مباشر'))&&noAllocDialog());
 
   /* تعديل دفع جديد، ثم تعديل مرتجع قديم فيه alloc */
@@ -68,7 +68,7 @@ TEST = r"""<script>
   $('#fAmt').value='550';$('#saveAll').click();await wait(250);
   ok('edit-pay-direct',byNote('دفع حساب مباشر').amount===550&&!('alloc' in byNote('دفع حساب مباشر'))&&noAllocDialog());
   document.querySelector('[data-edit="lr1"]').click();await wait(250);
-  $('#fAmt').value='120';$('#saveAll').click();await wait(250);dlgBtn('تأكيد المرتجع').click();await wait(250);
+  $('#fNo').value='101';$('#fAmt').value='120';$('#saveAll').click();await wait(250);dlgBtn('تأكيد المرتجع').click();await wait(250);
   var reason=$('#rsnIn');ok('old-edit-reason-only',!!reason&&noAllocDialog());
   if(reason){reason.value='تصحيح مبلغ';dlgBtn('تأكيد').click();await wait(300)}
   ok('edit-legacy-ret-direct',byNote('مرتجع قديم').amount===120&&byNote('مرتجع قديم').alloc[0].amt===999&&noAllocDialog());
@@ -85,7 +85,7 @@ TEST = r"""<script>
   }
   await quick('pay','125','دفع سريع مباشر','');
   ok('quick-pay-direct',!!byNote('دفع سريع مباشر')&&!('alloc' in byNote('دفع سريع مباشر'))&&noAllocDialog());
-  await quick('ret','75','مرتجع سريع مباشر','');
+  await quick('ret','75','مرتجع سريع مباشر','101');
   ok('quick-ret-direct',!!byNote('مرتجع سريع مباشر')&&!('alloc' in byNote('مرتجع سريع مباشر'))&&noAllocDialog());
 
   /* الإدخال السريع لعدة حركات */
@@ -100,8 +100,8 @@ TEST = r"""<script>
   $('#qOpen').click();await wait(250);
   qt=$('#qType');qt.value='ret';qt.dispatchEvent(new Event('change',{bubbles:true}));
   rows=document.querySelectorAll('#qb tr');
-  rows[0].querySelector('.qa').value='30';rows[0].querySelector('.qo').value='مرتجع جماعي 1';
-  rows[1].querySelector('.qa').value='20';rows[1].querySelector('.qo').value='مرتجع جماعي 2';
+  rows[0].querySelector('.qn').value='101';rows[0].querySelector('.qa').value='30';rows[0].querySelector('.qo').value='مرتجع جماعي 1';
+  rows[1].querySelector('.qn').value='101';rows[1].querySelector('.qa').value='20';rows[1].querySelector('.qo').value='مرتجع جماعي 2';
   $('#qSave').click();await wait(350);dlgBtn('تأكيد المرتجع').click();await wait(350);
   ok('bulk-ret-direct',!!byNote('مرتجع جماعي 1')&&!!byNote('مرتجع جماعي 2')&&!('alloc' in byNote('مرتجع جماعي 1'))&&!('alloc' in byNote('مرتجع جماعي 2'))&&noAllocDialog());
 

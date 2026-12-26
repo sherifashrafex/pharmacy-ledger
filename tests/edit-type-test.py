@@ -17,7 +17,8 @@ SEED = """<script>
    {id:'ei',ts:1,type:'inv',no:'9',date:d(0),amount:900,note:''}]},
   {id:'o1',name:'مستلزمات',kind:'oth',tx:[
    {id:'oop',ts:0,type:'open',no:'',date:d(10),amount:5000,note:''},
-   {id:'oi',ts:1,type:'inv',no:'7',date:d(0),amount:700,note:''}]}
+   {id:'oi',ts:1,type:'inv',no:'7',date:d(0),amount:700,note:''},
+   {id:'oi2',ts:2,type:'inv',no:'8',date:d(0),amount:800,note:''}]}
  ],trash:[],del:[],log:[],dayCloses:[],audit:[]};
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تعديل فقط',salt:'y',hash:'h2',perms:{edit:1}}]}));
@@ -67,7 +68,7 @@ var steps=window.__EMP?[
   ok('inv changed to pay saved',tx('s1','i1').type==='pay'&&tx('s1','i1').date===window.__today);
   ok('audit before after type',a&&a.before.type==='inv'&&a.after.type==='pay');
   ok('entry open pay after edit save',!$('#entry').hidden&&$('#fType').value==='دفع')},
- function(){edit('i1');$('[data-entrytype=ret]').click();$('#saveAll').click();var cb=dlgBtn('تأكيد المرتجع');if(cb)cb.click();
+ function(){edit('i1');$('[data-entrytype=ret]').click();$('#fNo').value='999';$('#saveAll').click();var cb=dlgBtn('تأكيد المرتجع');if(cb)cb.click();
   ok('pay changed to ret saved',tx('s1','i1').type==='ret'&&tx('s1','i1').date===window.__yesterday)},
  function(){edit('i1');$('[data-entrytype=inv]').click();$('#fNo').value='999';$('#saveAll').click();
   ok('ret to inv duplicate warns',document.body.textContent.indexOf('رقم الفاتورة 999 موجود')>-1);
@@ -97,7 +98,7 @@ var steps=window.__EMP?[
   ok('oth ret to pay date today',$('#fDate').value===window.__today);
   $('[data-entrytype=inv]').click();
   ok('oth pay to inv date today',$('#fDate').value===window.__today);
-  $('[data-entrytype=ret]').click();$('#fNote').value='مرتجع أخرى';$('#saveAll').click();var cb=dlgBtn('تأكيد المرتجع');if(cb)cb.click();
+  $('[data-entrytype=ret]').click();$('#fNo').value='8';$('#fNote').value='مرتجع أخرى';$('#saveAll').click();var cb=dlgBtn('تأكيد المرتجع');if(cb)cb.click();
   ok('oth type change saved',tx('o1','oi').type==='ret'&&tx('o1','oi').date===window.__today)},
  function(){nav('accs');var b=$('[data-accpage="co"]');
   if(b&&b.offsetParent)b.click();else{var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='co'})[0];if(s)s.click()}},
