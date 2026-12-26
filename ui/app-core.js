@@ -25,6 +25,66 @@ if(/[?&]privacy/.test(location.search)){showPrivacyPage();return}
    الملف ده عرض وتفاعل بس، ومفيش نسخة تانية من منطق التواريخ أو الحسابات هنا. */
 var Dates=window.PharmacyDates,Accounts=window.PharmacyAccounts,Perms=window.PharmacyPermissions,Reports=window.PharmacyReports,Integ=window.PharmacyIntegration;
 var APPV='@@APP_VERSION@@';
+/* قفل سكرول الخلفية طول ما أي نافذة مفتوحة: إضافة سريعة، حوار، إعدادات، أو إشعارات.
+   السكرول مسموح جوه محتوى النافذة الطويل بس، وممنوع يسرّب للصفحة اللي وراها عند الحواف. */
+var _modalLockY=null,_modalTouch=null;
+function modalOpenNow(){
+ var d=document.getElementById('dlg'),s=document.getElementById('actSheet'),
+     p=document.getElementById('setPanel'),a=document.getElementById('alPanel');
+ return !!((d&&d.style.display==='flex')||(s&&s.classList.contains('open'))||
+  (p&&p.style.display==='block')||(a&&a.style.display==='block'))}
+function modalScrollSync(){
+ var open=modalOpenNow(),locked=document.documentElement.classList.contains('modal-scroll-lock');
+ if(open&&!locked){
+  _modalLockY=window.scrollY||0;
+  document.documentElement.classList.add('modal-scroll-lock');
+  document.body.classList.add('modal-scroll-lock');
+ }else if(!open&&locked){
+  document.documentElement.classList.remove('modal-scroll-lock');
+  document.body.classList.remove('modal-scroll-lock');
+  _modalTouch=null;
+  if(_modalLockY!=null&&Math.abs((window.scrollY||0)-_modalLockY)>1)window.scrollTo(0,_modalLockY);
+  _modalLockY=null;
+ }
+}
+function modalScroller(el){
+ while(el&&el!==document.body&&el!==document.documentElement){
+  var st=window.getComputedStyle(el);
+  if(((st.overflowY==='auto'||st.overflowY==='scroll')&&el.scrollHeight>el.clientHeight+1)||
+     ((st.overflowX==='auto'||st.overflowX==='scroll')&&el.scrollWidth>el.clientWidth+1))return el;
+  if(el.id==='dlg'||el.id==='actSheet'||el.id==='setPanel'||el.id==='alPanel')return null;
+  el=el.parentElement;
+ }
+ return null;
+}
+function modalCanScroll(el,dx,dy){
+ if(!el)return false;
+ if(Math.abs(dy)>=Math.abs(dx)&&dy!==0){
+  return dy>0?el.scrollTop+el.clientHeight<el.scrollHeight-1:el.scrollTop>0;
+ }
+ return dx!==0&&el.scrollWidth>el.clientWidth+1;
+}
+document.addEventListener('wheel',function(e){
+ if(!document.documentElement.classList.contains('modal-scroll-lock'))return;
+ if(!modalCanScroll(modalScroller(e.target),e.deltaX,e.deltaY))e.preventDefault();
+},{capture:true,passive:false});
+document.addEventListener('touchstart',function(e){
+ if(!document.documentElement.classList.contains('modal-scroll-lock')||!e.touches||e.touches.length!==1){_modalTouch=null;return}
+ _modalTouch={x:e.touches[0].clientX,y:e.touches[0].clientY};
+},{capture:true,passive:true});
+document.addEventListener('touchmove',function(e){
+ if(!document.documentElement.classList.contains('modal-scroll-lock')||!e.touches||e.touches.length!==1||!_modalTouch)return;
+ var dx=_modalTouch.x-e.touches[0].clientX,dy=_modalTouch.y-e.touches[0].clientY;
+ _modalTouch={x:e.touches[0].clientX,y:e.touches[0].clientY};
+ if(!modalCanScroll(modalScroller(e.target),dx,dy))e.preventDefault();
+},{capture:true,passive:false});
+document.addEventListener('touchend',function(){_modalTouch=null},{capture:true,passive:true});
+document.addEventListener('touchcancel',function(){_modalTouch=null},{capture:true,passive:true});
+['setPanel','alPanel','actSheet'].forEach(function(id){
+ var el=document.getElementById(id);
+ if(el&&window.MutationObserver)new MutationObserver(modalScrollSync).observe(el,{attributes:true,attributeFilter:['style','class']});
+});
+modalScrollSync();
 var KEY='ledger-accounts-v1',db={accounts:[],sel:null};
 var FS=window.pharmacyDB,_src='main',_corrupt='',_mirror=false,_stored=null,_tabHeld=!!FS,_localProblem='';
 try{var _l=FS&&FS.load();
@@ -1364,10 +1424,10 @@ document.getElementById('hq').oninput=function(e){
 };
 
 var sp=document.getElementById('setPanel'),sb=document.getElementById('setBtn');
-function openSettingsPanel(){setSnapshot();sp.style.display='block';if(typeof alp!=='undefined'&&alp)alp.style.display='none'}
-sb.onclick=function(e){e.stopPropagation();if(sp.style.display==='block'){sp.style.display='none'}else openSettingsPanel()};
-document.addEventListener('click',function(e){if(sp.style.display==='block'&&!sp.contains(e.target)&&!e.target.closest('#setBtn,[data-navsheet="settings"],[data-appnav]'))sp.style.display='none'});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')sp.style.display='none'});
+function openSettingsPanel(){setSnapshot();sp.style.display='block';if(typeof alp!=='undefined'&&alp)alp.style.display='none';modalScrollSync()}
+sb.onclick=function(e){e.stopPropagation();if(sp.style.display==='block'){sp.style.display='none';modalScrollSync()}else openSettingsPanel()};
+document.addEventListener('click',function(e){if(sp.style.display==='block'&&!sp.contains(e.target)&&!e.target.closest('#setBtn,[data-navsheet="settings"],[data-appnav]')){sp.style.display='none';modalScrollSync()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){sp.style.display='none';modalScrollSync()}});
 var alp=document.getElementById('alPanel'),alb=document.getElementById('alBtn');
 function placeAlerts(){if(alp.style.display!=='block')return;var r=alb.getBoundingClientRect(),pad=12,gap=8;
  var w=Math.min(420,Math.max(280,window.innerWidth-pad*2));alp.style.width=w+'px';
@@ -1375,14 +1435,14 @@ function placeAlerts(){if(alp.style.display!=='block')return;var r=alb.getBoundi
  var top=Math.min(r.bottom+gap,Math.max(pad,window.innerHeight-120));
  alp.style.left=Math.round(left)+'px';alp.style.top=Math.round(top)+'px';alp.style.right='auto';alp.style.bottom='auto';
  alp.style.maxHeight=Math.max(160,window.innerHeight-top-pad)+'px'}
-alb.onclick=function(e){e.stopPropagation();sp.style.display='none';var open=alp.style.display!=='block';alp.style.display=open?'block':'none';if(open)placeAlerts()};
+alb.onclick=function(e){e.stopPropagation();sp.style.display='none';var open=alp.style.display!=='block';alp.style.display=open?'block':'none';modalScrollSync();if(open)placeAlerts()};
 window.addEventListener('resize',placeAlerts);window.addEventListener('scroll',placeAlerts,true);
 alp.onclick=function(e){
  var en=e.target.closest('[data-alentry]');
  if(en){alp.style.display='none';openQuickTx(en.dataset.alentry);return}
  var r=e.target.closest('[data-al]');if(!r)return;alp.style.display='none';selAcc(r.dataset.al);from=to='';tab='st';editId=null;render()};
-document.addEventListener('click',function(e){if(alp.style.display==='block'&&!alp.contains(e.target)&&!alb.contains(e.target)&&!e.target.closest('[data-appnav]'))alp.style.display='none'});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')alp.style.display='none'});
+document.addEventListener('click',function(e){if(alp.style.display==='block'&&!alp.contains(e.target)&&!alb.contains(e.target)&&!e.target.closest('[data-appnav]')){alp.style.display='none';modalScrollSync()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){alp.style.display='none';modalScrollSync()}});
 sb.addEventListener('click',function(){alp.style.display='none'});
 function doLogout(){sp.style.display='none';alp.style.display='none';askExit(function(){clrSess();viewLogin();showLock('login')})}
 
@@ -1469,10 +1529,10 @@ showResolution();
 
 /* ===== dialogs / audit / trash / search / export / encryption ===== */
 var dlgEl=document.createElement('div');dlgEl.id='dlg';document.body.appendChild(dlgEl);
-function dclose(){var f=dlgEl._onClose;dlgEl._onClose=null;dlgEl.style.display='none';dlgEl.innerHTML='';dlgEl._b=null;if(f)f()}
+function dclose(){var f=dlgEl._onClose;dlgEl._onClose=null;dlgEl.style.display='none';dlgEl.innerHTML='';dlgEl._b=null;modalScrollSync();if(f)f()}
 function dlg(title,body,btns,wide){if(dlgEl._onClose)dclose();var h='<div class="dbox'+(wide?' wide':'')+'"><h2>'+title+'</h2><div class="dbody">'+body+'</div><div class="dbtn">';
  btns.forEach(function(b,i){h+='<button class="'+(b[1]||(i===btns.length-1?'pri':'sec'))+'" data-b="'+i+'">'+b[0]+'</button>'});
- dlgEl.innerHTML=h+'</div></div>';dlgEl._b=btns;dlgEl.style.display='flex';addEyes(dlgEl);var f=dlgEl.querySelector('input');if(f)f.focus()}
+ dlgEl.innerHTML=h+'</div></div>';dlgEl._b=btns;dlgEl.style.display='flex';modalScrollSync();addEyes(dlgEl);var f=dlgEl.querySelector('input');if(f)f.focus()}
 function notify(m){dlg('تنبيه',esc(m),[['حسنًا','']])}
 function ask(m,yes,lbl,cls){dlg('تأكيد',esc(m),[['إلغاء'],[lbl||'تأكيد',cls||'',yes]])}
 dlgEl.onclick=function(e){var hb=e.target.closest&&e.target.closest('[data-health-act]');if(hb){healthAct(hb.dataset.healthAct,+hb.dataset.hi);return}var b=e.target.closest('[data-b]'),r=e.target.closest('[data-r]'),g=e.target.closest('[data-g]');
@@ -2796,6 +2856,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.0.8',date:'26 ديسمبر 2026',summary:'قفل سكرول الخلفية مع النوافذ، وتظبيط شكل نافذة الإضافة على الموبايل.',
+  major:['لما تفتح إضافة فاتورة أو دفع أو مرتجع أو أي نافذة على الموبايل، الصفحة اللي وراها بقت ثابتة ومش بتتسكرول وانت فاتح النافذة. لو محتوى النافذة طويل، السكرول يبقى جوه النافذة بس، وبعد قفلها الخلفية ترجع طبيعية من نفس مكانها. نفس القفل شغال على الكمبيوتر وفي الإعدادات والإشعارات وكل النوافذ.'],
+  minor:['شكل نافذة الإضافة على الموبايل بقى أريح: خانة رقم الفاتورة أو المرتجع أو الدفع واخدة عرض النافذة كله بدل ما كانت ضيقة ومحشورة على اليمين، والفراغات الكبيرة بين الخانات قلّت فالنافذة بقت أقصر. نفس التظبيط على إضافة حساب جديد.']},
  {v:'2.0.7',date:'26 ديسمبر 2026',summary:'شيل مفتاح مختصر / كل التفاصيل من الرئيسية، وإضافة ملء الشاشة بزر وF11.',
   major:['الرئيسية بقت على كل التفاصيل على طول: الكروت وترتيب أكبر المديونات وأحدث الحركات باينين دايمًا، ومفتاح مختصر / كل التفاصيل اتشال منها. المفتاح لسه موجود في الموردين وموردين أخرى زي ما هو.','ملء الشاشة بقى له زر فوق جنب البحث واختصار F11 على الكمبيوتر والويب والموبايل، والخروج بـEsc أو نفس الزر، من غير ما يلخبط دقة الشاشة أو التبديل بين البرامج.'],
   minor:['كارت ترتيب أكبر المديونات وكارت أحدث الحركات في الرئيسية بقوا نفس الارتفاع، من غير ما مكان أي واحد فيهم يتغير.']},
@@ -3900,13 +3963,13 @@ function paintRail(){
 function panelSync(){
  if(sp.style.display!=='block'&&typeof onSettingsClosed==='function')onSettingsClosed();
  var open=sp.style.display==='block'||alp.style.display==='block';
- document.body.classList.toggle('panel-open',open);paintRail();
+ document.body.classList.toggle('panel-open',open);modalScrollSync();paintRail();
 if(typeof navObserve==='function')navObserve()}
 document.body.appendChild(sp);document.body.appendChild(alp);
 new MutationObserver(panelSync).observe(sp,{attributes:true,attributeFilter:['style']});
 new MutationObserver(panelSync).observe(alp,{attributes:true,attributeFilter:['style']});
 var _scrim=document.getElementById('panelScrim');
-if(_scrim)_scrim.onclick=function(){sp.style.display='none';alp.style.display='none'};
+if(_scrim)_scrim.onclick=function(){sp.style.display='none';alp.style.display='none';modalScrollSync()};
 function goPage(k){
  db.sel=null;editId=null;from=to='';tab='st';htab=k;if(k==='day')hday=today();if(k==='close')closeDaySel=today();
  sp.style.display='none';alp.style.display='none';closeSheet();render();window.scrollTo(0,0)}
@@ -3970,7 +4033,7 @@ var ACTIC={
  settings:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
  help:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.8M12 17.2v.3"/></svg>',
  elev:'<svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l2 2M14 9l2 2"/></svg>'};
-function closeSheet(){var s=document.getElementById('actSheet');if(s)s.classList.remove('open')}
+function closeSheet(){var s=document.getElementById('actSheet');if(s)s.classList.remove('open');modalScrollSync()}
 function openSheet(){
  var s=document.getElementById('actSheet'),box=document.getElementById('actActs'),ttl=document.getElementById('actTitle');
  if(!s||!box)return;
@@ -3993,7 +4056,7 @@ function openSheet(){
   if(k==='quick'){openQuick();return}
   if(acc()){switchEntryType(k,true);return}
   openQuickTx(k)}});
- s.classList.add('open')}
+ s.classList.add('open');modalScrollSync()}
 function openNavSheet(kind){
  var s=document.getElementById('actSheet'),box=document.getElementById('actActs'),ttl=document.getElementById('actTitle');
  if(!s||!box)return;
@@ -4017,7 +4080,7 @@ function openNavSheet(kind){
   if(k==='help'){showHelp();return}
   if(k==='elev'){elevAsk();return}
   appNav(k)}});
- s.classList.add('open')}
+ s.classList.add('open');modalScrollSync()}
 var _fab=document.getElementById('fabAdd');
 if(_fab)_fab.onclick=function(e){e.stopPropagation();openSheet()};
 var _sheet=document.getElementById('actSheet');

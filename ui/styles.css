@@ -4011,3 +4011,41 @@ body.railmini #railAva .uava{width:38px;height:38px}
 
 /* شكل الكمبيوتر مقفول في نسخة الكمبيوتر: لا تنقل سفلي مهما كانت الدقة لحظة التبديل */
 html[data-form="desktop"] .bottomnav,html[data-form="desktop"] #actSheet{display:none!important}
+
+/* قفل سكرول الخلفية مع أي نافذة مفتوحة، والسكرول جوه النافذة بس */
+html.modal-scroll-lock,body.modal-scroll-lock{
+ overflow:hidden!important;overscroll-behavior:none;
+}
+#dlg,#actSheet,#panelScrim{overscroll-behavior:none}
+#dlg .dbox,#actSheet .sheet,#setPanel,#alPanel{overscroll-behavior:contain}
+#dlg .dbody,#actSheet .sheet,#setPanel .set-pages,#setPanel .stabs,
+#setSearchRes,#alPanel{
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+
+/* نوافذ الإضافة على الموبايل: رقم الفاتورة بعرض النافذة، وفراغات أقل */
+@media screen and (max-width:700px){
+ .dbox:has(#qtAcc),.dbox:has(#naName){
+  padding:18px 16px calc(16px + env(safe-area-inset-bottom,0px));
+ }
+ .dbox:has(#qtAcc) h2,.dbox:has(#naName) h2{margin-bottom:10px}
+ .dbox:has(#qtAcc) .dbody,.dbox:has(#naName) .dbody{line-height:1.45}
+ .dbox:has(#qtAcc) .dbody>label:first-child,
+ .dbox:has(#naName) .dbody>label:first-child{margin-top:0}
+ .dbox:has(#qtAcc) .dbody label,.dbox:has(#naName) .dbody label{
+  margin-top:10px;margin-bottom:4px;
+ }
+ .dbox:has(#qtAcc) .dbody input,.dbox:has(#qtAcc) .dbody select,
+ .dbox:has(#naName) .dbody input,.dbox:has(#naName) .dbody select{
+  min-height:48px;padding-block:9px;
+ }
+ .dbox:has(#qtAcc) .qtg{gap:8px 10px;margin-top:10px}
+ .dbox:has(#qtAcc) .qtg label{margin-top:0}
+ .dbox:has(#qtAcc) .qtg>div:nth-child(3),
+ .dbox:has(#qtAcc) .qtg>div:only-child{grid-column:1/-1}
+ .dbox:has(#qtAcc) .qtg+.qtg{margin-top:8px}
+ .dbox:has(#naName) .dbody .seg{margin:0 0 2px;min-height:50px}
+ .dbox:has(#naName) .ainfo{line-height:1.45}
+ #qtErr:empty,#naErr:empty{min-height:0!important;margin-top:0!important}
+ .dbox:has(#qtAcc) .dbtn,.dbox:has(#naName) .dbtn{margin-top:14px}
+}
