@@ -25,7 +25,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.10');
+ localStorage.setItem('ledger-seen-ver','2.0.11');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
 })();
@@ -69,10 +69,11 @@ TEST = r"""<script>
    ok(c[0]+'-title-total',pr.indexOf(c[1])>-1&&t.indexOf(c[2])>-1);
    if(c[0]==='all')ok('all-period-totals',t.indexOf('10,600.00')>-1&&t.indexOf(c[3])>-1&&t.indexOf(c[4])>-1&&t.indexOf(c[5])>-1);
    else ok(c[0]+'-only-row',t.indexOf(c[3])>-1&&t.indexOf('فاتورة قديمة')===-1&&t.indexOf('مرتجع قديم')===-1&&t.indexOf('دفع قديم')===-1);
-   ok(c[0]+'-print-rows',prn.indexOf(c[0]==='all'?'فاتورة الفترة':c[3])>-1);
    document.querySelector('#aTools [data-act="pdf"]').click();await wait(100);
    ok(c[0]+'-pdf-name',window.__pdfs[window.__pdfs.length-1].indexOf(c[c.length-1])===0);
    var before=window.__prints;document.querySelector('#aTools [data-act="print"]').click();await wait(100);
+   prn=document.querySelector('tbody.prn')?document.querySelector('tbody.prn').textContent:'';
+   ok(c[0]+'-print-rows',prn.indexOf(c[0]==='all'?'فاتورة الفترة':c[3])>-1);
    ok(c[0]+'-print-call',window.__prints===before+1);
    document.querySelector('#aTools [data-act="xlsx"]').click();await wait(100);
    document.querySelector('#aTools [data-act="csv"]').click();await wait(150);
