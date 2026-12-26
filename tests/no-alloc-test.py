@@ -21,7 +21,7 @@ SEED = r"""<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.5');
+ localStorage.setItem('ledger-seen-ver','2.0.9');
  localStorage.removeItem('ledger-sync-on');
  window.__PHARMACY_TEST__=1;
 })();
@@ -36,7 +36,7 @@ TEST = r"""<script>
  function db(){return JSON.parse(localStorage.getItem('ledger-accounts-v1'))}
  function acc(){return db().accounts[0]}
  function byNote(note){return acc().tx.filter(function(t){return t.note===note})[0]}
- function noAllocDialog(){var d=document.getElementById('dlg'),t=(d?d.textContent:'')+document.getElementById('main').textContent;return !$('.allocIn')&&t.indexOf('حفظ بالتوزيع')===-1&&t.indexOf('توزيع الدفع')===-1&&t.indexOf('توزيع المرتجع')===-1}
+ function noAllocDialog(){var d=document.getElementById('dlg'),t=(d&&d.style.display!=='none'?d.textContent:'')+document.getElementById('main').textContent;return !$('.allocIn')&&t.indexOf('حفظ بالتوزيع')===-1&&t.indexOf('توزيع الدفع')===-1&&t.indexOf('توزيع المرتجع')===-1}
  function dlgBtn(txt){return $$('.dbtn button').filter(function(x){return x.textContent.indexOf(txt)>-1})[0]}
  async function openAccount(){
   var nav=document.querySelector('.railbtn[data-appnav="accs"]');
@@ -59,7 +59,7 @@ TEST = r"""<script>
   $('#fAmt').value='500';$('#fNote').value='دفع حساب مباشر';$('#saveAll').click();await wait(250);
   ok('account-pay-direct',!!byNote('دفع حساب مباشر')&&!('alloc' in byNote('دفع حساب مباشر'))&&noAllocDialog());
   $('[data-entrytype="ret"]').click();await wait(150);
-  $('#fAmt').value='200';$('#fNo').value='88';$('#fNote').value='مرتجع حساب مباشر';$('#saveAll').click();await wait(250);
+  $('#fAmt').value='200';$('#fNote').value='مرتجع حساب مباشر';$('#saveAll').click();await wait(250);dlgBtn('تأكيد المرتجع').click();await wait(250);
   ok('account-ret-direct',!!byNote('مرتجع حساب مباشر')&&!('alloc' in byNote('مرتجع حساب مباشر'))&&noAllocDialog());
 
   /* تعديل دفع جديد، ثم تعديل مرتجع قديم فيه alloc */
@@ -68,7 +68,7 @@ TEST = r"""<script>
   $('#fAmt').value='550';$('#saveAll').click();await wait(250);
   ok('edit-pay-direct',byNote('دفع حساب مباشر').amount===550&&!('alloc' in byNote('دفع حساب مباشر'))&&noAllocDialog());
   document.querySelector('[data-edit="lr1"]').click();await wait(250);
-  $('#fAmt').value='120';$('#saveAll').click();await wait(250);
+  $('#fAmt').value='120';$('#saveAll').click();await wait(250);dlgBtn('تأكيد المرتجع').click();await wait(250);
   var reason=$('#rsnIn');ok('old-edit-reason-only',!!reason&&noAllocDialog());
   if(reason){reason.value='تصحيح مبلغ';dlgBtn('تأكيد').click();await wait(300)}
   ok('edit-legacy-ret-direct',byNote('مرتجع قديم').amount===120&&byNote('مرتجع قديم').alloc[0].amt===999&&noAllocDialog());
@@ -81,11 +81,11 @@ TEST = r"""<script>
    else document.querySelector('[data-qt="'+type+'"]').click();
    await wait(300);
    $('#qtAcc').value='s1';$('#qtAmt').value=amt;$('#qtNote').value=note;if(no)$('#qtNo').value=no;
-   dlgBtn('حفظ').click();await wait(300);
+   dlgBtn('حفظ').click();await wait(300);var cb=dlgBtn('تأكيد المرتجع');if(cb){cb.click();await wait(300)}
   }
   await quick('pay','125','دفع سريع مباشر','');
   ok('quick-pay-direct',!!byNote('دفع سريع مباشر')&&!('alloc' in byNote('دفع سريع مباشر'))&&noAllocDialog());
-  await quick('ret','75','مرتجع سريع مباشر','89');
+  await quick('ret','75','مرتجع سريع مباشر','');
   ok('quick-ret-direct',!!byNote('مرتجع سريع مباشر')&&!('alloc' in byNote('مرتجع سريع مباشر'))&&noAllocDialog());
 
   /* الإدخال السريع لعدة حركات */
@@ -100,9 +100,9 @@ TEST = r"""<script>
   $('#qOpen').click();await wait(250);
   qt=$('#qType');qt.value='ret';qt.dispatchEvent(new Event('change',{bubbles:true}));
   rows=document.querySelectorAll('#qb tr');
-  rows[0].querySelector('.qa').value='30';rows[0].querySelector('.qn').value='91';rows[0].querySelector('.qo').value='مرتجع جماعي 1';
-  rows[1].querySelector('.qa').value='20';rows[1].querySelector('.qn').value='92';rows[1].querySelector('.qo').value='مرتجع جماعي 2';
-  $('#qSave').click();await wait(350);
+  rows[0].querySelector('.qa').value='30';rows[0].querySelector('.qo').value='مرتجع جماعي 1';
+  rows[1].querySelector('.qa').value='20';rows[1].querySelector('.qo').value='مرتجع جماعي 2';
+  $('#qSave').click();await wait(350);dlgBtn('تأكيد المرتجع').click();await wait(350);
   ok('bulk-ret-direct',!!byNote('مرتجع جماعي 1')&&!!byNote('مرتجع جماعي 2')&&!('alloc' in byNote('مرتجع جماعي 1'))&&!('alloc' in byNote('مرتجع جماعي 2'))&&noAllocDialog());
 
   /* فحص الصحة في تقفيل اليوم لا ينبه على alloc القديم */

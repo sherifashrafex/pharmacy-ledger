@@ -67,14 +67,14 @@ var steps=window.__EMP?[
   ok('inv changed to pay saved',tx('s1','i1').type==='pay'&&tx('s1','i1').date===window.__today);
   ok('audit before after type',a&&a.before.type==='inv'&&a.after.type==='pay');
   ok('entry open pay after edit save',!$('#entry').hidden&&$('#fType').value==='دفع')},
- function(){edit('i1');$('[data-entrytype=ret]').click();$('#saveAll').click();
+ function(){edit('i1');$('[data-entrytype=ret]').click();$('#saveAll').click();var cb=dlgBtn('تأكيد المرتجع');if(cb)cb.click();
   ok('pay changed to ret saved',tx('s1','i1').type==='ret'&&tx('s1','i1').date===window.__yesterday)},
  function(){edit('i1');$('[data-entrytype=inv]').click();$('#fNo').value='999';$('#saveAll').click();
   ok('ret to inv duplicate warns',document.body.textContent.indexOf('رقم الفاتورة 999 موجود')>-1);
   var back=dlgBtn('رجوع');if(back)back.click()},
  function(){$('#fNo').value='101';$('#saveAll').click();
   ok('ret changed to inv saved',tx('s1','i1').type==='inv'&&tx('s1','i1').no==='101')},
- function(){edit('r1');$('[data-entrytype=ret]').click();$('#saveAll').click();
+ function(){edit('r1');$('[data-entrytype=ret]').click();$('#saveAll').click();var cb=dlgBtn('تأكيد المرتجع');if(cb)cb.click();
   ok('return same invoice number no warning',tx('s1','r1').type==='ret'&&!dlgBtn('حفظ رغم ذلك'))},
  function(){edit('old');$('[data-entrytype=pay]').click();
   ok('old inv to pay date today',$('#fDate').value===window.__today);$('#saveAll').click();
@@ -97,7 +97,7 @@ var steps=window.__EMP?[
   ok('oth ret to pay date today',$('#fDate').value===window.__today);
   $('[data-entrytype=inv]').click();
   ok('oth pay to inv date today',$('#fDate').value===window.__today);
-  $('[data-entrytype=ret]').click();$('#saveAll').click();
+  $('[data-entrytype=ret]').click();$('#fNote').value='مرتجع أخرى';$('#saveAll').click();var cb=dlgBtn('تأكيد المرتجع');if(cb)cb.click();
   ok('oth type change saved',tx('o1','oi').type==='ret'&&tx('o1','oi').date===window.__today)},
  function(){nav('accs');var b=$('[data-accpage="co"]');
   if(b&&b.offsetParent)b.click();else{var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='co'})[0];if(s)s.click()}},

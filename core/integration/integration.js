@@ -368,7 +368,9 @@
       var parts = [];
       if (accLabel(a)) parts.push(accLabel(a));
       parts.push(TYPE_NAME[t.type] || ('نوع غير معروف: ' + str(t.type)));
-      if (str(t.no).trim()) parts.push('رقم ' + str(t.no).trim());
+      if ((t.type === 'inv' || t.type === 'open') && str(t.no).trim()) {
+        parts.push('رقم ' + str(t.no).trim());
+      }
       if (str(t.date)) parts.push('بتاريخ ' + str(t.date));
       if (t.amount != null && t.amount !== '') parts.push('بمبلغ ' + money(t.amount));
       if (str(t.note).trim()) parts.push('ملاحظة: ' + str(t.note).trim());
@@ -468,9 +470,9 @@
         if (t.dateReview) warn('date-review', 'حركة محتاجة مراجعة تاريخ', aid, txid, '', txLabel(a, t));
         var no = str(t.no).trim();
         if (t.type === 'inv' && !no) warn('invoice-no-number', 'فاتورة بلا رقم', aid, txid, '', txLabel(a, t));
-        /* المرتجعات مستثناة: رقمها رقم الفاتورة، وتكراره على أكثر من
-           مرتجع لنفس الفاتورة طبيعي عند الموردين ومش تنبيه صحة. */
-        if (no && t.type !== 'open' && t.type !== 'ret') {
+        /* الرقم للفواتير بس: الدفع والمرتجع بلا خانة رقم، فأرقامهم القديمة
+           ما تطلعش تنبيه تكرار ولا تنبيه غياب رقم. */
+        if (no && t.type === 'inv') {
           var noKey = t.type + '|' + no;
           if (!seenNumber[noKey]) seenNumber[noKey] = { no: no, type: t.type, list: [] };
           if (seenNumber[noKey].list.length === 1) dupNumbers.push(seenNumber[noKey]);

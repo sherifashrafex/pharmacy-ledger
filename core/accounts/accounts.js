@@ -79,9 +79,9 @@
   }
 
   function duplicateNumber(account, type, no, excludeId) {
-    /* رقم المرتجع هو رقم الفاتورة نفسها عند الموردين، والفاتورة الواحدة
-       ممكن يبقى عليها أكثر من مرتجع بنفس الرقم — ده طبيعي ومش تكرار. */
-    if (!no || type === 'ret') return null;
+    /* الرقم للفواتير بس: خانة رقم الدفع والمرتجع اتشالت، فلا تنبيه تكرار
+       عليهم ولا على أرقامهم القديمة المحفوظة في البيانات. */
+    if (!no || type !== 'inv') return null;
     return (account.tx || []).find(function (t) {
       return t.type === type && String(t.no) === String(no) && t.id !== excludeId;
     }) || null;
@@ -141,7 +141,8 @@
       if (a.name.toLowerCase().indexOf(q) > -1) out.push({ account: a, tx: null });
       (a.tx || []).forEach(function (t) {
         if (t.type === 'open') return;
-        if (((t.no || '') + ' ' + (t.note || '')).toLowerCase().indexOf(q) > -1) out.push({ account: a, tx: t });
+        var noTxt = t.type === 'inv' ? (t.no || '') : '';
+        if ((noTxt + ' ' + (t.note || '')).toLowerCase().indexOf(q) > -1) out.push({ account: a, tx: t });
       });
     });
     return out;

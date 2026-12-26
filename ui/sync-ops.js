@@ -416,7 +416,7 @@ window.PharmacyOps = (function () {
       else if (o.p && o.p.type) row = o.p;
     }
     var out = { acc: acc ? acc.name : '', row: '' };
-    if (row) out.row = (row.type === 'pay' ? 'دفع' : row.type === 'ret' ? 'مرتجع' : row.type === 'open' ? 'رصيد سابق' : 'فاتورة') + (row.no ? ' ' + row.no : '') + ' — ' + (row.date || '');
+    if (row) out.row = (row.type === 'pay' ? 'دفع' : row.type === 'ret' ? 'مرتجع' : row.type === 'open' ? 'رصيد سابق' : 'فاتورة') + ((row.type === 'inv' || row.type === 'open') && row.no ? ' ' + row.no : '') + ' — ' + (row.date || '');
     return out;
   }
 

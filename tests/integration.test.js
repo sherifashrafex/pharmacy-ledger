@@ -340,6 +340,17 @@ const invDupIssues = I.health(invDupDb, { today: '2026-12-23' }).issues
   .filter(i => i.code === 'number-duplicate');
 ok(invDupIssues.length === 1 && invDupIssues[0].detail.includes('فاتورة رقم 204213 اتكررت 2 مرات'),
   'فاتورتان بنفس الرقم تنبيه واحد، والمرتجع بنفس الرقم بره التنبيه');
+const payDupDb = { accounts: [{ id: 'rh4', name: 'الصفوة', tx: [
+  { id: 'rhp1', type: 'pay', no: '555', date: '2026-12-03', amount: 100 },
+  { id: 'rhp2', type: 'pay', no: '555', date: '2026-12-04', amount: 200 },
+  { id: 'rhp3', type: 'pay', no: '', date: '2026-12-05', amount: 50 },
+  { id: 'rhr6', type: 'ret', no: '', date: '2026-12-05', amount: 10, note: 'سبب' }
+] }], dayCloses: [], audit: [] };
+const payHealth = I.health(payDupDb, { today: '2026-12-23' });
+ok(countCode(payHealth, 'number-duplicate') === 0,
+  'دفعات قديمة بنفس الرقم بلا تنبيه رقم مكرر');
+ok(!payHealth.issues.some(i => /رقم الدفع|رقم المرتجع|555/.test(i.text + ' ' + i.detail)),
+  'فحص الصحة ما يطلبش رقم دفع أو مرتجع ولا يعرض أرقامهم القديمة');
 
 /* ---------- الإصدارات ---------- */
 eq(I.compareVersion('1.2.0', '1.1.9'), 1, '1.2.0 أحدث من 1.1.9');

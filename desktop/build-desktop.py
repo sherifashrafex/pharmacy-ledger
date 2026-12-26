@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""بناء مثبت Windows ل«دفتر الصيدلية» 2.0.8:
+"""بناء مثبت Windows ل«دفتر الصيدلية» 2.0.9:
 Electron runtime (نفس نسخة المعاينة المجرّبة) + موارد البرنامج الجديد + NSIS.
 الأيقونة icon.ico البنفسجية للمثبت والـEXE والاختصار.
   python3 desktop/build-desktop.py
-الناتج: ~/workspace/your_files/PharmacyLedger-Setup-2.0.8.exe"""
+الناتج: ~/workspace/your_files/PharmacyLedger-Setup-2.0.9.exe"""
 import json, os, pathlib, shutil, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DESK = ROOT / 'desktop'
-RUNTIME_SRC = pathlib.Path.home() / 'workspace/pharmacy-resolution-trial-2026-12-25/desktop/build-trial-app'  # Electron runtime (المصدر القديم اتحذف في تنظيف 2026-12-25)
+RUNTIME_SRC = pathlib.Path.home() / 'workspace/tools/electron-win32-x64'  # Electron 33.2.1 win32-x64 runtime
 MAKENSIS = pathlib.Path.home() / '.cache/electron-builder/nsis-3.0.4.1/nsis-3.0.4.1-1mx3n/linux/makensis'
-OUT = pathlib.Path.home() / 'workspace/your_files/PharmacyLedger-Setup-2.0.8.exe'
+OUT = pathlib.Path.home() / 'workspace/your_files/PharmacyLedger-Setup-2.0.9.exe'
 BUILD = DESK / 'build-app'
 APP = BUILD / 'resources/app'
 EXE = BUILD / 'PharmacyLedger.exe'
-VERSION = '2.0.8'
+VERSION = '2.0.9'
 
 
 def patch_exe(exe):
@@ -38,8 +38,8 @@ def main():
         shutil.rmtree(BUILD)
     # Electron runtime بس، من غير موارد البرنامج القديم ولا مثبت إلغائه
     shutil.copytree(RUNTIME_SRC, BUILD, ignore=shutil.ignore_patterns(
-        'resources', 'Uninstall.exe', 'app.ico', 'PharmacyLedgerResolutionTrial.exe'))
-    shutil.copy2(RUNTIME_SRC / 'PharmacyLedgerResolutionTrial.exe', EXE)
+        'resources', 'electron.exe'))
+    shutil.copy2(RUNTIME_SRC / 'electron.exe', EXE)
     patch_exe(EXE)
 
     APP.mkdir(parents=True)

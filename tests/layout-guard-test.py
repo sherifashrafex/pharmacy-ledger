@@ -600,11 +600,17 @@ TEST = r"""<script>
     var fType=document.getElementById('fType'),typeNames={inv:'فاتورة',pay:'دفع',ret:'مرتجع'};
     if(activeBtns.length===1&&fType&&typeNames[activeBtns[0].dataset.entrytype]!==fType.value)
      out.entryIssues.push({why:'entry-active-type-mismatch',active:activeBtns[0].dataset.entrytype,field:fType.value});
-    ['fDate','fAmt','fNo','fNote','saveAll'].forEach(function(id){
-     var el=document.getElementById(id);if(!el||!vis(el))out.entryIssues.push({why:'entry-field-hidden',id:id})})}}
+    var actT0=$$('[data-entrytype].on',accActsEl)[0];actT0=actT0?actT0.dataset.entrytype:null;
+    ['fDate','fAmt','fNote','saveAll'].forEach(function(id){
+     var el=document.getElementById(id);if(!el||!vis(el))out.entryIssues.push({why:'entry-field-hidden',id:id})});
+    var fNoEl=document.getElementById('fNo');
+    if(actT0==='inv'&&(!fNoEl||!vis(fNoEl)))out.entryIssues.push({why:'entry-invoice-no-hidden'});
+    if((actT0==='ret'||actT0==='pay')&&fNoEl&&vis(fNoEl))out.entryIssues.push({why:'entry-no-field-shown',type:actT0});
+    var fNoteL=document.getElementById('fNoteL');
+    if(actT0==='ret'&&(!fNoteL||fNoteL.textContent.indexOf('إجبارية')===-1))out.entryIssues.push({why:'entry-ret-note-not-required-label'})}}
   /* v2.0.3: الإدخال السريع حسب نوع كارت الإضافة */
   var qBtn=document.getElementById('qOpen'),qNames={inv:'عدة فواتير',ret:'عدة مرتجعات',pay:'عدة دفعات'},
-      qNoNames={inv:'رقم الفاتورة',ret:'رقم المرتجع',pay:'رقم الدفع'};
+      qNoNames={inv:'رقم الفاتورة'};
   if(qBtn&&accActsEl){
    var actB=$$('[data-entrytype].on',accActsEl)[0],actT=actB?actB.dataset.entrytype:null;
    if(actT&&qBtn.textContent.indexOf(qNames[actT])===-1)
@@ -616,8 +622,13 @@ TEST = r"""<script>
     if(!qT||qT.value!==actT)out.entryIssues.push({why:'quick-type-mismatch',q:qT?qT.value:null,act:actT});
     if(!qTitle||qTitle.textContent.indexOf(qNames[actT])===-1)
      out.entryIssues.push({why:'quick-title-mismatch',title:qTitle?qTitle.textContent:null});
-    if(!qNoL||qNoL.textContent!==qNoNames[actT])
+    if(actT==='inv'&&(!qNoL||qNoL.hidden||qNoL.textContent!==qNoNames[actT]))
      out.entryIssues.push({why:'quick-no-label-mismatch',label:qNoL?qNoL.textContent:null});
+    if(actT!=='inv'&&qNoL&&!qNoL.hidden)
+     out.entryIssues.push({why:'quick-no-column-shown',type:actT});
+    var qNoteL=document.getElementById('qNoteL');
+    if(actT==='ret'&&(!qNoteL||qNoteL.textContent.indexOf('إجبارية')===-1))
+     out.entryIssues.push({why:'quick-ret-note-not-required-label'});
     if(!qPmL||qPmL.hidden!==(actT!=='pay'))
      out.entryIssues.push({why:'quick-pm-column-mismatch',type:actT});
     if(actT==='pay'&&!$$('#qb .qpm').some(vis))

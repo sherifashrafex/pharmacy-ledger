@@ -76,7 +76,8 @@ var steps=[
   ok('pay saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in pay))},
  function(){ok('entry stays open after pay save',!$('#entry').hidden&&$('#fType').value==='دفع'&&$('[data-entrytype=pay]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');
   var before=acc('s1').tx.length;$('[data-entrytype=ret]').click();
-  $('#fAmt').value='200';$('#fNo').value='88';$('#saveAll').click();
+  $('#fAmt').value='200';$('#fNote').value='مرتجع تجريبي';$('#saveAll').click();
+  var cb=$$('.dbtn button').filter(function(x){return x.textContent.indexOf('تأكيد المرتجع')>-1})[0];if(cb)cb.click();
   var ret=acc('s1').tx.filter(function(t){return t.type==='ret'}).pop();
   ok('return saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in ret))},
  function(){ok('entry stays open after return save',!$('#entry').hidden&&$('#fType').value==='مرتجع'&&$('[data-entrytype=ret]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');ok('legacy alloc hidden',document.getElementById('main').textContent.indexOf('المسدد بالتوزيع')===-1&&document.getElementById('main').textContent.indexOf('موزع على')===-1&&acc('s1').tx.filter(function(t){return t.id==='a3'})[0].alloc[0].amt===999999)},

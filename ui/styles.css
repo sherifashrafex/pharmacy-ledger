@@ -4049,3 +4049,6 @@ html.modal-scroll-lock,body.modal-scroll-lock{
  #qtErr:empty,#naErr:empty{min-height:0!important;margin-top:0!important}
  .dbox:has(#qtAcc) .dbtn,.dbox:has(#naName) .dbtn{margin-top:14px}
 }
+
+/* ملاحظة المرتجع الإجبارية: الخانة الناقصة تتميز بالأحمر لحد ما تتكتب */
+input.reqErr{border:2px solid var(--red)!important;outline:2px solid color-mix(in srgb,var(--red) 35%,transparent);outline-offset:1px}

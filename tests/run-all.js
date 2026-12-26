@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 2.0.8', cfg.version, '2.0.8');
+eq('version 2.0.9', cfg.version, '2.0.9');
 const appCoreTxt = fs.readFileSync(__dirname + '/../ui/app-core.js', 'utf8');
 ok('home has no mode toggle, always full details', !appCoreTxt.includes("modeSegHtml('+2')") && appCoreTxt.includes("homeExtra") && !appCoreTxt.includes('homeCompact'));
 ok('fullscreen button F11 bridges', appCoreTxt.includes('toggleFs') && appCoreTxt.includes("'F11'") && appCoreTxt.includes('pharmacyFullscreen') && appCoreTxt.includes('PharmacyAndroidFullscreen') && appCoreTxt.includes('requestFullscreen'));
@@ -175,6 +175,11 @@ const retAcc = { id: 'r1', name: 'الصفوة', tx: [
 ok('return same invoice number not duplicate', !A.duplicateNumber(retAcc, 'ret', '204213'));
 ok('second return same number not duplicate', !A.duplicateNumber(retAcc, 'ret', '204213', 'rr2'));
 ok('invoice duplicate still detected with returns present', !!A.duplicateNumber(retAcc, 'inv', '204213'));
+// الدفع والمرتجع بلا خانة رقم: أرقامهم القديمة لا تنبيه تكرار عليها
+const payAcc = { id: 'p1', name: 'دفع', tx: [
+  { id: 'pp1', type: 'pay', no: '555', date: '2026-12-03', amount: 100 },
+  { id: 'pp2', type: 'pay', no: '555', date: '2026-12-04', amount: 200 } ] };
+ok('pay old number not duplicate', !A.duplicateNumber(payAcc, 'pay', '555'));
 const retMove = [
   { id: 'rm1', name: 'أ', tx: [{ id: 'rmt1', type: 'ret', no: '204213', date: '2026-12-03', amount: 10 }] },
   { id: 'rm2', name: 'ب', tx: [
@@ -224,6 +229,12 @@ const srch = [{ id: 's', name: 'مورد', tx: [
 eq('search partial number', A.search(srch, '234').map(r => r.tx && r.tx.id), ['i']);
 eq('search note substring', A.search(srch, 'أدوية').map(r => r.tx && r.tx.id), ['i']);
 eq('search excludes opening', A.search(srch, '777'), []);
+const srch2 = [{ id: 's2', name: 'مورد', tx: [
+  { id: 'p', ts: 1, type: 'pay', no: '888001', date: '2026-12-01', amount: 5, note: 'دفعة' },
+  { id: 'r', ts: 2, type: 'ret', no: '999001', date: '2026-12-01', amount: 5, note: 'مرتجع' } ] }];
+eq('search hides old pay number', A.search(srch2, '888001'), []);
+eq('search hides old ret number', A.search(srch2, '999001'), []);
+eq('search ret by note still works', A.search(srch2, 'مرتجع').map(r => r.tx && r.tx.id), ['r']);
 const sum = Reports.summary(accs.concat([oth]), T);
 eq('summary debt suppliers only', sum.totalDebt, (100 + 200 + 400 - 10 - 60) + (2000 + 300 - 20));
 eq('summary other total separate', sum.otherTotal, 900);
@@ -412,7 +423,7 @@ ok('alerts two kinds only', appCore.includes('entryAlertDue') && appCore.include
   !appCore.includes('يجب دفعه خلال يومين') && !/function alertData[\s\S]{0,600}arrears/.test(appCore));
 ok('debtLimit survives cleanAcc', appCore.includes('o.debtLimit=r2(dl)'));
 ok('settings syncs', syncOps.includes("'settings'"));
-ok('whats-new ledger versions only', appCore.includes("v:'2.0.8'") && appCore.indexOf("v:'2.0.8'") < appCore.indexOf("v:'2.0.7'") && appCore.includes("v:'2.0.7'") && appCore.indexOf("v:'2.0.7'") < appCore.indexOf("v:'2.0.6'") && appCore.includes("v:'2.0.6'") && appCore.indexOf("v:'2.0.6'") < appCore.indexOf("v:'2.0.5'") && appCore.includes("v:'2.0.5'") && appCore.indexOf("v:'2.0.5'") < appCore.indexOf("v:'2.0.4'") && appCore.includes("v:'2.0.4'") && appCore.indexOf("v:'2.0.4'") < appCore.indexOf("v:'2.0.3'") && appCore.includes("v:'2.0.3'") && appCore.indexOf("v:'2.0.3'") < appCore.indexOf("v:'2.0.2'") && appCore.includes("v:'2.0.2'") && appCore.indexOf("v:'2.0.2'") < appCore.indexOf("v:'2.0.1'") && appCore.includes("v:'2.0.1'") && appCore.indexOf("v:'2.0.1'") < appCore.indexOf("v:'2.0.0'") && appCore.includes("v:'2.0.0'") && appCore.indexOf("v:'2.0.0'") < appCore.indexOf("v:'1.2.10'") && appCore.includes("v:'1.2.10'") && appCore.indexOf("v:'1.2.10'") < appCore.indexOf("v:'1.2.9'") && appCore.includes("v:'1.2.9'") && appCore.indexOf("v:'1.2.9'") < appCore.indexOf("v:'1.2.8'") && appCore.includes("v:'1.2.8'") && appCore.indexOf("v:'1.2.8'") < appCore.indexOf("v:'1.2.7'") && appCore.includes("v:'1.2.7'") && appCore.indexOf("v:'1.2.7'") < appCore.indexOf("v:'1.2.6'") && appCore.includes("v:'1.2.6'") && appCore.indexOf("v:'1.2.6'") < appCore.indexOf("v:'1.2.5'") && appCore.includes("v:'1.2.5'") && appCore.indexOf("v:'1.2.5'") < appCore.indexOf("v:'1.2.4'") && appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
+ok('whats-new ledger versions only', appCore.includes("v:'2.0.9'") && appCore.indexOf("v:'2.0.9'") < appCore.indexOf("v:'2.0.8'") && appCore.includes("v:'2.0.8'") && appCore.indexOf("v:'2.0.8'") < appCore.indexOf("v:'2.0.7'") && appCore.includes("v:'2.0.7'") && appCore.indexOf("v:'2.0.7'") < appCore.indexOf("v:'2.0.6'") && appCore.includes("v:'2.0.6'") && appCore.indexOf("v:'2.0.6'") < appCore.indexOf("v:'2.0.5'") && appCore.includes("v:'2.0.5'") && appCore.indexOf("v:'2.0.5'") < appCore.indexOf("v:'2.0.4'") && appCore.includes("v:'2.0.4'") && appCore.indexOf("v:'2.0.4'") < appCore.indexOf("v:'2.0.3'") && appCore.includes("v:'2.0.3'") && appCore.indexOf("v:'2.0.3'") < appCore.indexOf("v:'2.0.2'") && appCore.includes("v:'2.0.2'") && appCore.indexOf("v:'2.0.2'") < appCore.indexOf("v:'2.0.1'") && appCore.includes("v:'2.0.1'") && appCore.indexOf("v:'2.0.1'") < appCore.indexOf("v:'2.0.0'") && appCore.includes("v:'2.0.0'") && appCore.indexOf("v:'2.0.0'") < appCore.indexOf("v:'1.2.10'") && appCore.includes("v:'1.2.10'") && appCore.indexOf("v:'1.2.10'") < appCore.indexOf("v:'1.2.9'") && appCore.includes("v:'1.2.9'") && appCore.indexOf("v:'1.2.9'") < appCore.indexOf("v:'1.2.8'") && appCore.includes("v:'1.2.8'") && appCore.indexOf("v:'1.2.8'") < appCore.indexOf("v:'1.2.7'") && appCore.includes("v:'1.2.7'") && appCore.indexOf("v:'1.2.7'") < appCore.indexOf("v:'1.2.6'") && appCore.includes("v:'1.2.6'") && appCore.indexOf("v:'1.2.6'") < appCore.indexOf("v:'1.2.5'") && appCore.includes("v:'1.2.5'") && appCore.indexOf("v:'1.2.5'") < appCore.indexOf("v:'1.2.4'") && appCore.includes("v:'1.2.4'") && appCore.indexOf("v:'1.2.4'") < appCore.indexOf("v:'1.2.3'") && appCore.includes("v:'1.2.3'") && appCore.indexOf("v:'1.2.3'") < appCore.indexOf("v:'1.2.2'") && appCore.includes("v:'1.2.2'") && appCore.indexOf("v:'1.2.2'") < appCore.indexOf("v:'1.2.1'") && appCore.includes("v:'1.2.1'") && appCore.indexOf("v:'1.2.1'") < appCore.indexOf("v:'1.2.0'") && appCore.includes("v:'1.2.0'") && appCore.includes("v:'1.1.1'") && appCore.includes("v:'1.1.0'") && appCore.includes("v:'1.0.0'") && !appCore.includes("v:'6."));
 ok('no top5 chart', !appCore.includes('chartHtml') && appCore.includes('monthChart'));
 ok('mode seg accounts only', appCore.includes('mode-seg') && !appCore.includes("modeSegHtml('+2')") && appCore.includes("modeSegHtml('+4')"));
 

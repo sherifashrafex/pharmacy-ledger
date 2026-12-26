@@ -47,12 +47,12 @@ var steps=[
   $('#qOpen').click()},
  function(){ok('quick ret title',$('#qTitle').textContent.indexOf('عدة مرتجعات')>-1);
   ok('quick ret date yesterday',$('#qDate').value===wd(-1));
-  ok('quick ret no label',$('#qNoL').textContent==='رقم المرتجع');
+  ok('quick ret no column hidden',$('#qNoL').hidden&&rows()[0].querySelector('.qnw').hidden&&$('#qNoteL').textContent.indexOf('إجبارية')>-1);
   ok('quick ret pm hidden',$('#qPmL').hidden&&rows()[0].querySelector('.qpmw').hidden);
   fill(0,'10','900','مرتجع جماعي أ');fill(1,'20','900','مرتجع جماعي ب')},
- function(){$('#qSave').click()},
+ function(){$('#qSave').click();var cb=$$('.dbtn button').filter(function(x){return x.textContent.indexOf('تأكيد المرتجع')>-1})[0];ok('bulk ret confirm shown',!!cb);if(cb)cb.click()},
  function(){var a=byNote('s1','مرتجع جماعي أ'),b=byNote('s1','مرتجع جماعي ب');
-  ok('ret same inv no saved no dup warn',!!a&&!!b&&a.type==='ret'&&b.type==='ret'&&a.no==='900'&&a.date===wd(-1));
+  ok('ret same inv no saved no dup warn',!!a&&!!b&&a.type==='ret'&&b.type==='ret'&&a.no===''&&a.date===wd(-1));
   ok('ret audit',db().audit.some(function(x){return x.act&&x.act.indexOf('إدخال سريع')>-1}))},
  function(){$('[data-entrytype=pay]').click();
   ok('button pay label',$('#qOpen').textContent.indexOf('عدة دفعات')>-1);
@@ -63,7 +63,7 @@ var steps=[
   fill(0,'30','','دفع جماعي كاش','');fill(1,'40','77','دفع جماعي تحويل','trf')},
  function(){$('#qSave').click()},
  function(){var a=byNote('s1','دفع جماعي كاش'),b=byNote('s1','دفع جماعي تحويل');
-  ok('pay rows saved pm per row',!!a&&!!b&&a.type==='pay'&&!a.pm&&b.pm==='trf'&&b.no==='77'&&a.date===wd(0))},
+  ok('pay rows saved pm per row',!!a&&!!b&&a.type==='pay'&&!a.pm&&b.pm==='trf'&&b.no===''&&a.date===wd(0))},
  function(){$('[data-entrytype=inv]').click();$('#qOpen').click()},
  function(){ok('quick inv date yesterday',$('#qDate').value===wd(-1));
   fill(0,'50','900','فاتورة مكررة');$('#qSave').click()},
@@ -92,7 +92,7 @@ var steps=[
  function(){openAcc('o1');$('[data-entrytype=ret]').click();$('#qOpen').click()},
  function(){ok('oth ret date today',$('#qDate').value===wd(0)&&
    $('#qTitle').textContent.indexOf('عدة مرتجعات')>-1);
-  fill(0,'25','5','مرتجع أخرى جماعي');$('#qSave').click()},
+  fill(0,'25','5','مرتجع أخرى جماعي');$('#qSave').click();var cb=$$('.dbtn button').filter(function(x){return x.textContent.indexOf('تأكيد المرتجع')>-1})[0];if(cb)cb.click()},
  function(){var a=byNote('o1','مرتجع أخرى جماعي');
   ok('oth ret saved today',!!a&&a.type==='ret'&&a.date===wd(0))}
 ];
