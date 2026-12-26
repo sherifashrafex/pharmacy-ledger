@@ -145,6 +145,29 @@ public class MainActivity extends Activity {
         }
     }
 
+    public class FullscreenBridge {
+        private boolean on = false;
+        @JavascriptInterface
+        public boolean toggle() {
+            on = !on;
+            runOnUiThread(() -> {
+                View decor = getWindow().getDecorView();
+                if (on) {
+                    decor.setSystemUiVisibility(
+                            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                            | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                } else {
+                    decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+                }
+            });
+            return on;
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -185,6 +208,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
         web.addJavascriptInterface(new ThemeBridge(), "PharmacyAndroidTheme");
+        web.addJavascriptInterface(new FullscreenBridge(), "PharmacyAndroidFullscreen");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {

@@ -891,7 +891,7 @@ CORE_STATES = ['home','suppliers','others','statement','monthly','entry','quick'
  'reports-sheet','add-sheet','health','audit','employees','account-dialog',
  'home-detail','moves-detail','railmini','set-ap-mini','railsub','railsub-rep','login-picker','login-password']
 # «مختصر» صريحًا؛ «كل التفاصيل» هي حالات CORE نفسها (seed mode=f)
-MODE_STATES = ['home-s','suppliers-s','others-s','statement-s','monthly-s']
+MODE_STATES = ['suppliers-s','others-s','statement-s','monthly-s']
 EXTRA_STATES = ['welcome-none','home-empty','suppliers-empty','others-empty',
  'statement-empty','monthly-empty','day-empty','day-few','sum-empty','pr-empty',
  'fc-empty','close-empty','home-few','suppliers-few','statement-few',
@@ -973,10 +973,12 @@ def run_one(job):
             bad = bad or b.get('paperCount') != 5
     elif a.get('paperCount', 0):
         bad = True
-    if page in ('home-s','suppliers-s','others-s'):
+    if page in ('suppliers-s','others-s'):
         bad = bad or a.get('mode') != 's'
-    if page in ('home','suppliers','others'):
+    if page in ('suppliers','others'):
         bad = bad or a.get('mode') != 'f'
+    if page == 'home':
+        bad = bad or a.get('mode') != ''
     tb = a.get('topbar') or {}
     if not page.startswith('login-'):
         bad = bad or tb.get('settingsInTop') or tb.get('helpInTop')

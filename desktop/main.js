@@ -715,6 +715,11 @@ function applyZoom(assumeW) {
   const eff = Math.min(manualZoom, cap);
   if (Math.abs(wc.getZoomFactor() - eff) > 0.001) wc.setZoomFactor(eff);
 }
+ipcMain.handle('fullscreen:toggle', () => {
+  if (!win || win.isDestroyed()) return { on: false };
+  win.setFullScreen(!win.isFullScreen());
+  return { on: win.isFullScreen() };
+});
 ipcMain.handle('zoom:get', () => ({ factor: manualZoom }));
 ipcMain.handle('zoom:set', (e, f) => {
   if (typeof f === 'number' && f >= 0.5 && f <= 1.5) {
@@ -788,6 +793,7 @@ function createWindow() {
   win.on('close', (ev) => {
     if (!resolutionCloseStarted) { ev.preventDefault(); closeAfterResolutionRestore(); }
   });
+  ['enter-full-screen', 'leave-full-screen'].forEach(ev => win.on(ev, () => { applyZoom(); if (!win.isDestroyed()) win.webContents.send('fullscreen:changed', win.isFullScreen()); }));
   win.on('resized', () => { applyZoom(); if (!windowResolutionState.isAdjusting() && !win.isMaximized() && !win.isFullScreen()) userSized = true; });
   win.on('unmaximize', () => {
     if (windowResolutionState.isAdjusting()) return;

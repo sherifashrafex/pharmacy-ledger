@@ -21,6 +21,10 @@ contextBridge.exposeInMainWorld('pharmacyDB', {
 contextBridge.exposeInMainWorld('pharmacyPDF', {
   save: (name) => ipcRenderer.invoke('pdf:save', name)
 });
+contextBridge.exposeInMainWorld('pharmacyFullscreen', {
+  toggle: () => ipcRenderer.invoke('fullscreen:toggle'),
+  onChange: (cb) => ipcRenderer.on('fullscreen:changed', (e, on) => cb(on))
+});
 contextBridge.exposeInMainWorld('pharmacyZoom', {
   get: () => ipcRenderer.invoke('zoom:get'),
   set: (f) => ipcRenderer.invoke('zoom:set', f)
