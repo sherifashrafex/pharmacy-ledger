@@ -29,7 +29,10 @@ SEED = """<script>
 main_js = (ROOT / 'desktop/main.js').read_text(encoding='utf-8')
 assert 'return resolution.setDesired(null);' in main_js, 'auto must request no resolution'
 assert 'modes[0].width' not in main_js, 'auto must not pick largest/recommended mode'
+assert 'w / 1180' in main_js, 'desktop zoom cap keeps CSS viewport above mobile breakpoint'
 html = (ROOT / 'dist/index.html').read_text(encoding='utf-8')
+assert 'data-form' in html and 'window.pharmacyZoom?"desktop"' in html, 'form factor locked before first paint'
+assert 'html[data-form="desktop"] .bottomnav' in html, 'desktop form never shows bottom nav'
 JS = r"""
 var R=[];function ok(n,c){R.push((c?'PASS ':'FAIL ')+n)}
 function $(s){return document.querySelector(s)}

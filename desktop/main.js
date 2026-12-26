@@ -704,10 +704,16 @@ try {
   const zc = JSON.parse(fs.readFileSync(zoomCfgPath(), 'utf8'));
   if (zc.v === 4 && zc.manual >= 0.5 && zc.manual <= 1.5) manualZoom = Math.round(zc.manual * 20) / 20;
 } catch (e) {}
-function applyZoom() {
+function applyZoom(assumeW) {
   if (!win || win.isDestroyed()) return;
   const wc = win.webContents;
-  if (Math.abs(wc.getZoomFactor() - manualZoom) > 0.001) wc.setZoomFactor(manualZoom);
+  // شكل الكمبيوتر ثابت: العرض الفعّال ما ينزلش تحت حد التخطيط (1100)
+  // مهما كانت الدقة لحظة الفتح أو التبديل، فما يظهرش شكل الموبايل لحظة.
+  // النسبة اللي اختارها المستخدم محفوظة زي ما هي وبترجع كاملة عند 1920.
+  const w = assumeW || win.getContentBounds().width || 1920;
+  const cap = Math.max(0.5, Math.floor((w / 1180) * 20) / 20);
+  const eff = Math.min(manualZoom, cap);
+  if (Math.abs(wc.getZoomFactor() - eff) > 0.001) wc.setZoomFactor(eff);
 }
 ipcMain.handle('zoom:get', () => ({ factor: manualZoom }));
 ipcMain.handle('zoom:set', (e, f) => {
@@ -752,8 +758,14 @@ function showMain(now) {
     closeSplash();
     setTimeout(() => { if (win && !win.isDestroyed()) { win.setAlwaysOnTop(false); win.focus(); } }, 400);
   };
-  // the loading screen stays up for at least a second, and never longer than the load takes
-  if (now) go(); else setTimeout(go, Math.max(0, 1000 - (Date.now() - splashAt)));
+  // the loading screen stays up for at least a second, and until the chosen
+  // resolution is actually applied, so the first visible frame is the final form
+  const waitRes = () => {
+    const st = resolution.status();
+    if (now || !st.desired || st.applied || st.error || Date.now() - splashAt > 3500) go();
+    else setTimeout(waitRes, 120);
+  };
+  setTimeout(waitRes, Math.max(0, 1000 - (Date.now() - splashAt)));
 }
 function createWindow() {
   Menu.setApplicationMenu(null);
@@ -767,7 +779,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\/wa\.me\/\d+/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (ev, url) => { if (!url.startsWith('file:')) ev.preventDefault(); });
   win.on('focus', () => { windowResolutionState.onWindowShown(); applyZoom(); resolution.setFocused(true); });
-  win.on('blur', () => { resolution.setFocused(false); });
+  win.on('blur', () => { const st = resolution.status(); applyZoom(st.applied && st.original ? st.original.width : 0); resolution.setFocused(false); });
   win.on('minimize', () => { resolution.setFocused(false); });
   win.on('hide', () => { resolution.setFocused(false); });
   win.on('restore', () => { windowResolutionState.onWindowShown(); if (win.isFocused()) resolution.setFocused(true); });
@@ -776,7 +788,7 @@ function createWindow() {
   win.on('close', (ev) => {
     if (!resolutionCloseStarted) { ev.preventDefault(); closeAfterResolutionRestore(); }
   });
-  win.on('resized', () => { if (!windowResolutionState.isAdjusting() && !win.isMaximized() && !win.isFullScreen()) userSized = true; });
+  win.on('resized', () => { applyZoom(); if (!windowResolutionState.isAdjusting() && !win.isMaximized() && !win.isFullScreen()) userSized = true; });
   win.on('unmaximize', () => {
     if (windowResolutionState.isAdjusting()) return;
     if (windowResolutionState.handleUnmaximize()) return;

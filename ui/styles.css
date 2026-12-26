@@ -4007,3 +4007,6 @@ body.railmini #railAva .uava{width:38px;height:38px}
  /* زر الجانبي النشط: تعتيم بسيط فوق تدرج الثيم عشان النص الأبيض يفضل مقروء في كل الثيمات */
  .railbtn.on{background:rgba(0,0,0,.30);color:#fff}
 }
+
+/* شكل الكمبيوتر مقفول في نسخة الكمبيوتر: لا تنقل سفلي مهما كانت الدقة لحظة التبديل */
+html[data-form="desktop"] .bottomnav,html[data-form="desktop"] #actSheet{display:none!important}
