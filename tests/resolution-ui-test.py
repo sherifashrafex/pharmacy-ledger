@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""عرض يدوي وكثافة على الجهاز، وتلقائي بلا تغيير أو دقة محددة."""
+"""عرض يدوي على الجهاز من غير كثافة، وتلقائي بلا تغيير أو دقة محددة."""
 import pathlib, re, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SEED = """<script>
@@ -36,18 +36,23 @@ function $(s){return document.querySelector(s)}
 var steps=[
  function(){
   ok('saved manual zoom 85 applied',document.documentElement.style.getPropertyValue('--zoom')==='0.85'&&$('#zv').textContent==='85%');
-  ok('saved compact density applied',document.body.classList.contains('density-compact'));
-  ok('manual+density settings, no presets',!!$('#setCardSize')&&!!$('#densitySeg')&&!document.querySelector('[data-zpreset]')&&!$('#zReset')&&!$('#railSize'));
+  ok('old saved density ignored+removed',!document.body.className.includes('density-')&&!$('#densitySeg'));
+  ok('manual settings, no presets or density',!!$('#setCardSize')&&!$('#densitySeg')&&!document.querySelector('[data-density]')&&!document.querySelector('[data-zpreset]')&&!$('#zReset')&&!$('#railSize'));
   ok('resolution choice exists auto default',!!$('#resolutionSel')&&$('#resolutionSel').value==='auto');
   ok('manual line shows screen resolution only',!!$('#zEff')&&$('#zEff').textContent.indexOf('دقة الشاشة الطبيعية')>=0&&$('#zEff').textContent.indexOf('الفعّال')<0&&$('#zEff').textContent.indexOf('1017')<0);
  },
  function(){$('#setBtn').click();var ap=$('[data-st="ap"]');if(ap)ap.click();
-  ok('appearance manual+density+resolution+theme',!!$('#setCardSize')&&!!$('#setCardResolution')&&!!$('#setCardTheme'))},
+  ok('appearance manual+resolution+theme',!!$('#setCardSize')&&!!$('#setCardResolution')&&!!$('#setCardTheme'))},
  function(){$('#zOut').click();
   ok('manual step down to 80 sent+persisted',window.__zoomSets[window.__zoomSets.length-1]===.8&&JSON.parse(localStorage.getItem('ledger-manual-view-v1')).zoom===80);
-  document.querySelector('[data-density=comfortable]').click();
-  ok('density comfortable applied+persisted',document.body.classList.contains('density-comfortable')&&JSON.parse(localStorage.getItem('ledger-manual-view-v1')).density==='comfortable');
-  ok('manual+density stay applied for login',document.documentElement.style.getPropertyValue('--zoom')==='0.8'&&document.body.classList.contains('density-comfortable'))},
+  ok('manual stays applied for login, density not saved',document.documentElement.style.getPropertyValue('--zoom')==='0.8'&&JSON.parse(localStorage.getItem('ledger-manual-view-v1')).density===undefined);
+  var autoBtn=document.querySelector('[data-zoom-mode=auto]');
+  ok('auto button named تلقائي only',!!autoBtn&&autoBtn.textContent.trim()==='تلقائي');
+  autoBtn.click();
+  var expAuto=window.screen.width<=700?100:Math.min(100,Math.max(50,Math.round(window.screen.width/1920*20)*5));
+  ok('auto zoom by screen applied+persisted',Math.round(parseFloat(document.documentElement.style.getPropertyValue('--zoom'))*100)===expAuto&&JSON.parse(localStorage.getItem('ledger-manual-view-v1')).auto===true&&$('#zIn').disabled);
+  document.querySelector('[data-zoom-mode=manual]').click();
+  ok('back to manual keeps auto percent',Math.round(parseFloat(document.documentElement.style.getPropertyValue('--zoom'))*100)===expAuto&&JSON.parse(localStorage.getItem('ledger-manual-view-v1')).auto===false&&!$('#zIn').disabled)},
  function(){var vals=[].map.call(document.querySelectorAll('#resolutionSel option'),function(o){return o.value});
   ok('only tested resolutions listed',vals.indexOf('1600x900')>=0&&vals.indexOf('1366x768')<0);
   var sel=$('#resolutionSel');sel.value='1600x900';sel.dispatchEvent(new Event('change',{bubbles:true}));

@@ -1520,7 +1520,7 @@ h1{letter-spacing:-.2px}
   --r:18px;--rs:13px;--rl2:24px;
 }
 html,body{overflow-x:clip}
-body{background:radial-gradient(900px 480px at 92% -10%,color-mix(in srgb,var(--purple2) 16%,transparent),transparent 60%),radial-gradient(760px 420px at -10% 108%,color-mix(in srgb,var(--gold) 15%,transparent),transparent 60%),linear-gradient(180deg,var(--bg),color-mix(in srgb,var(--bg) 88%,var(--surface2)))}
+body{background:radial-gradient(900px 480px at 92% -10%,color-mix(in srgb,var(--purple2) 16%,transparent),transparent 60%),radial-gradient(760px 420px at -10% 108%,color-mix(in srgb,var(--gold) 15%,transparent),transparent 60%),linear-gradient(180deg,var(--bg),color-mix(in srgb,var(--bg) 88%,var(--surface2)))!important}
 ::selection{background:color-mix(in srgb,var(--gold) 35%,transparent)}
 :focus-visible{outline:2.5px solid var(--gold);outline-offset:2px}
 button{background:var(--grad-btn);color:#fff}
@@ -3925,17 +3925,12 @@ body.railmini #railAva .uava{width:38px;height:38px}
 }
 .accActs[hidden]{display:none!important}
 
-/* ===== عرض يدوي + كثافة (تجريبية الدقة) ===== */
+/* ===== عرض يدوي (تجريبية الدقة) ===== */
 .zg{display:flex;align-items:center;gap:6px}
 .zg button{padding:6px 10px;min-width:44px;min-height:44px}
 .zg b{min-width:58px;text-align:center;font-size:14px;color:var(--ink)}
 #setPanel .zg{justify-content:space-between;width:100%}
 #setPanel .zg button{width:auto;flex:1;margin:0}
-body.density-compact .card{padding-block:14px}
-body.density-compact .tw td{padding-block:6px}body.density-compact .tw th{padding-block:7px}
-body.density-compact .drow{padding-block:6px}body.density-compact .settings-card{padding:13px 16px}
-body.density-compact .set-row{padding-block:9px}body.density-compact .stat{padding-block:12px}
-body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,body.density-compact .hcard.r,body.density-compact .hcard.wide{min-height:126px}
 
 /* ===== تنسيق 1920×1080: محتوى متوازن لا كروت ممدودة فاضية ===== */
 @media screen and (min-width:1600px){
@@ -3971,4 +3966,44 @@ body.density-compact .hcard{min-height:100px}body.density-compact .hcard.hero,bo
 }
 @media screen and (min-width:1600px){
  .page.homeCompact{min-height:calc(100vh - 190px);justify-content:center}
+}
+
+/* ===== إصلاح صور 2.0.4: ألوان الثيم في كل سطح + فلاتر صف واحد =====
+   الطبقة دي أخيرة عشان تكسب قواعد الهوية الخضراء القديمة وطبقة 1920.
+   ألوان أنواع الحركة ثابتة المعنى زي ما هي: فاتورة أزرق، دفع أخضر مزرق، مرتجع بنفسجي. */
+@media screen{
+ html{background:var(--bg);min-height:100%}
+ body{min-height:100vh;background-color:var(--bg)!important;
+  background-image:radial-gradient(900px 480px at 92% -10%,color-mix(in srgb,var(--purple2) 16%,transparent),transparent 60%),
+   radial-gradient(760px 420px at -10% 108%,color-mix(in srgb,var(--gold) 15%,transparent),transparent 60%),
+   linear-gradient(180deg,var(--bg),color-mix(in srgb,var(--bg) 88%,var(--surface2)))!important}
+ #dlg,#panelScrim,#actSheet{background:color-mix(in srgb,var(--deep) 58%,transparent)}
+ .toast{background:var(--grad-btn);color:var(--side-ink);
+  border:1px solid rgba(var(--accent2-rgb),.55)}
+ .toast button.sec{background:rgba(255,255,255,.14);color:var(--side-ink);
+  border-color:rgba(var(--accent2-rgb),.55)}
+ .bottomnav .bbtn{color:var(--side-muted)}
+ .bottomnav .bbtn.on{color:var(--side-ink)!important}
+ /* صندوق اعتماد تقفيل اليوم: كارت مدور جوه الصفحة بلون الثيم، مش شريط مربع لازق في الحواف */
+ .closeActionBar{position:static;margin:16px 0 0;padding:14px 16px;
+  background:linear-gradient(160deg,var(--card),color-mix(in srgb,var(--purple2) 7%,var(--card)));
+  border:1.5px solid color-mix(in srgb,var(--ink) 28%,var(--line));
+  border-radius:18px;box-shadow:0 10px 24px rgba(var(--shadow-rgb),.16);backdrop-filter:none}
+ .closePage .card{padding-bottom:20px}
+ /* فلاتر الموردين وموردين أخرى: صف واحد متراص دايمًا، والأزرار قد بعضها */
+ .fchips{display:flex;flex-wrap:nowrap;width:min(100%,980px);max-width:100%}
+ .fchips button{flex:1 1 0;min-width:0}
+ @media (max-width:700px){
+  .fchips{width:100%}
+  .closeActionBar{margin-top:14px;padding:12px}
+ }
+}
+@media screen and (min-width:701px){
+ .movesRows th:nth-child(1){width:30%}.movesRows th:nth-child(2){width:12%}
+ .movesRows th:nth-child(3){width:16%}.movesRows th:nth-child(4){width:18%}
+ .movesRows th:nth-child(5){width:24%}
+}
+@media screen{
+ /* زر الجانبي النشط: تعتيم بسيط فوق تدرج الثيم عشان النص الأبيض يفضل مقروء في كل الثيمات */
+ .railbtn.on{background:rgba(0,0,0,.30);color:#fff}
 }

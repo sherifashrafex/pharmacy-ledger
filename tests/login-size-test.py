@@ -12,7 +12,7 @@ SEED = """<script>
   emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'87e855c76c43717af21d93b4a9fd080fdcc92151f26c01755a2927403d2ee77f',perms:{tx:1}}]}));
  localStorage.removeItem('ledger-session-v1');sessionStorage.removeItem('ledger-session-v1');
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.4');
+ localStorage.setItem('ledger-seen-ver','2.0.5');
  var scen='%SCEN%';window.__SCEN=scen;
  var view={users:{own:{zoom:55,auto:false,preset:'wider',density:'compact'},
    'emp:emp1':{zoom:100,auto:false,preset:'comfortable',density:'comfortable'}}};
@@ -36,11 +36,11 @@ function view(){return JSON.parse(localStorage.getItem('ledger-view-v2')||'{}')}
 function dlgBtn(txt){return $$('.dbtn button').filter(function(x){return x.textContent.trim()===txt})[0]}
 function pick(k){$('[data-pick="'+k+'"]').click()}
 var scen=window.__SCEN;
-var expZ=scen==='emp-session'?100:55, expD=scen==='emp-session'?'density-comfortable':'density-compact';
+var expZ=scen==='emp-session'?100:55;
 function manual(){return JSON.parse(localStorage.getItem('ledger-manual-view-v1')||'{}')}
 var steps=[
  function(){ok('migrated manual zoom applied',z()===expZ&&manual().zoom===expZ);
-  ok('migrated density applied',document.body.classList.contains(expD))},
+  ok('density removed',!document.getElementById('densitySeg')&&!document.body.className.includes('density-')&&manual().density===undefined)},
  function(){var b=$('[data-pick="emp1"]')||$('[data-pick="own"]');if(b)b.click();
   ok('pick user keeps device manual',z()===expZ)},
  function(){var b=$('#lbk');if(b)b.click();ok('back keeps device manual',z()===expZ&&manual().zoom===expZ);

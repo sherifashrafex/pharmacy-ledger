@@ -109,9 +109,9 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.4');
+ localStorage.setItem('ledger-seen-ver','2.0.5');
  localStorage.setItem('ledger-lastuser-v1','test');
- localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:cfg.zoom||100,density:cfg.density||'comfortable'}));
+ localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:cfg.zoom||100}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
  localStorage.setItem('ledger-theme',cfg.theme||'light');
  localStorage.setItem('ledger-palette',cfg.palette||'violet-gold');
@@ -160,7 +160,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[],modalIssues:[],paletteIssues:[],entryIssues:[],loginSizeIssues:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[],modalIssues:[],paletteIssues:[],entryIssues:[],loginSizeIssues:[],themeIssues:[],chipIssues:[],closeBarIssues:[],movesIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -637,15 +637,76 @@ TEST = r"""<script>
   var selTd=document.querySelector('.tw td');
   if(selTd&&getComputedStyle(selTd).userSelect!=='text')
    out.entryIssues.push({why:'table-data-not-selectable'});
-  /* العرض اليدوي والكثافة المحفوظان على الجهاز يتطبقان في الدخول، من غير اختيارات جاهزة */
+  /* العرض اليدوي المحفوظ على الجهاز يتطبق في الدخول، من غير اختيارات جاهزة ولا كثافة */
   if(cfg.login){
    var lz=Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--zoom'))*100);
    if(lz!==(cfg.zoom||100))out.loginSizeIssues.push({why:'login-manual-zoom-mismatch',actual:lz,expect:cfg.zoom||100});
-   if(!document.body.classList.contains('density-'+(cfg.density||'comfortable')))out.loginSizeIssues.push({why:'login-density-mismatch'});
-   if(!document.getElementById('setCardSize')||!document.getElementById('densitySeg')||document.querySelector('[data-zpreset]')||document.getElementById('zReset')||document.getElementById('railSize'))out.loginSizeIssues.push({why:'manual-density-controls-wrong'})
+   if(!document.getElementById('setCardSize')||!document.getElementById('zoomModeSeg')||document.querySelector('[data-zpreset]')||document.getElementById('zReset')||document.getElementById('railSize'))out.loginSizeIssues.push({why:'manual-controls-wrong'})
    if(!document.body.classList.contains('locked'))out.loginSizeIssues.push({why:'login-not-locked'})}
+
+  /* إصلاح صور 2.0.4: لا لون هوية قديمة في أي ثيم، فلاتر صف واحد،
+     صندوق اعتماد مدور، وعرض الكل مربع تفاصيل. */
+  function hexRgb(v){v=String(v||'').trim();var m=v.match(/^#([0-9a-f]{6})$/i);
+   return m?[parseInt(m[1].slice(0,2),16),parseInt(m[1].slice(2,4),16),parseInt(m[1].slice(4,6),16)]:null}
+  function rgbTxt(c){return c?'rgb('+c[0]+', '+c[1]+', '+c[2]+')':''}
+  var chipBox=document.querySelector('.fchips');
+  if(chipBox&&vis(chipBox)){
+   var chipBtns=$$('button',chipBox).filter(vis);
+   var chipTops=chipBtns.map(function(b){return b.getBoundingClientRect().top});
+   var chipWidths=chipBtns.map(function(b){return b.getBoundingClientRect().width});
+   if(chipBtns.length<3||Math.max.apply(null,chipTops)-Math.min.apply(null,chipTops)>2||
+      Math.max.apply(null,chipWidths)-Math.min.apply(null,chipWidths)>2||
+      getComputedStyle(chipBox).flexWrap!=='nowrap')
+    out.chipIssues.push({why:'filters-not-one-equal-row',n:chipBtns.length,
+     tops:chipTops.map(Math.round),widths:chipWidths.map(Math.round),
+     wrap:getComputedStyle(chipBox).flexWrap})}
+  var closeBar=document.querySelector('.closeActionBar');
+  if(closeBar&&vis(closeBar)){
+   var ccs=getComputedStyle(closeBar),cr2=closeBar.getBoundingClientRect();
+   var card2=closeBar.closest('.card'),cardR=card2?card2.getBoundingClientRect():null;
+   var inset=cardR?Math.min(cr2.left-cardR.left,cardR.right-cr2.right):0;
+   if((parseFloat(ccs.borderTopLeftRadius)||0)<14||(parseFloat(ccs.borderTopWidth)||0)<1||inset<-1)
+    out.closeBarIssues.push({why:'close-bar-not-rounded-card',radius:ccs.borderTopLeftRadius,
+     border:ccs.borderTopWidth,inset:Math.round(inset),bg:ccs.backgroundImage.slice(0,90)})}
+  if(page==='moves-detail'){
+   var mvBox=document.querySelector('.dbox'),mvTitle=mvBox?mvBox.querySelector('h2'):null;
+   var mvRows=mvBox?$$('.movesRows tbody tr',mvBox).length:0;
+   var mvClose=mvBox?$$('.dbtn button',mvBox).filter(function(b){return b.textContent.trim()==='إغلاق'}).length:0;
+   if(!mvBox||!vis(mvBox)||!mvTitle||mvTitle.textContent.trim()!=='أحدث الحركات'||
+      mvRows<=5||mvClose!==1||!document.querySelector('.homeGrid')||
+      document.querySelector('#main h1'))
+    out.movesIssues.push({why:'moves-all-not-detail-dialog',title:mvTitle?mvTitle.textContent:'',
+     rows:mvRows,close:mvClose,home:!!document.querySelector('.homeGrid'),
+     pageTitle:(document.querySelector('#main h1')||{}).textContent||''})}
+  if(['home','suppliers','others','close','set-ap','home-detail','moves-detail'].indexOf(page)>-1){
+   var rootEl=document.documentElement,origTheme=rootEl.getAttribute('data-theme');
+   var toastProbe=document.createElement('div');toastProbe.className='toast';
+   toastProbe.textContent='فحص';toastProbe.style.visibility='hidden';document.body.appendChild(toastProbe);
+   palettes.forEach(function(palette){['light','dark'].forEach(function(theme){
+    rootEl.setAttribute('data-palette',palette);rootEl.setAttribute('data-theme',theme);
+    var csRoot=getComputedStyle(rootEl);
+    var bgVar=hexRgb(csRoot.getPropertyValue('--bg'));
+    var deepVar=hexRgb(csRoot.getPropertyValue('--deep'));
+    var deep2Var=hexRgb(csRoot.getPropertyValue('--deep2'));
+    var sideMutedVar=hexRgb(csRoot.getPropertyValue('--side-muted'));
+    var bodyBg=getComputedStyle(document.body).backgroundImage;
+    var htmlBg=getComputedStyle(rootEl).backgroundColor;
+    var toastBg=getComputedStyle(toastProbe).backgroundImage;
+    var navEl=document.querySelector('.bottomnav .bbtn:not(.on)');
+    var navColor=navEl?getComputedStyle(navEl).color:'';
+    var scrimBad=['#dlg','#panelScrim','#actSheet'].some(function(sel){
+     var el=document.querySelector(sel);return el&&getComputedStyle(el).backgroundColor==='rgba(4, 24, 19, 0.55)'});
+    if(bodyBg.indexOf('rgb(10, 31, 25)')>-1||htmlBg!==rgbTxt(bgVar)||
+       toastBg.indexOf(rgbTxt(deepVar))===-1&&toastBg.indexOf(rgbTxt(deep2Var))===-1||
+       (navColor&&navColor!==rgbTxt(sideMutedVar))||scrimBad)
+     out.themeIssues.push({palette:palette,theme:theme,htmlBg:htmlBg,expectBg:rgbTxt(bgVar),
+      bodyOldGreen:bodyBg.indexOf('rgb(10, 31, 25)')>-1,toastBg:toastBg.slice(0,100),
+      navColor:navColor,expectNav:rgbTxt(sideMutedVar),scrimBad:scrimBad})})});
+   toastProbe.remove();
+   rootEl.setAttribute('data-palette',origPalette);
+   if(origTheme)rootEl.setAttribute('data-theme',origTheme);else rootEl.removeAttribute('data-theme')}
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues','loginSizeIssues']
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues','loginSizeIssues','themeIssues','chipIssues','closeBarIssues','movesIssues']
    .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
 
   return out}
@@ -710,6 +771,8 @@ TEST = r"""<script>
    await wait(600)}
   else if(p==='home-detail'){nav('home');await wait(400);
    click(document.querySelector('[data-hcard="arrears"]'));await wait(500)}
+  else if(p==='moves-detail'){nav('home');await wait(400);
+   click(document.querySelector("[data-moves-all]"));await wait(500)}
   else if(p==='login-password'){
    click(document.querySelector('[data-pick]'));await wait(450)}
 
@@ -826,7 +889,7 @@ CORE_STATES = ['home','suppliers','others','statement','monthly','entry','quick'
  'entry-other','sum','pr','fc','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
  'set-ab','set-dz','alerts','help','whatsnew','search','more-sheet',
  'reports-sheet','add-sheet','health','audit','employees','account-dialog',
- 'home-detail','railmini','set-ap-mini','railsub','railsub-rep','login-picker','login-password']
+ 'home-detail','moves-detail','railmini','set-ap-mini','railsub','railsub-rep','login-picker','login-password']
 # «مختصر» صريحًا؛ «كل التفاصيل» هي حالات CORE نفسها (seed mode=f)
 MODE_STATES = ['home-s','suppliers-s','others-s','statement-s','monthly-s']
 EXTRA_STATES = ['welcome-none','home-empty','suppliers-empty','others-empty',
@@ -845,9 +908,8 @@ def page_html(page, theme, label=''):
     data = ('none' if page.endswith('-none') else 'empty' if page.endswith('-empty')
             else 'few' if page.endswith('-few') else 'many')
     zoom = 85 if label == 'desktop1024' else 100
-    density = 'compact' if label in ('desktop1920c','desktop1024') else 'comfortable'
-    cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',palette:'%s',login:%s,mode:'%s',data:'%s',zoom:%d,density:'%s'};</script>"
-           % (page, theme, PALETTE, login, mode, data, zoom, density))
+    cfg = ("<script>window.__LG_CFG__={page:'%s',theme:'%s',palette:'%s',login:%s,mode:'%s',data:'%s',zoom:%d};</script>"
+           % (page, theme, PALETTE, login, mode, data, zoom))
     p = HTML.replace('url(ShamelSans.ttf)', 'url(file://' + str(FONT) + ')')
     p = p.replace('<div id="bootSplash"', cfg + SEED + '<div id="bootSplash"', 1)
     if PHASE == 'inject':
@@ -865,8 +927,8 @@ def page_html(page, theme, label=''):
                       '.f label{justify-content:center!important}.hcard.wide{grid-column:1/-1!important}.hcard.wide>*{max-width:180px!important}'
                       '.tw th:first-child{width:55%!important}.qacts button,.accActs button{width:70px!important}'
                       '.set-row{grid-template-columns:220px 220px!important;justify-content:space-between!important}'
-                      '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}#setPanel{left:auto!important;right:248px!important;margin-inline:0!important}.palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))!important}.palette-card{width:72px!important}#entry{display:none!important}.accActs{display:none!important}body,body *{user-select:text!important;-webkit-user-select:text!important}</style>'
-                      '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36";var t=document.querySelector(".supHead h2");if(t&&window.__LG_CFG__&&window.__LG_CFG__.mode==="s")t.textContent="تفاصيل الموردين";if(window.__LG_CFG__&&window.__LG_CFG__.login){document.documentElement.style.setProperty("--zoom","0.5");document.body.style.zoom="0.5"}var qb=document.getElementById("qOpen");if(qb)qb.textContent="إدخال سريع (عدة فواتير)";var qt2=document.getElementById("qTitle");if(qt2)qt2.textContent="إدخال سريع: عدة فواتير مرة واحدة"},80)</script></body>')
+                      '.healthGroup{height:34px!important;overflow:hidden!important}html,body,#setPanel .stabs{scrollbar-width:auto!important}.prRows tfoot th,.fcRows tfoot th{overflow-wrap:anywhere!important;word-break:break-all!important;width:22px!important}.mc small{white-space:normal!important;overflow-wrap:anywhere!important;width:18px!important}.stats.supSummary .stat:last-child{grid-column:1/-1!important}#setPanel .stabs{display:flex!important;overflow-x:auto!important}#setPanel .stabs button{flex:none!important;width:180px!important}#setPanel{left:auto!important;right:248px!important;margin-inline:0!important}.palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))!important}.palette-card{width:72px!important}#entry{display:none!important}.accActs{display:none!important}body,body *{user-select:text!important;-webkit-user-select:text!important}.fchips{flex-wrap:wrap!important;width:780px!important}.fchips button{flex:0 1 190px!important}body{background:linear-gradient(180deg,#0a1f19,var(--bg) 420px)!important}.closeActionBar{margin-inline:-20px!important;border-radius:0!important;border:0!important;background:var(--card)!important}.bottomnav .bbtn{color:#e9ddff!important}.toast{background:var(--ink)!important}}}}}</style>'
+                      '<script>setInterval(function(){var e=document.querySelector(".sy-txt");if(e)e.textContent="متزامن 23:36";var t=document.querySelector(".supHead h2");if(t&&window.__LG_CFG__&&window.__LG_CFG__.mode==="s")t.textContent="تفاصيل الموردين";if(window.__LG_CFG__&&window.__LG_CFG__.login){document.documentElement.style.setProperty("--zoom","0.5");document.body.style.zoom="0.5"}var qb=document.getElementById("qOpen");if(qb)qb.textContent="إدخال سريع (عدة فواتير)";var qt2=document.getElementById("qTitle");if(qt2)qt2.textContent="إدخال سريع: عدة فواتير مرة واحدة";var mv=document.querySelector("[data-moves-all]");if(mv)mv.removeAttribute("data-moves-all")},80)</script></body>')
     return p.replace('</body>', TEST + '</body>')
 
 def run_one(job):
@@ -896,7 +958,7 @@ def run_one(job):
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
               'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
-              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount','modalIssuesCount','paletteIssuesCount','entryIssuesCount','loginSizeIssuesCount']:
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount','modalIssuesCount','paletteIssuesCount','entryIssuesCount','loginSizeIssuesCount','themeIssuesCount','chipIssuesCount','closeBarIssuesCount','movesIssuesCount']:
         bad = bad or worst(k) > 0
     # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
     # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
@@ -943,17 +1005,17 @@ def run_one(job):
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
             f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
-            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} modal={a.get('modalIssuesCount')} palette={a.get('paletteIssuesCount')} entry={a.get('entryIssuesCount')} loginSize={a.get('loginSizeIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
+            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} modal={a.get('modalIssuesCount')} palette={a.get('paletteIssuesCount')} entry={a.get('entryIssuesCount')} loginSize={a.get('loginSizeIssuesCount')} theme={a.get('themeIssuesCount')} chips={a.get('chipIssuesCount')} closeBar={a.get('closeBarIssuesCount')} moves={a.get('movesIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))
     return stem, res, bad, line
 
-SIZES_ALL = [('desktop1920', '1920,1080'), ('desktop1920c', '1920,1080'), ('desktop1440', '1440,900'),
+SIZES_ALL = [('desktop1920', '1920,1080'), ('desktop1440', '1440,900'),
              ('desktop1366', '1366,768'), ('desktop1280', '1280,800'),
              ('desktop1024', '1024,768'), ('mobile390', '390,844'),
              ('mobile360', '360,800'), ('reno6', '360,800')]
-SIZES_EXTRA = [('desktop1920', '1920,1080'), ('desktop1920c', '1920,1080'), ('desktop1440', '1440,900'), ('mobile360', '360,800'), ('reno6', '360,800')]
+SIZES_EXTRA = [('desktop1920', '1920,1080'), ('desktop1440', '1440,900'), ('mobile360', '360,800'), ('reno6', '360,800')]
 jobs = []
 for p in STATES:
     sizes = SIZES_EXTRA if p in EXTRA_STATES else SIZES_ALL

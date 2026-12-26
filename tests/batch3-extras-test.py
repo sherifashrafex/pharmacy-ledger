@@ -30,7 +30,7 @@ SEED = r"""<script>
   emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.4');
+ localStorage.setItem('ledger-seen-ver','2.0.5');
  localStorage.setItem('ledger-zoom-v4','100');
   localStorage.setItem('ledger-theme','light');document.documentElement.setAttribute('data-theme','light');
  localStorage.removeItem('ledger-sync-on');

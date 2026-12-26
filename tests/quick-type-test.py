@@ -13,7 +13,7 @@ SEED = """<script>
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.4');
+ localStorage.setItem('ledger-seen-ver','2.0.5');
  window.__PHARMACY_TEST__=1;
 })();
 </script>"""
