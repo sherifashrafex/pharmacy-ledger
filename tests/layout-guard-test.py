@@ -109,7 +109,7 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.13');
+ localStorage.setItem('ledger-seen-ver','2.0.14');
  localStorage.setItem('ledger-lastuser-v1','test');
  localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:cfg.zoom||100}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');

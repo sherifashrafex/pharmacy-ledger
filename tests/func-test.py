@@ -68,7 +68,7 @@ var steps=[
   $('#saveAll').click();
   ok('invoice saved',acc('s1').tx.length===before+1);
   ok('audit add',db().audit.some(function(x){return x.act.indexOf('إضافة')===0}))},
- function(){ok('entry stays open after invoice save',!$('#entry').hidden&&$('#fType').value==='فاتورة'&&$('[data-entrytype=inv]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');
+ function(){ok('entry stays open after invoice save',!$('#entry').hidden&&$('#fType').value==='فاتورة'&&$('[data-entrytype=inv]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fNo');
   var before=acc('s1').tx.length;$('[data-entrytype=pay]').click();
   ok('type fixed pay',$('#fType').readOnly&&$('#fType').value==='دفع');
   $('#fAmt').value='500';$('#saveAll').click();
@@ -80,7 +80,7 @@ var steps=[
   var cb=$$('.dbtn button').filter(function(x){return x.textContent.indexOf('تأكيد المرتجع')>-1})[0];if(cb)cb.click();
   var ret=acc('s1').tx.filter(function(t){return t.type==='ret'}).pop();
   ok('return saved direct no alloc',acc('s1').tx.length===before+1&&!$('.allocIn')&&!('alloc' in ret))},
- function(){ok('entry stays open after return save',!$('#entry').hidden&&$('#fType').value==='مرتجع'&&$('[data-entrytype=ret]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fAmt');ok('legacy alloc hidden',document.getElementById('main').textContent.indexOf('المسدد بالتوزيع')===-1&&document.getElementById('main').textContent.indexOf('موزع على')===-1&&acc('s1').tx.filter(function(t){return t.id==='a3'})[0].alloc[0].amt===999999)},
+ function(){ok('entry stays open after return save',!$('#entry').hidden&&$('#fType').value==='مرتجع'&&$('[data-entrytype=ret]').classList.contains('on')&&$('#fAmt').value===''&&document.activeElement.id==='fNo');ok('legacy alloc hidden',document.getElementById('main').textContent.indexOf('المسدد بالتوزيع')===-1&&document.getElementById('main').textContent.indexOf('موزع على')===-1&&acc('s1').tx.filter(function(t){return t.id==='a3'})[0].alloc[0].amt===999999)},
  function(){nav('accs');var b=$('[data-accpage="ot"]');
   if(b)b.click();else{var s=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='ot'})[0];if(s)s.click()}},
  function(){var t=$('[data-htab="ot"]');if(t&&!$('#hb tr[data-id="o1"]'))t.click();
