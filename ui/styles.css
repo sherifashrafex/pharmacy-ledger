@@ -132,7 +132,9 @@ button{font:inherit}
   min-width:16px;height:16px;font-size:10.5px;line-height:16px;padding:0 4px;
   border-radius:999px;background:var(--red);color:#fff;font-weight:700;text-align:center;box-sizing:border-box;
 }
-#alBtn.has svg{animation:alr 2.4s ease-in-out infinite;transform-origin:50% 0;color:var(--red)}
+/* أيقونة الإشعارات عادية مش ملونة، والعداد بس اللي بيبين وجود إشعارات */
+#alBtn svg{color:#fff}
+#alBtn.has svg{color:#fff;animation:none}
 .usr{
   display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
   background:var(--gl);color:var(--g);font-weight:700;font-size:13px;max-width:170px;white-space:nowrap;
