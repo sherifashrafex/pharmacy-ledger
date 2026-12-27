@@ -267,7 +267,7 @@ function cleanDb(d){
  d.sel=null;tidyMarks(d);return d}
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 var _dnC={};function dayName(s){if(!okDate(s))return '';if(!_dnC)_dnC={};var r=_dnC[s];if(r===undefined){if(Object.keys(_dnC).length>800)_dnC={};r=_dnC[s]=DAYS[pd(s).getDay()]}return r}
-function D(s){var n=dayName(s);return (n?'<small>'+n+'</small> ':'')+'<span class="num">'+esc(s)+'</span>'}
+function D(s){var n=dayName(s);return '<span class="dtcell">'+(n?'<small>'+n+'</small> ':'')+'<span class="num">'+esc(s)+'</span></span>'}
 function parseDate(v){return Dates.parseEntryDate(v,today())}
 function wdUpd(el){var w=el.parentNode.querySelector('.wd');if(w)w.textContent=dayName(parseDate(el.value))}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
@@ -363,7 +363,7 @@ function flushDefer(){
  requestAnimationFrame(step)}
 function statement(a){
  var v=statementRows(a),open=v.open,list=v.list,s=v.sum,last=v.last;
- var h='<div class="tw mobileRowsWrap"><table class="statementTable mobileRows"><colgroup><col style="width:14%"><col style="width:13%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:13%"><col style="width:13%"></colgroup><thead><tr><th>التاريخ</th><th>البيان</th><th>الرقم</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>الرصيد</th><th class="np"></th></tr></thead>';
+ var h='<div class="tw mobileRowsWrap"><table class="statementTable mobileRows"><colgroup><col style="width:18%"><col style="width:12%"><col style="width:10%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:14%"></colgroup><thead><tr><th>التاريخ</th><th>البيان</th><th>الرقم</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>الرصيد</th><th class="np"></th></tr></thead>';
  var openRow=from?'<tr><td>'+D(from)+'</td><td>رصيد سابق</td><td></td><td></td><td></td><td></td><td data-label="الرصيد"><b>'+fmt(open)+'</b></td><td class="np"></td></tr>':'';
  var hideN=(!pgAll&&list.length>PGN)?list.length-PGN:0;
  var rowH=function(x,btn){var q=x.t,ck=q.type==='open'?(q.amount>=0?'inv':'pay'):q.type,av=Math.abs(q.amount);
@@ -386,7 +386,7 @@ function statement(a){
 function listMatch(t,type){return t.type===type||(t.type==='open'&&((type==='inv'&&t.amount>0)||(type==='pay'&&t.amount<0)))}
 function listOf(a,type){
  var l=sorted(a).filter(function(t){return listMatch(t,type)&&inRange(t)}),sum=0,hasNo=(type==='inv'||type==='ret'||(type==='pay'&&(a.payRcpt||l.some(function(t){return t.rcpt})))),noLbl=type==='pay'?'رقم الإيصال':'رقم الفاتورة';
- var h='<div class="tw mobileRowsWrap"><table class="mobileRows listRows"><colgroup>'+(hasNo?'<col style="width:17%"><col style="width:15%"><col style="width:15%"><col style="width:33%"><col style="width:20%">':'<col style="width:20%"><col style="width:18%"><col style="width:42%"><col style="width:20%">')+'</colgroup><thead><tr><th>التاريخ</th><th>المبلغ</th>'+(hasNo?'<th>'+noLbl+'</th>':'')+'<th>ملاحظة</th><th class="np"></th></tr></thead>';
+ var h='<div class="tw mobileRowsWrap"><table class="mobileRows listRows"><colgroup>'+(hasNo?'<col style="width:20%"><col style="width:14%"><col style="width:14%"><col style="width:32%"><col style="width:20%">':'<col style="width:22%"><col style="width:17%"><col style="width:41%"><col style="width:20%">')+'</colgroup><thead><tr><th>التاريخ</th><th>المبلغ</th>'+(hasNo?'<th>'+noLbl+'</th>':'')+'<th>ملاحظة</th><th class="np"></th></tr></thead>';
  var hN=(!pgAll&&l.length>PGN)?l.length-PGN:0;
  l.forEach(function(q){sum+=Math.abs(q.amount)});
  var rowH=function(q,btn){var av=Math.abs(q.amount);
@@ -461,7 +461,7 @@ var _agC=new WeakMap();
 function aging(a){var td=today(),c=_agC.get(a);if(c&&c.v===_dbV&&c.d===td&&c.n===a.tx.length)return c.r;var r=Accounts.aging(a,td);_agC.set(a,{v:_dbV,d:td,n:a.tx.length,r:r});return r}
 function arrears(a){
  var ag=aging(a),ST={paid:['مسدد','ok'],late:['متأخر','due'],cur:['لم يحن موعده','c-ret']};
- var h='<div class="tw ar mobileRowsWrap"><table class="mobileRows arrearsRows"><thead><tr><th>'+(termU(a)==='d'?'تاريخ الفاتورة':'الأسبوع (جمعة - خميس)')+'</th><th>آخر يوم سداد</th><th>الفواتير</th><th>المسدد</th><th>المتأخر</th><th>الحالة</th></tr></thead><tbody>';
+ var h='<div class="tw ar mobileRowsWrap"><table class="mobileRows arrearsRows"><colgroup><col style="width:30%"><col style="width:17%"><col style="width:15%"><col style="width:13%"><col style="width:13%"><col style="width:12%"></colgroup><thead><tr><th>'+(termU(a)==='d'?'تاريخ الفاتورة':'الأسبوع (جمعة - خميس)')+'</th><th>آخر يوم سداد</th><th>الفواتير</th><th>المسدد</th><th>المتأخر</th><th>الحالة</th></tr></thead><tbody>';
  if(!ag.weeks.length)h+='<tr><td colspan="6" class="empty">'+emp('لا توجد فواتير','')+'</td></tr>';
  ag.weeks.forEach(function(w){var s=ST[w.st];
   h+='<tr><td>'+(w.open?'رصيد سابق':(w.unit==='d'?D(w.start):D(w.start)+' إلى '+D(addDays(w.start,6))))+'</td><td data-label="آخر يوم سداد">'+(w.open?'-':D(w.due))+'</td><td data-label="الفواتير">'+fmt(w.tot)+'</td><td data-label="المسدد" class="c-pay">'+fmt(w.tot-w.rem)+'</td><td data-label="المتبقي"><b class="'+s[1]+'">'+fmt(w.rem)+'</b></td><td data-label="الحالة" class="'+s[1]+'">'+s[0]+'</td></tr>'});

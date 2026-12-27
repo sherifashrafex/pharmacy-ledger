@@ -4211,3 +4211,12 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
 .closeStat{display:flex;flex-direction:column;justify-content:center}
 .closeStat.main small{font-size:12px;line-height:1.5}
 .closeStat.main b{font-size:clamp(16px,8cqw,28px)}
+
+/* اليوم والتاريخ وحدة واحدة ما تتكسرش على سطرين (شريف 2026-12-27):
+   عمود التاريخ في الكشف كان بيلف لأن أول عمود في mobileRows مسموح
+   له باللف لأسماء الموردين، فصف «الخميس» بقى سطرين وصف «السبت»
+   سطر واحد وارتفاع الصفوف لخبط. اللف يفضل للأسماء والملاحظات،
+   والتاريخ نفسه ثابت على سطر واحد في كل الجداول والنوافذ. */
+.dtcell{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+.dtcell .num{overflow-wrap:normal;word-break:normal}
+.mobileRows td .dtcell,.tw td .dtcell{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
