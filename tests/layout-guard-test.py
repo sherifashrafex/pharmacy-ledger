@@ -109,7 +109,7 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.12');
+ localStorage.setItem('ledger-seen-ver','2.0.13');
  localStorage.setItem('ledger-lastuser-v1','test');
  localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:cfg.zoom||100}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
@@ -160,7 +160,7 @@ TEST = r"""<script>
   var out={page:page,vw:innerWidth,vh:innerHeight,
    docOverflow:document.documentElement.scrollWidth-innerWidth,
    outside:[],clipped:[],tableScroll:[],overlaps:[],touching:[],
-   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[],modalIssues:[],paletteIssues:[],entryIssues:[],loginSizeIssues:[],themeIssues:[],chipIssues:[],closeBarIssues:[],movesIssues:[],fieldRowIssues:[]};
+   nestedCards:[],textOutside:[],tabOut:[],statRows:[],emptyCards:[],tallCards:[],labelIssues:[],contrastIssues:[],summaryGaps:[],visualGaps:[],chartIssues:[],avatarIssues:[],railIssues:[],railSubIssues:[],timeIssues:[],stmtIssues:[],layoutIssues:[],scrollbarIssues:[],verticalText:[],orphanCards:[],monthIssues:[],settingsTabIssues:[],modeTitleIssues:[],modalIssues:[],paletteIssues:[],entryIssues:[],loginSizeIssues:[],themeIssues:[],chipIssues:[],closeBarIssues:[],movesIssues:[],fieldRowIssues:[],cardTitleIssues:[]};
   var els=$$('body *').filter(vis);
   els.forEach(function(el){
    var r=el.getBoundingClientRect(),cs=getComputedStyle(el);
@@ -385,6 +385,29 @@ TEST = r"""<script>
    var unused=kids.length?Math.round((ct-r.top)+(r.bottom-cb)):Math.round(r.height);
    if(r.height>lim&&txt.length<150&&unused>42*zf)
     out.tallCards.push({el:label(el),h:Math.round(r.height),lim:lim,unused:unused,text:txt.slice(0,70)})});
+  /* عنوان/رقم/وصف أي كارت إحصائي جوه حدود كارته بالكامل:
+     النص الحر جوه .shead كان بيخرج بره كروت اليوم الضيقة على
+     الموبايل ومحدش لقطه لأنه مش عنصر لوحده؛ بنقيس مدى النص نفسه */
+  $$('.hcard,.stat,.closeStat').filter(vis).forEach(function(card){
+   var cr=card.getBoundingClientRect();
+   $$('.shead,small,b',card).filter(vis).forEach(function(el){
+    var r=el.getBoundingClientRect();
+    if(r.left<cr.left-1||r.right>cr.right+1||el.scrollWidth>el.clientWidth+1)
+     out.cardTitleIssues.push({why:'card-part-outside',el:label(el),card:label(card),
+      left:Math.round(r.left),right:Math.round(r.right),
+      cardLeft:Math.round(cr.left),cardRight:Math.round(cr.right),
+      sw:el.scrollWidth,cw:el.clientWidth})});
+   var walker=document.createTreeWalker(card,NodeFilter.SHOW_TEXT);
+   var node;
+   while(node=walker.nextNode()){
+    if(!node.textContent.trim())continue;
+    var rg=document.createRange();rg.selectNodeContents(node);
+    var tr=rg.getBoundingClientRect();
+    if(tr.width&&(tr.left<cr.left-1||tr.right>cr.right+1))
+     out.cardTitleIssues.push({why:'card-text-outside',el:label(card),
+      text:node.textContent.trim().slice(0,40),
+      left:Math.round(tr.left),right:Math.round(tr.right),
+      cardLeft:Math.round(cr.left),cardRight:Math.round(cr.right)})}});
   /* عناوين الحقول: لا تتداخل مع حقلها أو عنوان جارها، ومسافتها من الحقل مريحة */
   var topBox=$$('.dbox,.sheet,#setPanel,#alPanel').filter(vis).pop();
   var labels=$$('label').filter(vis).filter(function(el){
@@ -786,7 +809,7 @@ TEST = r"""<script>
    rootEl.setAttribute('data-palette',origPalette);
    if(origTheme)rootEl.setAttribute('data-theme',origTheme);else rootEl.removeAttribute('data-theme')}
   out.statSpread=out.statRows.reduce(function(m,r){return Math.max(m,r.spread)},0);
-  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues','loginSizeIssues','themeIssues','chipIssues','closeBarIssues','movesIssues','fieldRowIssues']
+  ['outside','clipped','tableScroll','overlaps','touching','nestedCards','textOutside','tabOut','emptyCards','tallCards','labelIssues','contrastIssues','summaryGaps','visualGaps','chartIssues','avatarIssues','railIssues','railSubIssues','timeIssues','stmtIssues','layoutIssues','scrollbarIssues','verticalText','orphanCards','monthIssues','settingsTabIssues','modeTitleIssues','modalIssues','paletteIssues','entryIssues','loginSizeIssues','themeIssues','chipIssues','closeBarIssues','movesIssues','fieldRowIssues','cardTitleIssues']
    .forEach(function(k){out[k+'Count']=out[k].length;out[k]=out[k].slice(0,14)});
 
   return out}
@@ -998,7 +1021,7 @@ def page_html(page, theme, label=''):
     p = p.replace('<div id="bootSplash"', cfg + SEED + '<div id="bootSplash"', 1)
     if PHASE == 'inject':
         # عيب مقصود: كروت أعرض من صندوقها وكلام مزنوق، عشان نثبت الحارس بيلقطه
-        p = p.replace('</body>', '<style>.stat,.hcard{width:125%!important}'
+        p = p.replace('</body>', '<style>.stat,.hcard{width:125%!important}.hcard.day .shead{transform:translateX(-60px)!important}'
                       '.card{margin-left:-30px!important}.stats,.homeGrid{gap:4px!important}'
                       '.empty{padding:64px 20px!important}.bbtn.on{background:#fff!important;color:#fff!important}'
                       'label{margin-bottom:-14px!important}.card>*{margin-top:0!important;margin-bottom:0!important}'
@@ -1042,7 +1065,7 @@ def run_one(job):
     bad = bad or worst('docOverflow') > 1
     for k in ['outsideCount','clippedCount','tableScrollCount','overlapsCount',
               'touchingCount','nestedCardsCount','textOutsideCount','tabOutCount',
-              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount','modalIssuesCount','paletteIssuesCount','entryIssuesCount','loginSizeIssuesCount','themeIssuesCount','chipIssuesCount','closeBarIssuesCount','movesIssuesCount','fieldRowIssuesCount']:
+              'emptyCardsCount','tallCardsCount','labelIssuesCount','contrastIssuesCount','summaryGapsCount','visualGapsCount','chartIssuesCount','avatarIssuesCount','railIssuesCount','railSubIssuesCount','timeIssuesCount','stmtIssuesCount','layoutIssuesCount','scrollbarIssuesCount','verticalTextCount','orphanCardsCount','monthIssuesCount','settingsTabIssuesCount','modeTitleIssuesCount','modalIssuesCount','paletteIssuesCount','entryIssuesCount','loginSizeIssuesCount','themeIssuesCount','chipIssuesCount','closeBarIssuesCount','movesIssuesCount','fieldRowIssuesCount','cardTitleIssuesCount']:
         bad = bad or worst(k) > 0
     # تفاوت ارتفاع كروت الصف مقبول: كل كارت على قد محتواه، والفراغ الداخلي هو العيب
     # PDF والطباعة والتصدير وواتساب في تبويب كشف الحساب فقط، لا غير
@@ -1091,7 +1114,7 @@ def run_one(job):
             f"nested={a.get('nestedCardsCount')} textOut={a.get('textOutsideCount')} "
             f"tabOut={a.get('tabOutCount')} statSpread={a.get('statSpread')} "
             f"empty={a.get('emptyCardsCount')} tall={a.get('tallCardsCount')} labels={a.get('labelIssuesCount')} "
-            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} modal={a.get('modalIssuesCount')} palette={a.get('paletteIssuesCount')} entry={a.get('entryIssuesCount')} loginSize={a.get('loginSizeIssuesCount')} theme={a.get('themeIssuesCount')} chips={a.get('chipIssuesCount')} closeBar={a.get('closeBarIssuesCount')} moves={a.get('movesIssuesCount')} fieldRow={a.get('fieldRowIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
+            f"contrast={a.get('contrastIssuesCount')} sumGap={a.get('summaryGapsCount')} visualGap={a.get('visualGapsCount')} chart={a.get('chartIssuesCount')} avatar={a.get('avatarIssuesCount')} rail={a.get('railIssuesCount')} railSub={a.get('railSubIssuesCount')} time12={a.get('timeIssuesCount')} stmt={a.get('stmtIssuesCount')} layout={a.get('layoutIssuesCount')} scroll={a.get('scrollbarIssuesCount')} vert={a.get('verticalTextCount')} orphan={a.get('orphanCardsCount')} month={a.get('monthIssuesCount')} settabs={a.get('settingsTabIssuesCount')} modetitle={a.get('modeTitleIssuesCount')} modal={a.get('modalIssuesCount')} palette={a.get('paletteIssuesCount')} entry={a.get('entryIssuesCount')} loginSize={a.get('loginSizeIssuesCount')} theme={a.get('themeIssuesCount')} chips={a.get('chipIssuesCount')} closeBar={a.get('closeBarIssuesCount')} moves={a.get('movesIssuesCount')} fieldRow={a.get('fieldRowIssuesCount')} cardTitle={a.get('cardTitleIssuesCount')} paper={a.get('paperCount')} mode={a.get('mode')} "
             f"pdf={a.get('pdfButtons')} print={a.get('printButtons')} menu={a.get('menuOpen')} "
             f"topH={(a.get('topbar') or {}).get('height')} topBtns={(a.get('topbar') or {}).get('buttons')} "
             f"title={a.get('title')}" + (f" ERROR {res.get('error')}" if res.get('error') else ''))

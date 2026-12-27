@@ -325,7 +325,7 @@ var _totC=new WeakMap();
 function totals(a){var td=today(),c=_totC.get(a);
  if(c&&c.v===_dbV&&c.d===td&&c.n===a.tx.length)return c.r;
  var r=Accounts.totals(a,td);_totC.set(a,{v:_dbV,d:td,n:a.tx.length,r:r});return r}
-var from='',to='',tab='st',listKind='inv',statementKind='all',arrearsOpen=false,editId=null,pgAll=false,PGN=40,hfl='',entryOpen=true;
+var from='',to='',tab='st',listKind='inv',statementKind='all',arrearsOpen=false,editId=null,pgAll=false,PGN=15,hfl='',entryOpen=true;
 
 var hq='';
 function isO(a){return a.kind==='oth'}
@@ -334,16 +334,38 @@ function oths(){return Reports.others(db.accounts)}
 function selAcc(id){db.sel=id;pgAll=false;listKind='inv';statementKind='all';arrearsOpen=false;entryOpen=true;ftype='inv'}
 /* تبويب الفواتير والمرتجعات اتلغى: أي حالة قديمة docs تتحول لكشف الحساب بالفلتر المناسب */
 function normAccTab(){if(tab==='docs'){tab='st';statementKind=listKind==='ret'?'ret':'inv'}if(tab!=='mo')tab='st';if(['all','inv','ret','pay'].indexOf(statementKind)<0)statementKind='all'}
-function sorted(a){return posted(a).sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:(x.type==='open'?0:1)-(y.type==='open'?0:1)||x.ts-y.ts})}
+var _sortC=new WeakMap();
+function sorted(a){var c=_sortC.get(a);
+ if(c&&c.v===_dbV&&c.n===a.tx.length)return c.r;
+ var r=posted(a).sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:(x.type==='open'?0:1)-(y.type==='open'?0:1)||x.ts-y.ts});
+ _sortC.set(a,{v:_dbV,n:a.tx.length,r:r});return r}
 function inRange(t){return !(from&&t.date<from)&&t.date<=(to||today())}
 function statementRows(a){var open=0,run=0,list=[],sum={inv:0,ret:0,pay:0};sorted(a).forEach(function(t){var d=sign(t);if(t.date>(to||today()))return;run=r2(run+d);if(from&&t.date<from){open=run;return}list.push({t:t,run:run});var k=t.type==='open'?(t.amount>=0?'inv':'pay'):t.type;sum[k]=r2(sum[k]+Math.abs(t.amount))});return {open:open,last:run,list:list,sum:sum}}
 
 var _prnRows=false;
+/* دخول الصفحة: أول 15 صف يترسموا على طول والباقي على دفعات بعد أول رسم،
+   عشان لحظة الدخول ما تقفش على رسم 40 صف مرة واحدة. الطباعة بتبني الكل. */
+var _defQ=[],_defTok=0;
+function deferChunks(id,rows){
+ /* أول دفعة على طول عشان الصفحة ما تفتحش فاضية والضغطة السريعة ما تضيعش،
+    والباقي على دفعات بعد أول رسم. */
+ var chunks=[];for(var i=0;i<rows.length;i+=15)chunks.push(rows.slice(i,i+15).join(''));
+ if(chunks.length>1)_defQ.push({id:id,html:chunks.slice(1)});
+ return chunks[0]||''}
+function flushDefer(){
+ var tok=++_defTok,q=_defQ;_defQ=[];if(!q.length)return;
+ var step=function(){if(tok!==_defTok)return;var job=q[0];if(!job)return;
+  var el=document.getElementById(job.id);
+  if(!el){q.shift();step();return}
+  var chunk=job.html.shift();if(chunk)el.insertAdjacentHTML('beforeend',chunk);
+  if(!job.html.length)q.shift();
+  if(q.length)requestAnimationFrame(step)};
+ requestAnimationFrame(step)}
 function statement(a){
  var v=statementRows(a),open=v.open,list=v.list,s=v.sum,last=v.last;
  var h='<div class="tw mobileRowsWrap"><table class="statementTable mobileRows"><colgroup><col style="width:14%"><col style="width:13%"><col style="width:11%"><col style="width:12%"><col style="width:12%"><col style="width:12%"><col style="width:13%"><col style="width:13%"></colgroup><thead><tr><th>التاريخ</th><th>البيان</th><th>الرقم</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>الرصيد</th><th class="np"></th></tr></thead>';
  var openRow=from?'<tr><td>'+D(from)+'</td><td>رصيد سابق</td><td></td><td></td><td></td><td></td><td data-label="الرصيد"><b>'+fmt(open)+'</b></td><td class="np"></td></tr>':'';
- var hideN=(!pgAll&&list.length>PGN+20)?list.length-PGN:0;
+ var hideN=(!pgAll&&list.length>PGN)?list.length-PGN:0;
  var rowH=function(x,btn){var q=x.t,ck=q.type==='open'?(q.amount>=0?'inv':'pay'):q.type,av=Math.abs(q.amount);
   return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td data-label="البيان">'+NAME[q.type]+pmTxt(q)+(q.note?' - '+esc(q.note):'')+'</td><td data-label="الرقم">'+cellNo(q)+'</td>'+
   ['inv','ret','pay'].map(function(k){return '<td class="c-'+k+'" data-label="'+NAME[k]+'">'+(ck===k?fmt(av):'')+'</td>'}).join('')+
@@ -351,10 +373,11 @@ function statement(a){
  if(!list.length&&!from)h+='<tbody><tr><td colspan="8" class="empty">'+emp('لا توجد حركات بعد','سجّل أول فاتورة أو دفعة من كارت «إضافة حركة» اللي فوق')+'</td></tr></tbody>';
  else{
   /* على الشاشة: الأحدث فوق | في الطباعة والـPDF: الأقدم فوق (ترتيب طبيعي) */
-  var scr='',prn='',k;
-  for(k=list.length-1;k>=hideN;k--)scr+=rowH(list[k],1);
+  var scrRows=[],prn='',k;
+  for(k=list.length-1;k>=hideN;k--)scrRows.push(rowH(list[k],1));
   if(_prnRows)for(k=0;k<list.length;k++)prn+=rowH(list[k],0);
-  h+='<tbody class="scr">'+scr+openRow+'</tbody><tbody class="prn">'+openRow+prn+'</tbody>';
+  var scr=_prnRows?scrRows.join(''):deferChunks('scrRows',scrRows);
+  h+='<tbody class="scr" id="scrRows">'+scr+'</tbody>'+(openRow?'<tbody class="scr">'+openRow+'</tbody>':'')+'<tbody class="prn">'+openRow+prn+'</tbody>';
  }
  h+='<tfoot><tr><th colspan="3">الإجمالي في الفترة</th><th data-label="فواتير">'+fmt(s.inv)+'</th><th data-label="مرتجعات">'+fmt(s.ret)+'</th><th data-label="دفع">'+fmt(s.pay)+'</th><th data-label="الرصيد">'+fmt(last)+'</th><th class="np"></th></tr></tfoot></table></div>'+(hideN?'<div class="np" style="text-align:center;margin:8px"><button class="sec" data-pg="1">عرض الأقدم ('+hideN+' حركة)</button></div>':'');
  return h;
@@ -364,16 +387,17 @@ function listMatch(t,type){return t.type===type||(t.type==='open'&&((type==='inv
 function listOf(a,type){
  var l=sorted(a).filter(function(t){return listMatch(t,type)&&inRange(t)}),sum=0,hasNo=(type==='inv'||type==='ret'||(type==='pay'&&(a.payRcpt||l.some(function(t){return t.rcpt})))),noLbl=type==='pay'?'رقم الإيصال':'رقم الفاتورة';
  var h='<div class="tw mobileRowsWrap"><table class="mobileRows listRows"><colgroup>'+(hasNo?'<col style="width:17%"><col style="width:15%"><col style="width:15%"><col style="width:33%"><col style="width:20%">':'<col style="width:20%"><col style="width:18%"><col style="width:42%"><col style="width:20%">')+'</colgroup><thead><tr><th>التاريخ</th><th>المبلغ</th>'+(hasNo?'<th>'+noLbl+'</th>':'')+'<th>ملاحظة</th><th class="np"></th></tr></thead>';
- var hN=(!pgAll&&l.length>PGN+20)?l.length-PGN:0;
+ var hN=(!pgAll&&l.length>PGN)?l.length-PGN:0;
  l.forEach(function(q){sum+=Math.abs(q.amount)});
  var rowH=function(q,btn){var av=Math.abs(q.amount);
   return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td>'+(hasNo?'<td data-label="'+noLbl+'">'+(q.type==='open'?'رصيد سابق':cellNo(q))+'</td>':'')+'<td data-label="ملاحظة">'+esc(q.note)+'</td><td class="np rowActions">'+(btn?'<span class="ract"><button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button></span>':'')+'</td></tr>'};
  if(!l.length)h+='<tbody><tr><td colspan="'+(hasNo?5:4)+'" class="empty">'+emp('لا توجد بيانات','')+'</td></tr></tbody>';
  else{
-  var scr='',prn='',k;
-  for(k=l.length-1;k>=hN;k--)scr+=rowH(l[k],1);
+  var scrRows=[],prn='',k;
+  for(k=l.length-1;k>=hN;k--)scrRows.push(rowH(l[k],1));
   if(_prnRows)for(k=0;k<l.length;k++)prn+=rowH(l[k],0);
-  h+='<tbody class="scr">'+scr+'</tbody><tbody class="prn">'+prn+'</tbody>';
+  var scr=_prnRows?scrRows.join(''):deferChunks('scrRows',scrRows);
+  h+='<tbody class="scr" id="scrRows">'+scr+'</tbody><tbody class="prn">'+prn+'</tbody>';
  }
  return h+'<tfoot><tr><th>الإجمالي</th><th data-label="المبلغ">'+fmt(sum)+'</th><th colspan="'+(hasNo?3:2)+'"></th></tr></tfoot></table></div>'+(hN?'<div class="np" style="text-align:center;margin:8px"><button class="sec" data-pg="1">عرض الأقدم ('+hN+' سطر)</button></div>':'');
 }
@@ -415,7 +439,7 @@ function renderMain(){
  var aTitle=tab==='mo'?'التقرير الشهري':(statementKind==='inv'?'الفواتير':statementKind==='ret'?'المرتجعات':statementKind==='pay'?'الدفع':'كشف حساب');
  if(tab==='st')h+='<div class="pr"><h1 class="accountPrintTitle">'+aTitle+': <span class="accountPrintName">'+esc(a.name)+'</span></h1>'+(tab==='mo'?'':'<div>الفترة: '+(from||'البداية')+' إلى '+(to||today())+'</div>')+'<div>تاريخ الطباعة: '+today()+'</div><div>'+(tab!=='mo'?'رصيد نهاية الفترة (حتى '+(to||today())+'): <b>'+fmt(statementRows(a).last)+'</b>'+(statementKind!=='all'?' (لكل الحركات)':'')+' | ':'')+'الرصيد الحالي النهارده: <b>'+fmt(Math.abs(t.b))+'</b>'+(t.b<0?' (لصالحك)':'')+(o?'':' | المتأخرات (اليوم): '+fmt(ag0.arrears))+'</div><br></div>';
  h+=tab==='mo'?monthlyHtml(a):statementKind==='all'?statement(a):listOf(a,statementKind);
- m.innerHTML=h+'</div></div>';
+ m.innerHTML=h+'</div></div>';flushDefer();
  setType(ftype);fillEdit();
 }
 
@@ -645,7 +669,7 @@ function homeHtml(){
  h+='<button type="button" class="hcard day c-pay" data-hcard="pay"><span class="shead"><span class="sic">'+ico('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>')+'</span>دفعات اليوم</span><b>'+fmt(dash.pay)+'</b><small><span class="num">'+dash.payN+'</span> دفعة</small></button>';
  h+='<button type="button" class="hcard day c-ret" data-hcard="ret"><span class="shead"><span class="sic">'+ico('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>')+'</span>مرتجعات اليوم</span><b>'+fmt(dash.ret)+'</b><small><span class="num">'+dash.retN+'</span> مرتجع</small></button>';
  h+='</section>';
- h+='<section class="homeExtra np" aria-label="كل التفاصيل">'+rankHtml()+movesHtml()+'</section>';
+ h+='<section class="homeExtra np" id="homeExtra" aria-label="كل التفاصيل">'+rankHtml()+movesHtml()+'</section>';
  return h+'</div>'}
 function accountsPage(o){
  var r=homeRows(hq,o),X=fullMode;
@@ -664,9 +688,9 @@ function renderHome(m){
  if(htab==='guide'){m.innerHTML=guideHtml();return}
  if(!db.accounts.length){m.innerHTML=welcomeHtml();return}
  if(htab==='co'||htab==='ot'){
-  m.innerHTML=accountsPage(htab==='ot');
+  m.innerHTML=accountsPage(htab==='ot');flushDefer();
   document.getElementById('homeSearch').appendChild(document.getElementById('accountSearch'));return}
- m.innerHTML=homeHtml()}
+ m.innerHTML=homeHtml();flushDefer()}
 
 function renderBar(){
  var ac=acc();
@@ -1681,10 +1705,17 @@ function undoMove(from,to,old,res){if(!can('edit')||!can('del'))return;
  save();render();toast('رجعت الحركة زي ما كانت')}
 function accMetaOf(a){var m={};if(a.kind==='oth')m.kind='oth';['phone','rep','memo','term','tu','invToday','debtLimit','payRcpt'].forEach(function(k){if(a[k]!=null)m[k]=a[k]});return m}
 function delTx(id){var a=acc(),t=a.tx.find(function(x){return x.id===id});if(!t)return;if(!can('del')){deny();return}if(!guardTx(a,t))return;
- dlg('تأكيد حذف حركة',delInfo([['الحساب','<b>'+esc(a.name)+'</b>'],['النوع','<b class="c-'+(t.type==='open'?'inv':t.type)+'">'+NAME[t.type]+'</b>']].concat(dispNo(t)?[['رقم الفاتورة',esc(dispNo(t))]]:[]).concat([['التاريخ',D(t.date)],['المبلغ','<b>'+fmt(t.amount)+'</b>']]).concat(t.note?[['ملاحظة',esc(t.note)]]:[]),'الحركة دي هتتشال من الحساب والرصيد هيتغير. تقدر ترجعها من سلة المحذوفات خلال 30 يوم.'),[['إلغاء'],['حذف الحركة','dng',function(){askReason('سبب حذف الحركة','<p style="margin:0;line-height:1.8">الحذف حساس وبيتسجل في سجل التدقيق قبل الحذف.</p>',function(reason){
- a.tx=a.tx.filter(function(x){return x.id!==id});delMark(id);(db.trash=db.trash||[]).push({id:uid(),k:'tx',ts:Date.now(),aid:a.id,an:a.name,accMeta:accMetaOf(a),tx:t});
- lg('حذف حركة',a.name,fmtTx(t));audit('حذف حركة',a,t,txSnap(t),null,reason,true);
- if(editId===id)editId=null;save();render();utoast('تم الحذف')});return false}]])}
+ /* نافذة واحدة: التأكيد والسبب الإجباري مع بعض، عشان الحذف يتم من
+    أول مرة بدل نافذة تأكيد وبعدها نافذة سبب تانية. */
+ dlg('تأكيد حذف حركة',delInfo([['الحساب','<b>'+esc(a.name)+'</b>'],['النوع','<b class="c-'+(t.type==='open'?'inv':t.type)+'">'+NAME[t.type]+'</b>']].concat(dispNo(t)?[['رقم الفاتورة',esc(dispNo(t))]]:[]).concat([['التاريخ',D(t.date)],['المبلغ','<b>'+fmt(t.amount)+'</b>']]).concat(t.note?[['ملاحظة',esc(t.note)]]:[]),'الحركة دي هتتشال من الحساب والرصيد هيتغير. تقدر ترجعها من سلة المحذوفات خلال 30 يوم.')
+ +'<label style="margin-top:10px">سبب الحذف (لازم يتكتب ويتسجل في سجل التدقيق)</label><input id="delTxReason" placeholder="اكتب السبب باختصار"><div id="delTxErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
+ [['إلغاء'],['حذف الحركة','dng',function(){
+  var inp=document.getElementById('delTxReason'),reason=inp.value.trim();
+  if(reason.length<3){document.getElementById('delTxErr').textContent='اكتب سبب واضح (3 حروف على الأقل) وبعدين اضغط حذف الحركة';inp.focus();return false}
+  a.tx=a.tx.filter(function(x){return x.id!==id});delMark(id);(db.trash=db.trash||[]).push({id:uid(),k:'tx',ts:Date.now(),aid:a.id,an:a.name,accMeta:accMetaOf(a),tx:t});
+  lg('حذف حركة',a.name,fmtTx(t));audit('حذف حركة',a,t,txSnap(t),null,reason,true);
+  if(editId===id)editId=null;save();render();utoast('تم الحذف')}]]);
+ var f=document.getElementById('delTxReason');if(f)f.focus()}
 function delAccount(){var a=acc();if(!a)return;if(!can('delacc')){deny();return}
  var closedTx=a.tx.find(function(x){return !Integ.canMutateTx(db,a,x).ok});
  if(closedTx){closedMsg(Integ.txWorkday(a,closedTx));return}
@@ -1761,10 +1792,11 @@ function monthRows(a){var first='',last='',tx=posted(a);tx.forEach(function(t){i
  for(var g=0;g<1200;g++){var k=y+'-'+String(m).padStart(2,'0');ks.push(k);if(k>=end)break;m++;if(m>12){m=1;y++}}
  return ks.map(function(k){var st=k+'-01',op=0,adj=0,inv=0,ret=0,pay=0;tx.forEach(function(t){if(t.date<st)op+=sign(t);else if(t.date.slice(0,7)===k){if(t.type==='open')adj+=t.amount;else if(t.type==='inv')inv+=t.amount;else if(t.type==='ret')ret+=t.amount;else if(t.type==='pay')pay+=t.amount}});return{k:k,op:r2(op),inv:r2(inv),ret:r2(ret),pay:r2(pay),adjustment:r2(adj),cl:r2(op+adj+inv-ret-pay)}}).reverse()}
 function monthlyHtml(a){var R=monthRows(a);
- var h='<div class="tw mobileRowsWrap"><table class="mobileRows monthlyRows"><thead><tr><th>الشهر</th><th>رصيد أول الشهر</th><th>رصيد سابق/مرحّل داخل الشهر</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>رصيد آخر الشهر</th></tr></thead><tbody>';
+ var h='<div class="tw mobileRowsWrap"><table class="mobileRows monthlyRows"><thead><tr><th>الشهر</th><th>رصيد أول الشهر</th><th>رصيد سابق/مرحّل داخل الشهر</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>رصيد آخر الشهر</th></tr></thead><tbody id="moRows">';
  if(!R.length)h+='<tr><td colspan="7" class="empty">'+emp('لا توجد حركات بعد','التقرير الشهري بيظهر بعد أول حركة')+'</td></tr>';
- var s={inv:0,ret:0,pay:0,adj:0};
- R.forEach(function(r){s.inv+=r.inv;s.ret+=r.ret;s.pay+=r.pay;s.adj+=r.adjustment;h+='<tr><td><b>'+mlabel(r.k)+'</b></td><td data-label="رصيد أول الشهر">'+fmt(r.op)+'</td><td data-label="رصيد سابق/مرحّل">'+fmt(r.adjustment)+'</td><td class="c-inv" data-label="فواتير">'+fmt(r.inv)+'</td><td class="c-ret" data-label="مرتجعات">'+fmt(r.ret)+'</td><td class="c-pay" data-label="دفع">'+fmt(r.pay)+'</td><td data-label="رصيد آخر الشهر"><b class="'+(r.cl>0?'bd':'ok')+'">'+fmt(r.cl)+'</b></td></tr>'});
+ var s={inv:0,ret:0,pay:0,adj:0},rows=[];
+ R.forEach(function(r){s.inv+=r.inv;s.ret+=r.ret;s.pay+=r.pay;s.adj+=r.adjustment;rows.push('<tr><td><b>'+mlabel(r.k)+'</b></td><td data-label="رصيد أول الشهر">'+fmt(r.op)+'</td><td data-label="رصيد سابق/مرحّل">'+fmt(r.adjustment)+'</td><td class="c-inv" data-label="فواتير">'+fmt(r.inv)+'</td><td class="c-ret" data-label="مرتجعات">'+fmt(r.ret)+'</td><td class="c-pay" data-label="دفع">'+fmt(r.pay)+'</td><td data-label="رصيد آخر الشهر"><b class="'+(r.cl>0?'bd':'ok')+'">'+fmt(r.cl)+'</b></td></tr>')});
+ if(rows.length)_defQ.push({id:'moRows',html:[rows.join('')]});
  return h+'</tbody><tfoot><tr><th colspan="2">الإجمالي</th><th data-label="رصيد سابق/مرحّل">'+fmt(s.adj)+'</th><th data-label="فواتير">'+fmt(s.inv)+'</th><th data-label="مرتجعات">'+fmt(s.ret)+'</th><th data-label="دفع">'+fmt(s.pay)+'</th><th></th></tr></tfoot></table></div><p style="color:var(--mute);line-height:1.8">الشهر بتاريخ الحركة نفسه. «رصيد سابق/مرحّل داخل الشهر» إجماليه في الذيل، والفواتير شاملة الرصيد السابق الموجب = '+fmt(r2(s.inv+Math.max(s.adj,0)))+' زي إجمالي كشف الحساب.</p>'}
 function monthAllHtml(){var ks=lastMonths(12).reverse(),M=monthSums(db.accounts,ks);
  var h='<h2 class="monthAllHead">جدول الحركة الشهرية — آخر 12 شهر (كل الحسابات: موردين + موردين أخرى، بتاريخ الحركة)</h2><div class="tw mobileRowsWrap"><table class="mobileRows monthAllRows"><thead><tr><th>الشهر</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th><th>رصيد سابق/مرحّل داخل الشهر</th><th>الصافي</th></tr></thead><tbody>';
@@ -1974,7 +2006,8 @@ document.getElementById('imp').onclick=function(){if(!isMgr()){deny();return}doc
 document.getElementById('impFile').onchange=function(e){if(!isMgr()){deny();return}var f=e.target.files[0];e.target.value='';if(!f)return;var r=new FileReader();
  r.onload=function(){restoreTxt(String(r.result||''))};
  r.readAsText(f)};
-function brandUpd(){var n=db.pname||'@@APP_NAME@@';var bn=document.querySelector('.topbar .bname');if(bn){bn.textContent=n;bn.title=n}var b2=document.querySelector('.railbrand .bname2');if(b2)b2.textContent=n;document.getElementById('prHead').innerHTML=(db.logo?'<img src="'+db.logo+'" alt="" style="max-height:64px;max-width:240px;display:block;margin:0 auto 4px">':'<span class="prMark"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z\"/><path d=\"M5 17.5h14\"/><path d=\"M8.5 6.5h3\"/><path class=\"gold\" d=\"M14.5 6v6M11.5 9h6\"/></svg></span>')+esc(db.pname||'');document.title=n;var lp=document.getElementById('logoPrev');if(lp){lp.style.display=db.logo?'block':'none';if(db.logo)lp.src=db.logo}var spn=document.getElementById('setPrintName');if(spn)spn.textContent=n;var tpn=document.getElementById('tpName');if(tpn)tpn.textContent=n;var ppl=document.getElementById('ppLogo');if(ppl)ppl.innerHTML=db.logo?'<img src="'+db.logo+'" alt="" style="max-height:40px;max-width:90px">':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M5 17.5h14"/><path d="M8.5 6.5h3"/><path class="gold" d="M14.5 6v6M11.5 9h6"/></svg>'}
+function brandUpd(){var n=db.pname||'@@APP_NAME@@';
+ var _bk=n+'|'+(db.logo?'1':'0');if(brandUpd._k===_bk)return;brandUpd._k=_bk;var bn=document.querySelector('.topbar .bname');if(bn){bn.textContent=n;bn.title=n}var b2=document.querySelector('.railbrand .bname2');if(b2)b2.textContent=n;document.getElementById('prHead').innerHTML=(db.logo?'<img src="'+db.logo+'" alt="" style="max-height:64px;max-width:240px;display:block;margin:0 auto 4px">':'<span class="prMark"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z\"/><path d=\"M5 17.5h14\"/><path d=\"M8.5 6.5h3\"/><path class=\"gold\" d=\"M14.5 6v6M11.5 9h6\"/></svg></span>')+esc(db.pname||'');document.title=n;var lp=document.getElementById('logoPrev');if(lp){lp.style.display=db.logo?'block':'none';if(db.logo)lp.src=db.logo}var spn=document.getElementById('setPrintName');if(spn)spn.textContent=n;var tpn=document.getElementById('tpName');if(tpn)tpn.textContent=n;var ppl=document.getElementById('ppLogo');if(ppl)ppl.innerHTML=db.logo?'<img src="'+db.logo+'" alt="" style="max-height:40px;max-width:90px">':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M5 17.5h14"/><path d="M8.5 6.5h3"/><path class="gold" d="M14.5 6v6M11.5 9h6"/></svg>'}
 var pn=document.getElementById('pname');pn.value=db.pname||'';
 /* اسم الصيدلية ما بيتكتبش في البيانات أثناء الكتابة: معاينة بس، والحفظ من شريط
    الحفظ. كده أي حفظ/مزامنة قبل ما تدوس حفظ ما يثبتش اسم لسه ما اتحفظش،
@@ -2673,7 +2706,12 @@ function missingEntry(day){
   if(!invN)miss.push('لسه ما اتدخلتش فواتير يوم الشغل (موردين أخرى)');
   if(!payN)miss.push('لسه ما اتدخلتش دفعات يوم الشغل (موردين أخرى)')}
  return miss}
+var _dsC=null;
 function daySummary(day){
+ var _k=_dbV+'|'+day+'|'+today();
+ if(_dsC&&_dsC.k===_k)return _dsC.r;
+ var r=daySummaryCalc(day);_dsC={k:_k,r:r};return r}
+function daySummaryCalc(day){
  var all=dayTx(day),S={inv:0,ret:0,pay:0},N={inv:0,ret:0,pay:0};
  var byAcc={},accounts=[];
  function grp(a){var g=byAcc[a.id];
@@ -2727,7 +2765,10 @@ function closeAccountRows(sum,other){
 function closeHtml(){
  var day=closeDaySel||today();closeDaySel=day;
  var rec=Integ.closeRecord(db,day),closed=!!(rec&&rec.status==='closed');
- var sum=daySummary(day),res=Integ.health(db,healthOpts(true));
+ var sum=daySummary(day);
+ var _hk=_dbV+'|'+today()+'|'+(syncStatus&&syncStatus.phase||'')+'|'+(syncStatus&&syncStatus.pending?1:0);
+ if(!closeHtml._hc||closeHtml._hc.k!==_hk)closeHtml._hc={k:_hk,r:Integ.health(db,healthOpts(true))};
+ var res=closeHtml._hc.r;
  var groups=healthGroups(res),blockers=groups.filter(function(g){return g.level==='blocker'}).length;
  var warns=groups.length-blockers;
  var ph=syncStatus&&syncStatus.phase;
@@ -2973,6 +3014,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.0.13',date:'27 ديسمبر 2026',summary:'إصلاح تقل فتح الصفحات والإعدادات، وكروت رئيسية الموبايل، وحذف المعاملة في نافذة واحدة.',
+  major:['فتح الصفحات والإعدادات والضغط على مورد بقى أخف: الصفحة ما بقتش ترسم كل الصفوف مرة واحدة لحظة الدخول، وكشف الحساب والقوائم بيعرضوا أحدث 15 صف وزر «عرض الأقدم» موجود، والطباعة وPDF والتصدير وواتساب بيطلعوا كل الحركات زي ما هما.','كروت رئيسية الموبايل اتصلحت: عناوين «مرتجعات اليوم» و«دفعات اليوم» والأرقام بقوا جوه الكارت بالكامل من غير قص أو خروج بره.','حذف المعاملة بقى في نافذة واحدة فيها التفاصيل والسبب وزر الحذف، بدل نافذتين كانتا بيخلوا الحذف ما يتمش من أول مرة. السبب لسه إجباري وبيتسجل.'],
+  minor:[]},
  {v:'2.0.12',date:'27 ديسمبر 2026',summary:'إصلاح تقطيع الحركة في التنقل، ووضع خفيف اختياري للكمبيوتر الضعيف.',
   major:['وضع خفيف اختياري في الإعدادات ← المظهر ← العرض، افتراضيًا مقفول وبيتحفظ على الجهاز ده بس: بيقلل الظلال والتدرجات والمؤثرات عشان الحركة تبقى أخف من غير تقطيع على كمبيوتر ضعيف، من نفس ألوان الثيم.','كشف الحساب بقى يعرض أحدث 40 صف وزر «عرض الأقدم» موجود زي ما هو، والطباعة وPDF والتصدير وواتساب بيطلعوا كل الحركات زي ما هما. والإشعارات بقت تتحسب في وقت الخمول بدل ما تزاحم الحركة.'],
   minor:[]},
@@ -3336,6 +3380,7 @@ document.getElementById('impSup').onclick=function(){if(!isMgr()){deny();return}
    null=إزالة، نص=لوجو جديد. */
 var _logoStage;
 function logoPreview(){var v=_logoStage===undefined?db.logo:_logoStage;
+ if(logoPreview._v===v&&logoPreview._done)return;logoPreview._v=v;logoPreview._done=1;
  var lp=document.getElementById('logoPrev');if(lp){lp.style.display=v?'block':'none';if(v)lp.src=v}
  var ppl=document.getElementById('ppLogo');
  if(ppl)ppl.innerHTML=v?'<img src="'+v+'" alt="" style="max-height:40px;max-width:90px">':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H7a2 2 0 0 1-2-2V4a1 1 0 0 1 1-1z"/><path d="M5 17.5h14"/><path d="M8.5 6.5h3"/><path class="gold" d="M14.5 6v6M11.5 9h6"/></svg>'}
@@ -4083,6 +4128,10 @@ if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
 /* 5.1.1: تنقّل حقيقي واحد — قائمة جانبية (كمبيوتر) وشريط سفلي + ورقة أفعال (موبايل) */
 function paintRail(){
  var u=document.getElementById('railUser'),uc=document.getElementById('usrChip'),av=document.getElementById('railAva');
+ var _rk=(uc?uc.textContent.trim():'')+'|'+(typeof ROLE!=='undefined'?ROLE:'');
+ if(paintRail._k===_rk){var st0=document.getElementById('setBtn');
+  if(st0)st0.classList.toggle('on',typeof sp!=='undefined'&&sp&&sp.style.display==='block');return}
+ paintRail._k=_rk;
  if(u&&uc&&uc.textContent.trim()){u.textContent=uc.textContent.trim();u.title=u.textContent;
   /* نفس أفاتار تسجيل الدخول بالظبط: أيقونة شخص ناعمة ودرع للمدير، من غير دائرة حروف */
   if(av)av.innerHTML=uavaHtml(typeof ROLE!=='undefined'&&ROLE==='emp'&&typeof EMP!=='undefined'&&EMP?(EMP.id||EMP.user):'own',

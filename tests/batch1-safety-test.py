@@ -43,9 +43,8 @@ TEST = r"""<script>
   /* 1) سلة: حذف حركة ثم الحساب، استرجاع الحركة أولًا */
   T.sel('oth1');await wait(200);
   T.delTx('a1');await wait(200);
+  document.getElementById('delTxReason').value='حذف تجريبي للاختبار';
   var c1=document.querySelectorAll('#dlg [data-b]');c1[c1.length-1].click();await wait(300);
-  document.getElementById('rsnIn').value='حذف تجريبي للاختبار';
-  c1=document.querySelectorAll('#dlg [data-b]');c1[c1.length-1].click();await wait(300);
   ok('trash-tx-added',D().trash.length===1&&D().trash[0].id&&D().trash[0].accMeta&&D().trash[0].accMeta.kind==='oth');
   T.delAcc();await wait(200);
   document.getElementById('delReason').value='حذف حساب تجريبي';

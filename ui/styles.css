@@ -3179,8 +3179,7 @@ html,body{overflow-x:clip}
 }
 
 /* الكارت على قد محتواه: لا تمدد لارتفاع جاره فيسيب فراغًا جواه */
-.stats,.homeGrid,.closeStats{align-items:start}
-.stat.main,.hcard.hero{justify-content:flex-start}
+.stats,.homeGrid,.stat.main,.hcard.hero{justify-content:flex-start}
 @media screen and (min-width:701px){
   .tw{overflow-x:clip}
   .tw table{table-layout:fixed;width:100%}
@@ -3592,7 +3591,7 @@ body.railmini #railAva .uava{width:38px;height:38px}
  .closeCheck{min-height:0}.healthGroup{padding:11px 12px}
  .bottomnav button,.bbtn{min-height:52px}
  button,input,select,textarea{font-size:15px}
- .hcard.day .shead{font-size:13px}.hcard.day b{font-size:17px}
+ .hcard.day .shead{font-size:13px}.hcard.day b{font-size:clamp(10px,11.5cqw,17px);white-space:normal;overflow-wrap:anywhere;line-height:1.3}
 }
 @media screen and (max-width:700px){
  .stats,.homeGrid{gap:14px}
@@ -4163,5 +4162,50 @@ button:not(.hcard):not(.stat):not(.ib):not(.bbtn):not(.fab):not(.railbtn):not(.r
 #aStats .stat b{white-space:nowrap;font-size:clamp(19px,2vw,30px)}
 
 /* وضع خفيف: رسم أرخص على كمبيوتر ضعيف، نفس الألوان والترتيب */
-body.lite *,body.lite *::before,body.lite *::after{box-shadow:none!important;transition:none!important;animation:none!important;backdrop-filter:none!important}
+body.lite .card,body.lite .hcard,body.lite .stat,body.lite .closeStat,body.lite button,body.lite input,body.lite select,body.lite .tw,body.lite .dbox,body.lite .rail,body.lite .topbar,body.lite .tabs,body.lite .seg,body.lite .fchips button,body.lite .ract,body.lite .toast,body.lite .fab{box-shadow:none!important;transition:none!important;animation:none!important;backdrop-filter:none!important}
 body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,body.lite .fab,body.lite .blogo,body.lite #lock .ulogo{background:var(--rail1)!important}
+
+/* كروت الرئيسية: العنوان والأيقونة والرقم والوصف جوه الكارت بالكامل.
+   العنوان كان نصًا حرًا في صف مرن فخرج بره كروت اليوم الضيقة على
+   الموبايل؛ الشبكة بعمود عنوان محكوم العرض تلفّه جوه الكارت. */
+.hcard .shead{display:grid;grid-template-columns:auto minmax(0,1fr);
+ align-items:center;column-gap:8px;min-width:0;max-width:100%}
+.hcard .sic{flex:none}
+.hcard b,.hcard small{min-width:0;max-width:100%}
+.hcard small{text-wrap:balance}
+@media screen and (max-width:700px){
+ .hcard{padding:12px}
+ .hcard.hero .shead{font-size:14px}
+ .hcard.hero .sic{width:34px;height:34px}
+ .hcard.hero small{font-size:12.5px;line-height:1.5}
+ .hcard.r .shead,.hcard.wide .shead{font-size:13.5px}
+ .hcard.r .sic,.hcard.wide .sic{width:32px;height:32px;border-radius:10px}
+ .hcard.r .sic svg,.hcard.wide .sic svg{width:18px;height:18px}
+ .hcard.r small,.hcard.wide small{font-size:11.5px;line-height:1.5}
+ /* كروت اليوم 3 جنب بعض: الأيقونة فوق والعنوان تحتها بعرض الكارت،
+    بدل أيقونة وعنوان مزنوقين في صف واحد بيخرج بره الكارت */
+ .hcard.day{padding:10px 8px}
+ .hcard.day .shead{grid-template-columns:minmax(0,1fr);row-gap:5px;
+  font-size:13.5px;line-height:1.35}
+ .hcard.day .sic{width:30px;height:30px;border-radius:10px;justify-self:start}
+ .hcard.day .sic svg{width:17px;height:17px}
+ .hcard.day b{font-size:clamp(10px,11.5cqw,17px);white-space:normal;overflow-wrap:anywhere;line-height:1.3}
+ .hcard.day small{font-size:11.5px}
+}
+@media screen and (max-width:360px){
+ .homeGrid{gap:12px!important}
+ .hcard.day{padding-inline:7px}
+ .hcard.day .shead{font-size:13px}
+ .hcard.hero .shead{font-size:13.5px}
+}
+
+/* أرقام كروت الملخص والتقفيل تصغر على قد الكارت بدل ما تتقص */
+.stat,.closeStat{container-type:inline-size}
+.stat b,.closeStat b{font-size:clamp(11px,11cqw,26px);white-space:normal;
+ overflow-wrap:anywhere;text-overflow:clip;line-height:1.3}
+.stat small,.closeStat small{min-width:0;max-width:100%}
+#aStats .stat b{font-size:clamp(11px,11cqw,26px);white-space:normal;overflow-wrap:anywhere}
+.closeStat{min-height:0}
+.closeStat{display:flex;flex-direction:column;justify-content:center}
+.closeStat.main small{font-size:12px;line-height:1.5}
+.closeStat.main b{font-size:clamp(16px,8cqw,28px)}
