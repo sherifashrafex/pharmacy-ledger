@@ -4161,3 +4161,7 @@ button:not(.hcard):not(.stat):not(.ib):not(.bbtn):not(.fab):not(.railbtn):not(.r
 }
 /* أرقام ضخمة في كروت الحساب ما تتكسرش ولا تطوّل الكارت */
 #aStats .stat b{white-space:nowrap;font-size:clamp(19px,2vw,30px)}
+
+/* وضع خفيف: رسم أرخص على كمبيوتر ضعيف، نفس الألوان والترتيب */
+body.lite *,body.lite *::before,body.lite *::after{box-shadow:none!important;transition:none!important;animation:none!important;backdrop-filter:none!important}
+body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,body.lite .fab,body.lite .blogo,body.lite #lock .ulogo{background:var(--rail1)!important}

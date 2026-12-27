@@ -325,7 +325,7 @@ var _totC=new WeakMap();
 function totals(a){var td=today(),c=_totC.get(a);
  if(c&&c.v===_dbV&&c.d===td&&c.n===a.tx.length)return c.r;
  var r=Accounts.totals(a,td);_totC.set(a,{v:_dbV,d:td,n:a.tx.length,r:r});return r}
-var from='',to='',tab='st',listKind='inv',statementKind='all',arrearsOpen=false,editId=null,pgAll=false,PGN=100,hfl='',entryOpen=true;
+var from='',to='',tab='st',listKind='inv',statementKind='all',arrearsOpen=false,editId=null,pgAll=false,PGN=40,hfl='',entryOpen=true;
 
 var hq='';
 function isO(a){return a.kind==='oth'}
@@ -702,7 +702,7 @@ function renderBar(){
   else if(tabs&&(cur==='co'||cur==='ot')){tabs.hidden=false;if(ab)ab.setAttribute('aria-expanded','true');
    if(rt)rt.hidden=true;if(rb)rb.setAttribute('aria-expanded','false')}}
  paintRail()}
-var _alT;function schedAlerts(){clearTimeout(_alT);_alT=setTimeout(renderAlerts,60)}
+var _alT;function schedAlerts(){clearTimeout(_alT);_alT=setTimeout(function(){if(window.requestIdleCallback)requestIdleCallback(renderAlerts,{timeout:600});else renderAlerts()},250)}
 function render(){renderMain();renderBar();schedAlerts();dateReviewBanner();navObserve()}
 /* ---------- زر رجوع الصفحات: سجل تنقل حقيقي خطوة خطوة ---------- */
 var navStack=[],navCur=null,navLock=false,navArmed=false;
@@ -1573,6 +1573,12 @@ if(zIn)zIn.onclick=function(){stepZoom(5)};
 document.querySelectorAll('[data-zoom-mode]').forEach(function(b){b.onclick=function(){
  var wasAuto=zoomAuto;zoomAuto=b.dataset.zoomMode==='auto';if(wasAuto&&!zoomAuto)manualZoom=autoZoom();applyView()}});
 window.addEventListener('resize',function(){if(zoomAuto)applyView(false);else showView()});
+/* وضع خفيف اختياري على الجهاز ده بس: ظلال وتدرجات ومؤثرات أقل لحركة أخف */
+var liteMode=false;try{liteMode=localStorage.getItem('ledger-lite-v1')==='1'}catch(e){}
+function liteApply(){document.body.classList.toggle('lite',liteMode);var c=document.getElementById('liteOn');if(c)c.checked=liteMode}
+liteApply();
+var _liteC=document.getElementById('liteOn');
+if(_liteC)_liteC.onchange=function(){liteMode=_liteC.checked;try{localStorage.setItem('ledger-lite-v1',liteMode?'1':'0')}catch(e){}liteApply()};
 window.addEventListener('keydown',function(e){
  if(!(e.ctrlKey||e.metaKey))return;
  if(e.key==='+'||e.key==='='){e.preventDefault();stepZoom(5)}
@@ -2967,6 +2973,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.0.12',date:'27 ديسمبر 2026',summary:'إصلاح تقطيع الحركة في التنقل، ووضع خفيف اختياري للكمبيوتر الضعيف.',
+  major:['وضع خفيف اختياري في الإعدادات ← المظهر ← العرض، افتراضيًا مقفول وبيتحفظ على الجهاز ده بس: بيقلل الظلال والتدرجات والمؤثرات عشان الحركة تبقى أخف من غير تقطيع على كمبيوتر ضعيف، من نفس ألوان الثيم.','كشف الحساب بقى يعرض أحدث 40 صف وزر «عرض الأقدم» موجود زي ما هو، والطباعة وPDF والتصدير وواتساب بيطلعوا كل الحركات زي ما هما. والإشعارات بقت تتحسب في وقت الخمول بدل ما تزاحم الحركة.'],
+  minor:[]},
  {v:'2.0.11',date:'27 ديسمبر 2026',summary:'فحص تنسيق دقيق بالعين للبرنامج كله، وأزرار تعديل ونقل وحذف بقت مجموعة واحدة مدمجة، وإصلاح تقل التنقل وكشف الحساب.',
   major:['أزرار تعديل ونقل وحذف في كل الجداول بقت مجموعة واحدة مدمجة بحد مشترك وفواصل رفيعة، نفس الحجم والمحاذاة في كل صف وصفحة على الموبايل والكمبيوتر، بدل 3 صناديق كبيرة منفصلة.','تنسيق البرنامج كله اتفحص بالعين صفحة صفحة ونافذة نافذة على الموبايل والكمبيوتر نهاري وليلي، واتصلح اللي كان بايظ: طريقة الدفع بقت بعرض النافذة كله، وشريط فلاتر فاضي في التقرير الشهري اتشال، وفلاتر كشف الحساب بتملأ الشريط، وعناوين كروت رئيسية الموبايل وأزرار الإضافة وحركة يوم وأرقام كروت الحساب اتظبطت من غير قص أو تكسر.'],
   minor:['التنقل بقى أخف: كشف الحساب ما بقاش يرسم كل الصفوف مرتين في كل فتح، وحسابات الموردين والإشعارات بقت محفوظة مؤقتًا بدل ما تتحسب مع كل تنقل، والبلور التقيل على الأشرطة اتشال، من غير تغيير أرقام أو بيانات.']},
