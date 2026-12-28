@@ -431,6 +431,8 @@ function revList(a){return (db.reviews||[]).filter(function(r){return r.aid===a.
  .sort(function(x,y){return x.ts-y.ts||(x.date<y.date?-1:1)})}
 function lastReview(a){var l=revList(a);return l.length?l[l.length-1]:null}
 var REV_KIND={timing:'توقيت',ours:'غلط عندنا',supplier:'غلط عند المورد'};
+/* فرق الكسور أقل من جنيه ما يتحسبش: ما يوقفش الاعتماد ولا يطلب سبب */
+function revSmallDiff(diff){return diff!==0&&Math.abs(diff)<1}
 function reviewState(a){
  var rev=lastReview(a),clean={},pending={},alerts=[];
  if(!rev)return{rev:null,clean:clean,pending:pending,alerts:alerts};
@@ -462,7 +464,7 @@ function reviewStrip(a){
  if(isO(a))return '';
  var rs=reviewState(a),rev=rs.rev,pendN=Object.keys(rs.pending).length;
  var info=rev?D(rev.date)+' · الرصيد وقتها '+fmt(rev.balance)+' · من <span class="num">'+revDaysAgo(rev.date)+'</span> يوم'
-   +(rev.diff?' · فرق '+fmt(rev.diff)+(rev.diffKind?' ('+REV_KIND[rev.diffKind]+')':'')+(rev.reason?' — '+esc(rev.reason):''):'')
+   +(rev.diff?(revSmallDiff(rev.diff)&&!rev.diffKind?' · فرق كسور متجاهل '+fmt(rev.diff):' · فرق '+fmt(rev.diff)+(rev.diffKind?' ('+REV_KIND[rev.diffKind]+')':'')+(rev.reason?' — '+esc(rev.reason):'')):'')
    +(pendN?' · <span class="num">'+pendN+'</span> حركة لسه ما ظهرتش عند المورد':'')
   :'لسه مفيش مراجعة مع المورد ده';
  var mgr=(typeof isMgr==='function'&&isMgr());
@@ -489,8 +491,10 @@ function openReview(){
   '<div class="revGrid">'+
   '<div class="f"><label>تاريخ كشف المورد<small class="wd">'+dayName(today())+'</small></label><input class="en dt" id="revDate" maxlength="10" value="'+today()+'"></div>'+
   '<div class="f"><label>رصيد البرنامج في التاريخ ده</label><input class="en" id="revProg" readonly tabindex="-1"></div>'+
-  '<div class="f"><label>رصيد كشف المورد</label><input class="en" id="revSup" inputmode="decimal" placeholder="0.00"></div>'+
-  '<div class="f"><label>الفرق</label><input class="en" id="revDiff" readonly tabindex="-1"></div></div>'+
+  '<div class="f"><label for="revSup">رصيد كشف المورد</label><div class="revSupRow"><input class="en" id="revSup" inputmode="decimal" placeholder="0.00">'+
+  '<button type="button" class="sec" id="revSame" title="ملء رصيد كشف المورد برصيد البرنامج الحالي">مطابق</button></div></div>'+
+   '<div class="f"><label>الفرق</label><input class="en" id="revDiff" readonly tabindex="-1"></div></div>'+
+  '<div id="revDiffNote" class="revDiffNote" role="status" hidden></div>'+
   '<div class="revTools"><div class="f revSearch"><label for="revSearch">بحث برقم الفاتورة</label><input id="revSearch" inputmode="numeric" placeholder="اكتب رقم الفاتورة"></div>'+
   '<button type="button" class="sec" id="revAll">تعليم الكل</button>'+
   '<button type="button" class="sec" id="revNone">إلغاء التعليم</button>'+
@@ -506,7 +510,7 @@ function openReview(){
   '<div id="revMoves" class="revMoves"></div>'+
   '<div class="revReasonGrid"><div class="f"><label for="revKind">سبب الفرق</label><select id="revKind"><option value="">اختار السبب</option>'+
   '<option value="timing">توقيت</option><option value="ours">غلط عندنا</option><option value="supplier">غلط عند المورد</option></select></div>'+
-  '<div class="f"><label for="revReason">ملاحظة الفرق</label><input id="revReason" placeholder="اكتب ملاحظة الفرق باختصار"></div></div>'+
+  '</div>'+
   '<div id="revErr" class="revErr"></div>';
  function periodMoves(date){
   return sorted(a).filter(function(t){return t.date<=date&&!rs.clean[t.id]});
@@ -514,7 +518,7 @@ function openReview(){
  dlg('مراجعة جديدة — '+esc(a.name),body,[['إلغاء'],['اعتماد المراجعة','',function(){
    var date=parseDate(document.getElementById('revDate').value);
    var supRaw=document.getElementById('revSup').value.trim();
-   var sup=r2(calcVal(supRaw)),reason=document.getElementById('revReason').value.trim();
+   var sup=r2(calcVal(supRaw));
    var kind=document.getElementById('revKind').value;
    var err=document.getElementById('revErr');
    if(!okDate(date)||date>today()){err.textContent='اكتب تاريخ كشف صحيح، النهارده أو قبله';return false}
@@ -523,51 +527,92 @@ function openReview(){
    var moves=periodMoves(date);
    var unmatched=moves.filter(function(t){return !checked[t.id]});
    var bal=balanceAt(a,date),diff=r2(bal-sup);
-   if((diff!==0||unmatched.length)&&(!kind||reason.length<3)){
-    err.textContent='فيه فرق أو حركات ما اتعلمتش، اختار سبب الفرق واكتب ملاحظته قبل الاعتماد';
-    document.getElementById(kind?'revReason':'revKind').focus();return false}
+   if((Math.abs(diff)>=1||unmatched.length)&&!kind){
+    err.textContent='فيه فرق أو حركات ما اتعلمتش، اختار سبب الفرق قبل الاعتماد';
+    document.getElementById('revKind').focus();return false}
    var tx={},pending={};
    a.tx.forEach(function(t){
     if(t.date<=date&&rs.clean[t.id])tx[t.id]=revFp(t)});
    moves.forEach(function(t){
     if(checked[t.id])tx[t.id]=revFp(t);else pending[t.id]=revFp(t)});
    var rec={id:'rev-'+uid(),aid:a.id,date:date,balance:bal,supplierBalance:sup,diff:diff,
-    diffKind:(diff||unmatched.length)?kind:'',reason:(diff||unmatched.length)?reason:'',
+    diffKind:(Math.abs(diff)>=1||unmatched.length)?kind:'',reason:'',
     ts:Date.now(),by:curU(),tx:tx,pending:pending};
    (db.reviews=db.reviews||[]).push(rec);
    lg('مراجعة مورد',a.name,date+' · رصيد '+bal+' · متطابق '+(moves.length-unmatched.length)+'/'+moves.length+
-    (diff?' · فرق '+diff+' · '+REV_KIND[kind]+' · '+reason:''));
+    (diff?(rec.diffKind?' · فرق '+diff+' · '+REV_KIND[rec.diffKind]:' · فرق كسور متجاهل '+diff):''));
    audit('مراجعة مورد',a,null,rev?{date:rev.date,balance:rev.balance}:null,
-    {date:date,balance:bal,supplierBalance:sup,diff:diff,diffKind:rec.diffKind,unmatched:unmatched.length},reason,false);
+    {date:date,balance:bal,supplierBalance:sup,diff:diff,diffKind:rec.diffKind,unmatched:unmatched.length},rec.diffKind?REV_KIND[rec.diffKind]:'',false);
    pgAll=false;save();render();toast('اتعتمدت المراجعة وبقت آخر مرجع');
   }]],1);
  var upd=function(){
   var dateEl=document.getElementById('revDate');if(!dateEl)return;
+  /* إعادة بناء القائمة كانت بترجع التمرير لأولها مع كل تعليم.
+     نحفظ مكان قائمة الحركات وجسم النافذة والعنصر اللي عليه التركيز،
+     ونرجعهم بعد الرسم عشان شريف يفضل في مكانه. */
+  var oldList=document.querySelector('#revMoves .revList');
+  var oldBody=document.querySelector('#dlg .dbody');
+  var keepList=oldList?oldList.scrollTop:0,keepBody=oldBody?oldBody.scrollTop:0;
+  var act=document.activeElement,keepFocus=null;
+  if(act&&act.dataset&&act.dataset.revcheck)keepFocus='[data-revcheck="'+act.dataset.revcheck+'"]';
+  else if(act&&act.dataset&&act.dataset.revamt)keepFocus='[data-revamt="'+act.dataset.revamt+'"]';
+  var anchor=null,anchorOff=0;
+  if(oldList){
+   var lr=oldList.getBoundingClientRect();
+   var rows0=oldList.querySelectorAll('[data-revrow]');
+   for(var ai=0;ai<rows0.length;ai++){
+    var rr=rows0[ai].getBoundingClientRect();
+    if(rr.bottom>lr.top+1){anchor=rows0[ai].dataset.revrow;anchorOff=rr.top-lr.top;break}
+   }
+  }
   var date=parseDate(dateEl.value);
   var ok=okDate(date)&&date<=today();
   var bal=ok?balanceAt(a,date):0;
   document.getElementById('revProg').value=ok?bal.toFixed(2):'';
   var supRaw=document.getElementById('revSup').value.trim(),sup=r2(calcVal(supRaw));
-  document.getElementById('revDiff').value=(ok&&supRaw&&!isNaN(sup))?r2(bal-sup).toFixed(2):'';
+  var diffNow=(ok&&supRaw&&!isNaN(sup))?r2(bal-sup):null;
+  document.getElementById('revDiff').value=diffNow===null?'':diffNow.toFixed(2);
+  var diffNote=document.getElementById('revDiffNote');
+  if(diffNote){
+   var small=diffNow!==null&&revSmallDiff(diffNow);
+   diffNote.hidden=!small;
+   diffNote.innerHTML=small?'فرق كسور <b>'+fmt(diffNow)+'</b> أقل من جنيه، متجاهل ومش هيوقف الاعتماد ولا هيطلب سبب فرق.':'';
+  }
   var q=(document.getElementById('revSearch').value||'').trim();
   var moves=ok?periodMoves(date):[];
   var shown=q?moves.filter(function(t){return String(dispNo(t)||t.no||'').indexOf(q)>-1}):moves;
   var unmatched=moves.filter(function(t){return !checked[t.id]});
+  var reasonGrid=document.querySelector('#dlg .revReasonGrid');
+  if(reasonGrid)reasonGrid.hidden=!(diffNow===null||Math.abs(diffNow)>=1||unmatched.length);
   var unSum=r2(unmatched.reduce(function(r,t){return r+sign(t)},0));
   var rows=shown.slice().reverse().map(function(t){
    var on=!!checked[t.id];
    return '<div class="revRow'+(on?' on':' off')+'" data-revrow="'+t.id+'">'+
-    '<label class="revTick"><input type="checkbox" data-revcheck="'+t.id+'"'+(on?' checked':'')+'><span>موجودة في كشف المورد</span></label>'+
+    '<label class="revTick" title="موجودة في كشف المورد"><input type="checkbox" data-revcheck="'+t.id+'" aria-label="موجودة في كشف المورد"'+(on?' checked':'')+'></label>'+
     '<div class="revRowMain"><b class="c-'+t.type+'">'+NAME[t.type]+(dispNo(t)?' <span class="num">'+esc(dispNo(t))+'</span>':'')+'</b>'+
     '<small>'+D(t.date)+(rs.pending[t.id]?' · لسه ما ظهرتش عند المورد':'')+(t.note?' · '+esc(t.note):'')+'</small></div>'+
-    '<label class="revAmt"><span>المبلغ</span><input class="en" inputmode="decimal" data-revamt="'+t.id+'" value="'+Math.abs(t.amount).toFixed(2)+'"></label></div>'}).join('');
+    '<label class="revAmt"><input class="en" inputmode="decimal" aria-label="المبلغ" data-revamt="'+t.id+'" value="'+Math.abs(t.amount).toFixed(2)+'"></label></div>'}).join('');
   document.getElementById('revMoves').innerHTML=
    '<b>حركات الفترة من بعد آخر مراجعة لحد تاريخ الكشف: <span class="num">'+moves.length+'</span>'+
    ' · متعلم <span class="num">'+(moves.length-unmatched.length)+'</span></b>'+
-   (rows?'<div class="revList">'+rows+'</div>'
+   (rows?'<div class="revListHead" aria-hidden="true"><span>موجودة في كشف المورد</span><span>المبلغ</span></div><div class="revList">'+rows+'</div>'
     :'<p class="revNone">'+(q?'مفيش حركة برقم الفاتورة ده في الفترة.':'مفيش حركات جديدة بعد آخر مراجعة لحد التاريخ ده.')+'</p>')+
    (unmatched.length?'<div class="revUnmatched" role="status">اللي ما اتعلمش: <b class="num">'+unmatched.length+'</b> حركة بمبلغ <b>'+fmt(unSum)+'</b> — دي الفرق، وهتفضل باينة وتترحّل للمراجعة الجاية لحد ما تظهر عند المورد أو تتصلح.</div>'
     :(moves.length?'<div class="revMatched" role="status">كل حركات الفترة متعلمة وموجودة في كشف المورد.</div>':''));
+  var newList=document.querySelector('#revMoves .revList');
+  if(newList){
+   var anchorRow=anchor?newList.querySelector('[data-revrow="'+anchor+'"]'):null;
+   if(anchorRow){
+    var nlr=newList.getBoundingClientRect(),nrr=anchorRow.getBoundingClientRect();
+    newList.scrollTop+=nrr.top-nlr.top-anchorOff;
+   }else newList.scrollTop=Math.min(keepList,Math.max(0,newList.scrollHeight-newList.clientHeight));
+  }
+  var newBody=document.querySelector('#dlg .dbody');
+  if(newBody&&keepBody)newBody.scrollTop=keepBody;
+  if(keepFocus){
+   var nf=document.querySelector('#revMoves '+keepFocus);
+   if(nf)nf.focus({preventScroll:true});
+  }
  };
  ['revDate','revSup','revSearch'].forEach(function(id){
   var e=document.getElementById(id);e.addEventListener('input',upd);e.addEventListener('change',upd)});
@@ -575,6 +620,12 @@ function openReview(){
   var date=parseDate(document.getElementById('revDate').value);
   if(okDate(date))periodMoves(date).forEach(function(t){checked[t.id]=1});upd()};
  document.getElementById('revNone').onclick=function(){checked={};upd()};
+ document.getElementById('revSame').onclick=function(){
+  var date=parseDate(document.getElementById('revDate').value);
+  var err=document.getElementById('revErr');
+  if(!okDate(date)||date>today()){err.textContent='اكتب تاريخ كشف صحيح الأول';return}
+  document.getElementById('revSup').value=balanceAt(a,date).toFixed(2);
+  err.textContent='';upd()};
  document.getElementById('revMoves').addEventListener('change',function(e){
   var c=e.target.closest&&e.target.closest('[data-revcheck]');
   if(c){if(c.checked)checked[c.dataset.revcheck]=1;else delete checked[c.dataset.revcheck];upd();return}
@@ -3325,7 +3376,7 @@ var TOUR=[
  ['#qOpen','الإدخال السريع','حسب النوع المختار في كارت الإضافة: عدة فواتير أو عدة مرتجعات أو عدة دفعات مرة واحدة، وتقدر تلصقها من Excel.',tourAcc('st')],
  ['#aTabs','كشف الحساب والتقرير الشهري','تبويبين بس: كشف الحساب قائمة «عرض» فيه كل الحركات أو الفواتير فقط أو المرتجعات فقط أو الدفع فقط، والتقرير الشهري للشهر اللي انت فيه.',tourAcc('st')],
  ['#aTools','حفظ PDF والطباعة والتصدير','تبويب كشف الحساب هو المكان الوحيد لأدوات الورق كلها: «حفظ PDF» بيحفظ الكشف زي ما هو لو عندك صلاحية تصدير ومشاركة، وغير كده الزر بيبقى «طباعة». من السهم جنبه: طباعة، وExcel وCSV ونص واتساب للي معاه صلاحية التصدير، وكلها ماشية مع فلتر وفترة الكشف. التقرير الشهري وكل الصفحات التانية مفيهاش طباعة ولا تصدير ولا واتساب.',tourAcc('st')],
- ['#revStrip','مراجعة المورد حركة حركة','جوه حساب المورد في كشف الحساب شريط «آخر مراجعة» وزر «مراجعة جديدة» للمدير بس. المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك اكتب تاريخ الكشف ورصيده وعلّم على كل حركة موجودة فيه، وفيه تعليم الكل وبحث برقم الفاتورة وإضافة حركة ناقصة وتعديل مبلغ من نفس النافذة. اللي ما يتعلمش هو الفرق ويفضل باين ويترحّل للمراجعة الجاية، والمتعلم بس يروح في «عرض الأقدم». لو فيه فرق اختار سببه: توقيت أو غلط عندنا أو غلط عند المورد، واكتب ملاحظته. وتقدر تتراجع عن آخر مراجعة من نفس الشريط، والموظف يشوف آخر مراجعة بس.',tourAcc('st'),true],
+ ['#revStrip','مراجعة المورد حركة حركة','جوه حساب المورد في كشف الحساب شريط «آخر مراجعة» وزر «مراجعة جديدة» للمدير بس. المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك اكتب تاريخ الكشف ورصيده أو اضغط «مطابق» لو رصيد كشف المورد زي رصيد البرنامج، وعلّم على كل حركة موجودة فيه، وفيه تعليم الكل وبحث برقم الفاتورة وإضافة حركة ناقصة وتعديل مبلغ من نفس النافذة. اللي ما يتعلمش هو الفرق ويفضل باين ويترحّل للمراجعة الجاية، والمتعلم بس يروح في «عرض الأقدم». لو فيه فرق جنيه أو أكتر اختار سببه بس: توقيت أو غلط عندنا أو غلط عند المورد، وفرق الكسور اللي أقل من جنيه متجاهل وما يوقفش الاعتماد. وتقدر تتراجع عن آخر مراجعة من نفس الشريط، والموظف يشوف آخر مراجعة بس.',tourAcc('st'),true],
  ['#dRes','حركة يوم والتقارير','حركة يوم بتوريك حركات يوم الشغل: للموردين فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وموردين أخرى كل حركتها بتاريخ نفس اليوم، وتاريخ كل حركة في عمود لوحده باليوم والتاريخ على سطر واحد، وشريط اليوم والنطاق والنوع وأزرار اليوم السابق واليوم واليوم التالي متناسق فوق الجدول. وفلتر النطاق بيوري الكل أو الموردين بس أو موردين أخرى بس. والتقارير مجمعة: إجمالي المديونية وتقرير فترة وتوقع الدفعات، و«تقفيل اليوم» صفحة قرار مختلفة: مديونية الموردين قبل اليوم وبعده وملخص كل حساب والناقص والتنبيهات والمزامنة، وبعد المراجعة تعتمد قفل اليوم.',tourDay],
  ['#alBtn','الإشعارات','نوعين بس: لو لسه ما اتدخلتش فواتير أو مدفوعات يوم الشغل بعد وقت الفحص، ولو مديونية مورد عدّت حد تنبيه المديونية اللي حددته له في بياناته.',tourHome],
  ['#paletteGallery','ثيمات الألوان','من الإعدادات ← المظهر: 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي. الضغط على أي ثيم يطبّقه فورًا على البرنامج كله وصفحة البدء ويتحفظ.',tourSet('ap')],
@@ -3376,11 +3427,17 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.1.2',date:'28 ديسمبر 2026',summary:'تظبيط مراجعة المورد: التعليم ما بيرجعش القائمة لأولها، وزر «مطابق»، وفرق الكسور أقل من جنيه متجاهل.',
+  major:[
+  'تعليم حركة في نافذة المراجعة ما بقاش يرجّع القائمة لأولها: بتفضل مكانك في القائمة بعد التعليم وإلغاء التعليم وتعليم الكل والبحث برقم الفاتورة، على الكمبيوتر والموبايل.',
+  'عنوان «موجودة في كشف المورد» بقى مرة واحدة فوق قائمة الحركات وعلامة بس جنب كل حركة، بدل تكراره في كل صف. وملاحظة الفرق اتلغت وبقى سبب الفرق اختيارات بس: توقيت أو غلط عندنا أو غلط عند المورد.',
+  'فرق الكسور اللي أقل من جنيه بقى متجاهل: يظهر تنبيه إنه متجاهل وما يوقفش الاعتماد ولا يطلب سبب فرق، وفرق جنيه أو أكتر زي ما هو.'],
+  minor:['زر «مطابق» جنب خانة رصيد كشف المورد بيملأها برصيد البرنامج الحالي بضغطة واحدة لو الرقم هو هو، بدل كتابته يدويًا، ولو ما ضغطتش تكتب رقم الكشف بنفسك زي ما هو.']},
  {v:'2.1.1',date:'28 ديسمبر 2026',summary:'مطابقة مراجعة المورد حركة حركة: تعليم على اللي في كشف المورد، واللي ما يتعلمش هو الفرق ويترحّل للمراجعة الجاية.',
   major:[
-  'نافذة مراجعة المورد بقت مطابقة حركة حركة: كل حركة في الفترة جنبها علامة «موجودة في كشف المورد»، مع تعليم الكل وبحث برقم الفاتورة. المتعلم بس يروح في «عرض الأقدم»، واللي ما يتعلمش يظهر بمبلغه ويفضل باين ويترحّل للمراجعة الجاية لحد ما يظهر عند المورد أو يتصلح.',
+  'نافذة مراجعة المورد بقت مطابقة حركة حركة: كل حركة في الفترة جنبها علامة موجودة في كشف المورد، مع تعليم الكل وبحث برقم الفاتورة. المتعلم بس يروح في «عرض الأقدم»، واللي ما يتعلمش يظهر بمبلغه ويفضل باين ويترحّل للمراجعة الجاية لحد ما يظهر عند المورد أو يتصلح.',
   'من نافذة المراجعة نفسها تقدر تضيف حركة ناقصة فاتورة أو دفع أو مرتجع بتاريخ الفترة، والحركة اللي في كشف المورد ومش عندك تتضاف وتبقى متعلمة، وتقدر تعدّل مبلغ حركة من القائمة قبل الاعتماد.',
-  'تاريخ كشف المورد قابل للتعديل والمراجعة تتسجل بتاريخ الكشف نفسه. سبب الفرق بقى اختيارات: توقيت أو غلط عندنا أو غلط عند المورد مع ملاحظة، وفرق التوقيت يفضل ظاهر في المراجعة الجاية. اعتماد المراجعة والتراجع عنها للمدير بس، والموظف يشوف آخر مراجعة بس.'],
+  'تاريخ كشف المورد قابل للتعديل والمراجعة تتسجل بتاريخ الكشف نفسه، وأسباب الفرق توقيت أو غلط عندنا أو غلط عند المورد، وفرق التوقيت يفضل ظاهر في المراجعة الجاية. اعتماد المراجعة والتراجع عنها للمدير بس، والموظف يشوف آخر مراجعة بس.'],
   minor:[]},
  {v:'2.1.0',date:'28 ديسمبر 2026',summary:'تحديث كبير: يوم الشغل بقى يدوي من تقفيل لتقفيل والتقفيل إجباري بعد آخر وقت، ومراجعة مع الموردين من غير معاد ثابت، وتصفير كل البيانات من منطقة الخطر، وحركة يوم أوضح.',
   major:[
@@ -3564,7 +3621,7 @@ function guideHtml(){var _wc=workCfg(),_ds=clock12(_wc.dayStart),_dc=clock12(_wc
  ['كروت الرئيسية','الرئيسية مالية الصفحة: إجمالي المديونية للموردين والمتأخرات جنبه، وموردين أخرى كارت عريض تحتهم، وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح صفحة الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة بزر إغلاق تحت. كروت اليوم للموردين بس وبمنطق يوم الشغل: فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله، وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم. موردين أخرى مش داخلة في كروت اليوم، وحركتها في حركة يوم بتاريخ نفس اليوم. وتحت الكروت ترتيب أكبر المديونات (كل الموردين مرتبين) وأحدث الحركات على طول.'],
  ['حركة يوم','من «حركة يوم» تشوف حركات يوم الشغل اللي تختاره، وبأزرار اليوم السابق واليوم واليوم التالي تتنقل بين الأيام. فوق الجدول اليوم والنطاق (الكل أو الموردين أو موردين أخرى) ونوع الحركة، وتاريخ كل حركة في عمود لوحده باليوم والتاريخ على سطر واحد. للموردين فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وموردين أخرى كل حركتها بتاريخ نفس اليوم.'],
  ['الإدخال السريع','جوه حساب المورد أو موردين أخرى، الإدخال السريع حسب النوع المختار في كارت الإضافة: عدة فواتير أو عدة مرتجعات أو عدة دفعات مرة واحدة، بتاريخ النوع الافتراضي، وطريقة دفع لكل سطر في الدفعات، أو تلصقها من Excel. الفواتير والمرتجعات لها خانة رقم الفاتورة قبل المبلغ، ورقم مرتجع لازم يطابق فاتورة عند نفس المورد وملاحظته إجبارية في كل سطر وقبل الحفظ بيطلع تأكيد واحد بكل السطور. الدفع بلا رقم إلا لو فعّلت رقم الإيصال للحساب.'],
- ['مراجعة المورد','جوه حساب المورد في تبويب كشف الحساب، فوق الجدول، شريط «آخر مراجعة» وزر «مراجعة جديدة». المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك، يومي أو أسبوعي أو شهري، اكتب تاريخ الكشف ورصيد المورد وعلّم على كل حركة موجودة في كشفه، وفيه تعليم الكل وبحث برقم الفاتورة وإضافة حركة ناقصة وتعديل مبلغ من نفس النافذة. اللي ما يتعلمش هو الفرق ويفضل باين ويترحّل للمراجعة الجاية، والمتعلم بس يروح في «عرض الأقدم». لو فيه فرق اختار سببه (توقيت أو غلط عندنا أو غلط عند المورد) واكتب ملاحظته قبل الاعتماد. الاعتماد والتراجع للمدير بس والموظف يشوف آخر مراجعة بس. أي حركة قبل آخر مراجعة تتضاف أو تتعدل أو تتمسح بعدها يظهر لها تنبيه «بعد المراجعة» وما تضيعش في الأقدم، وتقدر تتراجع عن آخر مراجعة من نفس الشريط. الطباعة وPDF والتصدير وواتساب ماشيين مع فلتر وفترة الكشف زي ما هما.'],
+ ['مراجعة المورد','جوه حساب المورد في تبويب كشف الحساب، فوق الجدول، شريط «آخر مراجعة» وزر «مراجعة جديدة». المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك، يومي أو أسبوعي أو شهري، اكتب تاريخ الكشف ورصيد المورد أو اضغط «مطابق» لو رصيد كشف المورد زي رصيد البرنامج، وعلّم على كل حركة موجودة في كشفه، وفيه تعليم الكل وبحث برقم الفاتورة وإضافة حركة ناقصة وتعديل مبلغ من نفس النافذة. اللي ما يتعلمش هو الفرق ويفضل باين ويترحّل للمراجعة الجاية، والمتعلم بس يروح في «عرض الأقدم». لو فيه فرق جنيه أو أكتر اختار سببه بس (توقيت أو غلط عندنا أو غلط عند المورد) قبل الاعتماد، وفرق الكسور اللي أقل من جنيه متجاهل وما يوقفش الاعتماد ولا يطلب سبب. الاعتماد والتراجع للمدير بس والموظف يشوف آخر مراجعة بس. أي حركة قبل آخر مراجعة تتضاف أو تتعدل أو تتمسح بعدها يظهر لها تنبيه «بعد المراجعة» وما تضيعش في الأقدم، وتقدر تتراجع عن آخر مراجعة من نفس الشريط. الطباعة وPDF والتصدير وواتساب ماشيين مع فلتر وفترة الكشف زي ما هما.'],
  ['فلتر كشف الحساب','جوه حساب المورد تبويبين بس: كشف الحساب والتقرير الشهري. قائمة «عرض» في كشف الحساب فيها كل الحركات أو الفواتير فقط أو المرتجعات فقط أو الدفع فقط. الاختيار ماشي مع فترة «من تاريخ / إلى تاريخ»، والإجمالي والطباعة وPDF وواتساب والتصدير وتصدير Excel/CSV بيطلعوا بنفس الاختيار.'],
  ['المتأخرات ومدة السداد','مدة السداد بتتحدد لكل مورد من «بيانات الحساب» ← مدة السداد، بالأيام أو بالأسابيع. بالأيام: ميعاد دفع كل فاتورة هو تاريخها + عدد الأيام. بالأسابيع: فواتير كل أسبوع (من الجمعة للخميس) ميعاد دفعها بعد عدد الأسابيع. اللي عدّى ميعاده ولسه ما اتدفعش بيظهر في المتأخرات باللون الأحمر.'],
  ['الرصيد الحالي'+hintH(TIP_B),'لو الرصيد بالسالب، يبقى ليك فلوس عند الحساب بدل ما يكون عليك.'],

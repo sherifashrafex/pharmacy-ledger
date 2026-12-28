@@ -30,7 +30,7 @@ SEED = r"""<script>(function(){
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'testsalt',hash:'%HASH%',mname:'مدير تجريبي',emps:[{id:'emp1',user:'emp',name:'موظف تجريبي',salt:'y',hash:'h2',perms:{tx:1}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'%HASH%'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.1');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.2');
  localStorage.setItem('ledger-bk-test','{"ts":1,"kind":"manual","json":"{}"}');
  localStorage.setItem('ledger-before-test','{}');
  localStorage.removeItem('ledger-sync-on');window.__PHARMACY_TEST__=1;

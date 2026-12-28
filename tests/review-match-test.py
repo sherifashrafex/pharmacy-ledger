@@ -26,7 +26,7 @@ SEED = r"""<script>(function(){
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'testsalt',hash:'%HASH%',mname:'مدير تجريبي',emps:[{id:'e1',user:'emp',name:'موظف تجريبي',salt:'testsalt',hash:'%HASH%',perms:{tx:1,edit:1,del:1,acc:1,delacc:0,exp:0}}]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'%HASH%'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.1');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.2');
  localStorage.removeItem('ledger-sync-on');window.__PHARMACY_TEST__=1;
 })();</script>""".replace('%HASH%', PW_HASH)
 TEST = r"""
@@ -63,12 +63,11 @@ TEST = r"""
  document.getElementById('revSup').value='68350';fire(document.getElementById('revSup'));await wait(200);
  ok('diff is payment',document.getElementById('revDiff').value==='-20000.00');
  dlgBtn('اعتماد المراجعة').click();await wait(300);
- ok('blocked without kind+note',db().reviews.length===0&&document.getElementById('revErr').textContent.indexOf('سبب الفرق')>-1);
+ ok('blocked without kind',db().reviews.length===0&&document.getElementById('revErr').textContent.indexOf('سبب الفرق')>-1);
  document.getElementById('revKind').value='timing';
- document.getElementById('revReason').value='الدفعة لسه ما ظهرتش عند المورد';
  dlgBtn('اعتماد المراجعة').click();await wait(600);
  const rv=db().reviews[0];
- ok('review saved pending payment old stmt date',db().reviews.length===1&&rv.date===window.__D(1)&&rv.pending&&!!rv.pending.p1&&rv.diffKind==='timing');
+ ok('review saved pending payment old stmt date',db().reviews.length===1&&rv.date===window.__D(1)&&rv.pending&&!!rv.pending.p1&&rv.diffKind==='timing'&&!document.getElementById('revReason'));
  ok('matched hidden pending visible',main().indexOf('10480')===-1&&main().indexOf('لسه ما ظهرتش عند المورد')>-1&&main().indexOf('عرض الأقدم')>-1);
  /* المراجعة الجاية: الدفعة المرحلة باينة، وفاتورة ناقصة عندنا تتضاف متعلمة، ومبلغ غلط يتصلح */
  document.getElementById('revNew').click();await wait(400);
