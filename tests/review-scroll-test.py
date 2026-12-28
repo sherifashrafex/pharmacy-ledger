@@ -59,9 +59,20 @@ TEST = r"""
  const vis=$$('[data-revcheck]').filter(c=>{const r=c.getBoundingClientRect();
    return r.top>lr.top+10&&r.bottom<lr.bottom-10})[0];
  ok('scrolled middle y='+y0,y0>200&&!!vis);
- const id=vis.dataset.revcheck;vis.focus();vis.click();await wait(250);
+ const id=vis.dataset.revcheck;
+ const row0=vis.closest('[data-revrow]'),list0=list();
+ const scrolls0={win:scrollY,dlg:document.getElementById('dlg').scrollTop,
+   box:document.querySelector('#dlg .dbox').scrollTop,body:b0,list:y0};
+ vis.focus();vis.click();await wait(250);
+ const scrolls1={win:scrollY,dlg:document.getElementById('dlg').scrollTop,
+   box:document.querySelector('#dlg .dbox').scrollTop,body:body().scrollTop,list:list().scrollTop};
+ R.push('MEASURE check before='+JSON.stringify(scrolls0)+' after='+JSON.stringify(scrolls1));
  ok('check keeps list place y='+list().scrollTop,Math.abs(list().scrollTop-y0)<=3);
  ok('check keeps dialog place',Math.abs(body().scrollTop-b0)<=3);
+ ok('check keeps every scroll',JSON.stringify(scrolls0)===JSON.stringify(scrolls1));
+ ok('check does not rebuild row/list',list()===list0&&
+   document.querySelector('[data-revcheck="'+id+'"]')===vis&&
+   vis.closest('[data-revrow]')===row0);
  ok('check keeps focus',document.activeElement&&document.activeElement.dataset.revcheck===id);
  ok('checked state',document.querySelector('[data-revcheck="'+id+'"]').checked);
  /* إلغاء التعليم من نفس المكان */
@@ -83,6 +94,24 @@ TEST = r"""
  srch.value='';srch.dispatchEvent(new Event('input',{bubbles:true}));await wait(250);
  ok('clear search keeps focus+rows',document.querySelectorAll('[data-revcheck]').length===47&&
    document.activeElement===srch);
+ /* آخر تعليم: سبب الفرق يختفي والملخص يتغير، وبرضه مفيش سكرول يتحرك */
+ document.getElementById('revSame').click();await wait(200);
+ document.getElementById('revAll').click();await wait(200);
+ list().scrollTop=Math.floor((list().scrollHeight-list().clientHeight)/2);
+ body().scrollTop=body().scrollHeight;await wait(150);
+ const lr2=list().getBoundingClientRect();
+ const vis2=$$('[data-revcheck]').filter(c=>{const r=c.getBoundingClientRect();
+   return r.top>lr2.top+10&&r.bottom<lr2.bottom-10})[0];
+ vis2.click();await wait(250);
+ const sA={win:scrollY,body:body().scrollTop,list:list().scrollTop};
+ const elA=document.querySelector('[data-revcheck="'+vis2.dataset.revcheck+'"]');
+ elA.focus();elA.click();await wait(300);
+ const sB={win:scrollY,body:body().scrollTop,list:list().scrollTop};
+ R.push('MEASURE last-check before='+JSON.stringify(sA)+' after='+JSON.stringify(sB));
+ ok('last check keeps every scroll',JSON.stringify(sA)===JSON.stringify(sB));
+ ok('last check same element+focus',
+   document.querySelector('[data-revcheck="'+vis2.dataset.revcheck+'"]')===elA&&
+   document.activeElement===elA);
  ok('no horizontal overflow',document.documentElement.scrollWidth<=innerWidth+1);
  ok('font loaded',document.fonts&&document.fonts.check('16px ShamelSans'));
  return R.join('\n');
@@ -103,6 +132,26 @@ PREVIEW = r"""
  await wait(200);
  return (document.fonts&&document.fonts.check('16px ShamelSans')?'FONT-OK':'FONT?')+
    ' scroll='+document.querySelector('#revMoves .revList').scrollTop;
+})()
+""".replace('%OPEN%', OPEN)
+BA = r"""
+(async function(){
+ %OPEN%
+ const list=document.querySelector('#revMoves .revList');
+ const body=document.querySelector('#dlg .dbody');
+ list.scrollTop=Math.floor((list.scrollHeight-list.clientHeight)/2);
+ body.scrollTop=document.getElementById('revMoves').offsetTop-64;
+ await wait(200);
+ const lr=list.getBoundingClientRect();
+ const vis=[].slice.call(document.querySelectorAll('[data-revcheck]')).filter(c=>{
+   const r=c.getBoundingClientRect();return r.top>lr.top+10&&r.bottom<lr.bottom-10})[0];
+ const before={win:scrollY,body:body.scrollTop,list:list.scrollTop,id:vis.dataset.revcheck};
+ if('%PHASE%'==='after'){vis.focus();vis.click();await wait(300)}
+ const after={win:scrollY,body:body.scrollTop,list:list.scrollTop,
+   checked:document.querySelector('[data-revcheck="'+before.id+'"]').checked,
+   sameEl:document.querySelector('[data-revcheck="'+before.id+'"]')===vis};
+ return 'BA %PHASE% before='+JSON.stringify(before)+' after='+JSON.stringify(after)+
+   ' font='+(document.fonts&&document.fonts.check('16px ShamelSans'));
 })()
 """.replace('%OPEN%', OPEN)
 CDP = r"""
@@ -143,6 +192,16 @@ page = HTML.replace('<nav class="rail', SEED + '<nav class="rail', 1)
 out = ROOT / 'shots-review' / 'review-scroll.html'
 out.parent.mkdir(exist_ok=True); out.write_text(page, encoding='utf-8')
 mode = sys.argv[1] if len(sys.argv) > 1 else 'both'
+if mode == 'ba':
+    for label, w, h in [('desktop1920', '1920', '1080'), ('desktop1024', '1024', '768'), ('mobile', '360', '800')]:
+        for phase in ('before', 'after'):
+            dest = pathlib.Path.home() / 'workspace' / 'your_files' / f'preview-review-check-{label}-{phase}.png'
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            env = dict(os.environ); env['TEST_JS'] = BA.replace('%PHASE%', phase); env['SHOT'] = str(dest)
+            r = subprocess.run(['node', '-e', CDP, CHROME, str(out), w, h],
+                               capture_output=True, text=True, timeout=180, env=env)
+            print(label, phase, r.stdout.strip(), dest.stat().st_size if dest.exists() else 'MISSING')
+    sys.exit(0)
 if mode == 'preview':
     shots = [
         ('preview-review-scroll-desktop.png', '1920', '1080', ''),
@@ -160,7 +219,7 @@ if mode == 'preview':
         print(name, r.stdout.strip(), dest.stat().st_size if dest.exists() else 'MISSING')
     sys.exit(0)
 sizes = []
-if mode in ('desktop', 'both'): sizes.append(('desktop1920', '1920', '1080'))
+if mode in ('desktop', 'both'): sizes += [('desktop1920', '1920', '1080'), ('desktop1024', '1024', '768')]
 if mode in ('mobile', 'both'): sizes.append(('reno6', '360', '800'))
 fails = 0
 for label, w, h in sizes:

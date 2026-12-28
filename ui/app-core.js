@@ -553,6 +553,9 @@ function openReview(){
   var oldList=document.querySelector('#revMoves .revList');
   var oldBody=document.querySelector('#dlg .dbody');
   var keepList=oldList?oldList.scrollTop:0,keepBody=oldBody?oldBody.scrollTop:0;
+  var keepWin=window.scrollY||0;
+  var dlgBox=document.querySelector('#dlg .dbox'),keepBox=dlgBox?dlgBox.scrollTop:0;
+  var keepDlg=dlgEl?dlgEl.scrollTop:0;
   var act=document.activeElement,keepFocus=null;
   if(act&&act.dataset&&act.dataset.revcheck)keepFocus='[data-revcheck="'+act.dataset.revcheck+'"]';
   else if(act&&act.dataset&&act.dataset.revamt)keepFocus='[data-revamt="'+act.dataset.revamt+'"]';
@@ -585,7 +588,30 @@ function openReview(){
   var reasonGrid=document.querySelector('#dlg .revReasonGrid');
   if(reasonGrid)reasonGrid.hidden=!(diffNow===null||Math.abs(diffNow)>=1||unmatched.length);
   var unSum=r2(unmatched.reduce(function(r,t){return r+sign(t)},0));
-  var rows=shown.slice().reverse().map(function(t){
+  /* التعليم نفسه ما يعيدش بناء القائمة أصلًا: إعادة البناء بتشيل الصف
+     اللي عليه التركيز وبتخلي المتصفح يحرّك السكرول، وحفظ المكان بعدها
+     ما نفعش على جهاز شريف. لو نفس الحركات معروضة، نحدّث الصفوف
+     والعدادات في مكانها من غير لمس أي عنصر أو سكرول. */
+  var shownRev=shown.slice().reverse();
+  var oldRows=oldList?oldList.querySelectorAll('[data-revrow]'):[];
+  var sameSet=!!oldList&&oldRows.length===shownRev.length&&shownRev.every(function(t,i){
+   return oldRows[i].dataset.revrow===t.id});
+  var countEl=document.getElementById('revCount'),sumEl=document.getElementById('revSummary');
+  if(sameSet&&countEl&&sumEl){
+   shownRev.forEach(function(t,i){
+    var on=!!checked[t.id],row=oldRows[i];
+    row.classList.toggle('on',on);row.classList.toggle('off',!on);
+    var cb=row.querySelector('[data-revcheck]');if(cb&&cb.checked!==on)cb.checked=on;
+    var am=row.querySelector('[data-revamt]');
+    if(am&&document.activeElement!==am)am.value=Math.abs(t.amount).toFixed(2);
+   });
+   countEl.innerHTML='حركات الفترة من بعد آخر مراجعة لحد تاريخ الكشف: <span class="num">'+moves.length+'</span>'+
+    ' · متعلم <span class="num">'+(moves.length-unmatched.length)+'</span>';
+   sumEl.innerHTML=unmatched.length?'<div class="revUnmatched" role="status">اللي ما اتعلمش: <b class="num">'+unmatched.length+'</b> حركة بمبلغ <b>'+fmt(unSum)+'</b> — دي الفرق، وهتفضل باينة وتترحّل للمراجعة الجاية لحد ما تظهر عند المورد أو تتصلح.</div>'
+    :(moves.length?'<div class="revMatched" role="status">كل حركات الفترة متعلمة وموجودة في كشف المورد.</div>':'');
+   return;
+  }
+  var rows=shownRev.map(function(t){
    var on=!!checked[t.id];
    return '<div class="revRow'+(on?' on':' off')+'" data-revrow="'+t.id+'">'+
     '<label class="revTick" title="موجودة في كشف المورد"><input type="checkbox" data-revcheck="'+t.id+'" aria-label="موجودة في كشف المورد"'+(on?' checked':'')+'></label>'+
@@ -593,12 +619,13 @@ function openReview(){
     '<small>'+D(t.date)+(rs.pending[t.id]?' · لسه ما ظهرتش عند المورد':'')+(t.note?' · '+esc(t.note):'')+'</small></div>'+
     '<label class="revAmt"><input class="en" inputmode="decimal" aria-label="المبلغ" data-revamt="'+t.id+'" value="'+Math.abs(t.amount).toFixed(2)+'"></label></div>'}).join('');
   document.getElementById('revMoves').innerHTML=
-   '<b>حركات الفترة من بعد آخر مراجعة لحد تاريخ الكشف: <span class="num">'+moves.length+'</span>'+
+   '<b id="revCount">حركات الفترة من بعد آخر مراجعة لحد تاريخ الكشف: <span class="num">'+moves.length+'</span>'+
    ' · متعلم <span class="num">'+(moves.length-unmatched.length)+'</span></b>'+
    (rows?'<div class="revListHead" aria-hidden="true"><span>موجودة في كشف المورد</span><span>المبلغ</span></div><div class="revList">'+rows+'</div>'
     :'<p class="revNone">'+(q?'مفيش حركة برقم الفاتورة ده في الفترة.':'مفيش حركات جديدة بعد آخر مراجعة لحد التاريخ ده.')+'</p>')+
+   '<div id="revSummary">'+
    (unmatched.length?'<div class="revUnmatched" role="status">اللي ما اتعلمش: <b class="num">'+unmatched.length+'</b> حركة بمبلغ <b>'+fmt(unSum)+'</b> — دي الفرق، وهتفضل باينة وتترحّل للمراجعة الجاية لحد ما تظهر عند المورد أو تتصلح.</div>'
-    :(moves.length?'<div class="revMatched" role="status">كل حركات الفترة متعلمة وموجودة في كشف المورد.</div>':''));
+    :(moves.length?'<div class="revMatched" role="status">كل حركات الفترة متعلمة وموجودة في كشف المورد.</div>':''))+'</div>';
   var newList=document.querySelector('#revMoves .revList');
   if(newList){
    var anchorRow=anchor?newList.querySelector('[data-revrow="'+anchor+'"]'):null;
@@ -607,12 +634,24 @@ function openReview(){
     newList.scrollTop+=nrr.top-nlr.top-anchorOff;
    }else newList.scrollTop=Math.min(keepList,Math.max(0,newList.scrollHeight-newList.clientHeight));
   }
-  var newBody=document.querySelector('#dlg .dbody');
-  if(newBody&&keepBody)newBody.scrollTop=keepBody;
+  var restoreScroll=function(){
+   var nl=document.querySelector('#revMoves .revList');
+   if(nl&&anchor){var ar=nl.querySelector('[data-revrow="'+anchor+'"]');
+    if(ar){var lr2=nl.getBoundingClientRect(),rr2=ar.getBoundingClientRect();
+     nl.scrollTop+=rr2.top-lr2.top-anchorOff}}
+   var nb=document.querySelector('#dlg .dbody');if(nb)nb.scrollTop=keepBody;
+   var bx=document.querySelector('#dlg .dbox');if(bx)bx.scrollTop=keepBox;
+   if(dlgEl)dlgEl.scrollTop=keepDlg;
+   if(Math.abs((window.scrollY||0)-keepWin)>0)window.scrollTo(0,keepWin);
+  };
+  restoreScroll();
   if(keepFocus){
    var nf=document.querySelector('#revMoves '+keepFocus);
    if(nf)nf.focus({preventScroll:true});
   }
+  /* المتصفح ممكن يحرّك السكرول بعد الرسم بسبب تثبيت التمرير،
+     فنرجّع الأماكن مرة كمان في الإطار اللي بعده */
+  requestAnimationFrame(restoreScroll);
  };
  ['revDate','revSup','revSearch'].forEach(function(id){
   var e=document.getElementById(id);e.addEventListener('input',upd);e.addEventListener('change',upd)});
@@ -3427,6 +3466,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.1.3',date:'28 ديسمبر 2026',summary:'إصلاح تعليم حركات المراجعة: الصفحة ما بقتش ترجع لأولها مع كل تعليم.',
+  major:['تعليم حركة في نافذة مراجعة المورد ما بقاش يرجّع الصفحة أو القائمة لأولها: الصف بيتحدث في مكانه من غير إعادة بناء القائمة، فبتفضل واقف مكانك بعد التعليم وإلغاء التعليم وتعليم الكل، على الكمبيوتر والموبايل.'],
+  minor:[]},
  {v:'2.1.2',date:'28 ديسمبر 2026',summary:'تظبيط مراجعة المورد: التعليم ما بيرجعش القائمة لأولها، وزر «مطابق»، وفرق الكسور أقل من جنيه متجاهل.',
   major:[
   'تعليم حركة في نافذة المراجعة ما بقاش يرجّع القائمة لأولها: بتفضل مكانك في القائمة بعد التعليم وإلغاء التعليم وتعليم الكل والبحث برقم الفاتورة، على الكمبيوتر والموبايل.',
