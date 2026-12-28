@@ -51,12 +51,12 @@ function receive(dev, ops) {
   return res;
 }
 const rev = { id: 'rv1', aid: 's1', date: '2026-12-01', balance: 1000, supplierBalance: 1000,
-  diff: 0, reason: '', ts: 100, by: 'مدير', tx: { i1: ['2026-12-01', 'inv', 1000, '101', '', '', ''] } };
+  diff: -200, diffKind: 'timing', reason: 'دفعة لسه ما ظهرتش', ts: 100, by: 'مدير', pending: { p9: ['2026-12-01', 'pay', 200, '', '', '', ''] }, tx: { i1: ['2026-12-01', 'inv', 1000, '101', '', '', ''] } };
 const A = device('A'), B = device('B');
 const opsAdd = localChange(A, d => { d.reviews = [clone(rev)]; });
 ok('diff emits review add', opsAdd.some(o => o.e === 'review' && o.op === 'add'), opsAdd);
 receive(B, opsAdd);
-ok('device B receives review', B.doc.reviews.length === 1 && B.doc.reviews[0].balance === 1000, B.doc.reviews);
+ok('device B receives review+pending', B.doc.reviews.length === 1 && B.doc.reviews[0].balance === 1000 && B.doc.reviews[0].pending.p9 && B.doc.reviews[0].diffKind === 'timing', B.doc.reviews);
 /* B يتراجع، وA في نفس الوقت يضيف حركة قديمة قبل المراجعة */
 const opsDel = localChange(B, d => { d.reviews = []; });
 ok('diff emits review del', opsDel.some(o => o.e === 'review' && o.op === 'del'), opsDel);

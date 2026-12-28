@@ -23,7 +23,7 @@ SEED = r"""<script>(function(){
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'testsalt',hash:'%HASH%',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'%HASH%'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.0');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.1');
  localStorage.removeItem('ledger-sync-on');window.__PHARMACY_TEST__=1;
 })();</script>""".replace('%HASH%', PW_HASH)
 TEST = r"""
@@ -47,7 +47,8 @@ TEST = r"""
    rd.dispatchEvent(new Event('input',{bubbles:true}));await wait(100);
    const rs=document.getElementById('revSup');rs.value=String(sup);
    rs.dispatchEvent(new Event('input',{bubbles:true}));await wait(100);
-   if(reason)document.getElementById('revReason').value=reason;
+   const all=document.getElementById('revAll');if(all)all.click();await wait(100);
+   if(reason){document.getElementById('revKind').value='timing';document.getElementById('revReason').value=reason}
    dlgBtn('اعتماد المراجعة').click();await wait(500);}
  async function addInv(date,no,amt){
    document.querySelector('[data-entrytype="inv"]').click();await wait(250);
@@ -82,8 +83,10 @@ TEST = r"""
  document.getElementById('revSup').value='11600';
  document.getElementById('revSup').dispatchEvent(new Event('input',{bubbles:true}));await wait(150);
  ok('diff shown',document.getElementById('revDiff').value==='100.00');
+ document.getElementById('revAll').click();await wait(150);
  dlgBtn('اعتماد المراجعة').click();await wait(300);
  ok('diff blocked without reason',db().reviews.length===2&&document.getElementById('revErr').textContent.indexOf('سبب الفرق')>-1);
+ document.getElementById('revKind').value='timing';
  document.getElementById('revReason').value='فاتورة لسه ما وصلتش في كشف المورد';
  dlgBtn('اعتماد المراجعة').click();await wait(500);
  ok('diff approved with reason',db().reviews.length===3&&db().reviews[2].diff===100&&db().reviews[2].reason.length>3);

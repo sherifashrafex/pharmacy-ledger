@@ -159,7 +159,7 @@ if(window.__PHARMACY_TEST__)window.__pharmTest={setEngine:function(e){syncEngine
  bkLocalList:bkLocalList,closeYear:closeYear,can:can,isMgr:isMgr,usersAdopt:usersAdopt,
  setTab:setTab,expCsv:expCsv,waSend:waSend,syncNow:syncNow,render:render,applyPerms:applyPerms,
  auth:function(){return auth},setRole:function(r,elev){ROLE=r;EMP=r==='emp'?auth.emps[0]:null;ELEV=!!elev;applyPerms();render()},
- sel:function(id){db.sel=id;render()},
+ sel:function(id){db.sel=id;render()},guide:function(){db.sel=null;htab='guide';render()},tour:function(){return TOUR.map(function(t){return t[1]})},
  statementExport:function(id,kind){var a=db.accounts.filter(function(x){return x.id===id})[0];
   db.sel=id;tab='st';statementKind=kind;from=to='';return statementExport(a,false)},
  waText:function(id){var a=db.accounts.filter(function(x){return x.id===id})[0];
@@ -281,12 +281,13 @@ function cleanDb(d){
   if(isFinite(+d.workday.deadlineOverride)&&+d.workday.deadlineOverride>0)_wd.deadlineOverride=+d.workday.deadlineOverride;
   d.workday=_wd}else delete d.workday;
  d.reviews=(Array.isArray(d.reviews)?d.reviews:[]).filter(function(r){return r&&typeof r==='object'&&r.id&&r.aid&&okDate(r.date)}).map(function(r){
-  var tx={};if(r.tx&&typeof r.tx==='object'&&!Array.isArray(r.tx))Object.keys(r.tx).slice(0,20000).forEach(function(k){
-   if(/^[A-Za-z0-9_-]{1,40}$/.test(k)&&Array.isArray(r.tx[k]))tx[k]=r.tx[k].slice(0,7).map(function(v){return typeof v==='number'?v:String(v==null?'':v).slice(0,500)})});
+  var cleanMap=function(m){var o={};if(m&&typeof m==='object'&&!Array.isArray(m))Object.keys(m).slice(0,20000).forEach(function(k){
+   if(/^[A-Za-z0-9_-]{1,40}$/.test(k)&&Array.isArray(m[k]))o[k]=m[k].slice(0,7).map(function(v){return typeof v==='number'?v:String(v==null?'':v).slice(0,500)})});return o};
   return{id:String(r.id).slice(0,60),aid:String(r.aid).slice(0,60),date:r.date,
    balance:r2(parseFloat(r.balance)||0),supplierBalance:r2(parseFloat(r.supplierBalance)||0),
    diff:r2(parseFloat(r.diff)||0),reason:String(r.reason||'').slice(0,500),
-   ts:isFinite(+r.ts)?+r.ts:0,by:String(r.by||'').slice(0,200),tx:tx}});
+   diffKind:['timing','ours','supplier'].indexOf(r.diffKind)>-1?r.diffKind:'',
+   ts:isFinite(+r.ts)?+r.ts:0,by:String(r.by||'').slice(0,200),tx:cleanMap(r.tx),pending:cleanMap(r.pending)}});
  d.sel=null;tidyMarks(d);return d}
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 var _dnC={};function dayName(s){if(!okDate(s))return '';if(!_dnC)_dnC={};var r=_dnC[s];if(r===undefined){if(Object.keys(_dnC).length>800)_dnC={};r=_dnC[s]=DAYS[pd(s).getDay()]}return r}
@@ -422,43 +423,52 @@ function flushDefer(){
  requestAnimationFrame(step)}
 
 /* مراجعة المورد: آخر مرجع بتاريخ كشف المورد ورصيده، من غير معاد ثابت.
-   اللقطة بتحفظ بصمة كل حركة اتراجعت، فأي إضافة أو تعديل أو حذف بعدها
-   في فترة المراجعة يبان تنبيه وما يضيعش في «الأقدم»، حتى لو وصل بالمزامنة. */
+   المطابقة حركة حركة: المتعلّم عليه بس يروح «الأقدم»، واللي ما اتعلّمش
+   يفضل باين ويترحّل للمراجعة الجاية. اللقطة بتحفظ بصمة كل حركة، فأي
+   إضافة أو تعديل أو حذف بعدها في فترة المراجعة يبان تنبيه وما يضيعش. */
 function revFp(t){return [t.date,t.type,r2(t.amount),String(t.no||''),String(t.rcpt||''),String(t.note||''),String(t.pm||'')]}
 function revList(a){return (db.reviews||[]).filter(function(r){return r.aid===a.id})
  .sort(function(x,y){return x.ts-y.ts||(x.date<y.date?-1:1)})}
 function lastReview(a){var l=revList(a);return l.length?l[l.length-1]:null}
+var REV_KIND={timing:'توقيت',ours:'غلط عندنا',supplier:'غلط عند المورد'};
 function reviewState(a){
- var rev=lastReview(a),clean={},alerts=[];
- if(!rev)return{rev:null,clean:clean,alerts:alerts};
+ var rev=lastReview(a),clean={},pending={},alerts=[];
+ if(!rev)return{rev:null,clean:clean,pending:pending,alerts:alerts};
  var seen={};
  a.tx.forEach(function(t){
   if(t.date>today())return;
-  var fp=rev.tx&&rev.tx[t.id];
+  var fp=rev.tx&&rev.tx[t.id],pp=rev.pending&&rev.pending[t.id];
   if(fp){
    seen[t.id]=1;
    if(JSON.stringify(fp)===JSON.stringify(revFp(t)))clean[t.id]=1;
    else alerts.push({kind:'changed',t:t});
+  }else if(pp){
+   seen[t.id]=1;
+   if(JSON.stringify(pp)===JSON.stringify(revFp(t)))pending[t.id]=1;
+   else alerts.push({kind:'changed',t:t});
   }else if(t.date<=rev.date)alerts.push({kind:'added',t:t});
  });
- Object.keys(rev.tx||{}).forEach(function(id){
-  if(!seen[id]&&!a.tx.some(function(t){return t.id===id}))
-   alerts.push({kind:'missing',id:id,fp:rev.tx[id]});
- });
- return{rev:rev,clean:clean,alerts:alerts};
+ [rev.tx||{},rev.pending||{}].forEach(function(m){
+  Object.keys(m).forEach(function(id){
+   if(!seen[id]&&!a.tx.some(function(t){return t.id===id}))
+    alerts.push({kind:'missing',id:id,fp:m[id]});
+  })});
+ return{rev:rev,clean:clean,pending:pending,alerts:alerts};
 }
 function revAlertIds(rs){var o={};rs.alerts.forEach(function(x){if(x.t)o[x.t.id]=1});return o}
 function balanceAt(a,date){var run=0;sorted(a).forEach(function(t){if(t.date<=date)run=r2(run+sign(t))});return run}
 function revDaysAgo(date){var ms=pd(today())-pd(date);return Math.max(0,Math.round(ms/86400000))}
 function reviewStrip(a){
  if(isO(a))return '';
- var rs=reviewState(a),rev=rs.rev;
+ var rs=reviewState(a),rev=rs.rev,pendN=Object.keys(rs.pending).length;
  var info=rev?D(rev.date)+' · الرصيد وقتها '+fmt(rev.balance)+' · من <span class="num">'+revDaysAgo(rev.date)+'</span> يوم'
-   +(rev.diff?' · فرق '+fmt(rev.diff)+(rev.reason?' ('+esc(rev.reason)+')':''):'')
+   +(rev.diff?' · فرق '+fmt(rev.diff)+(rev.diffKind?' ('+REV_KIND[rev.diffKind]+')':'')+(rev.reason?' — '+esc(rev.reason):''):'')
+   +(pendN?' · <span class="num">'+pendN+'</span> حركة لسه ما ظهرتش عند المورد':'')
   :'لسه مفيش مراجعة مع المورد ده';
+ var mgr=(typeof isMgr==='function'&&isMgr());
  var h='<div class="np revStrip" id="revStrip"><div class="revInfo"><b>آخر مراجعة</b><small>'+info+'</small></div>'+
-  '<div class="revActs">'+(rev?'<button type="button" class="sec" id="revUndo">تراجع عن آخر مراجعة</button>':'')+
-  '<button type="button" class="sec revNew" id="revNew">مراجعة جديدة</button></div></div>';
+  (mgr?'<div class="revActs">'+(rev?'<button type="button" class="sec" id="revUndo">تراجع عن آخر مراجعة</button>':'')+
+  '<button type="button" class="sec revNew" id="revNew">مراجعة جديدة</button></div>':'')+'</div>';
  if(rs.alerts.length){
   var names=rs.alerts.slice(0,4).map(function(x){
    if(x.kind==='missing')return 'حركة اتحذفت أو اتنقلت بعد المراجعة ('+esc(x.fp[0]||'')+')';
@@ -473,59 +483,153 @@ function reviewStrip(a){
 function openReview(){
  if(guardMutate())return;
  var a=acc();if(!a||isO(a))return;
- if(!can('edit')){deny();return}
- var rs=reviewState(a),rev=rs.rev;
- var body='<p class="revIntro">راجع رصيد البرنامج مع كشف المورد. المراجعة بتغطي من بعد آخر مرجع لحد تاريخ الكشف، مهما كانت المدة يوم أو أسبوع أو شهر.</p>'+
+ if(!isMgr()){deny();return}
+ var rs=reviewState(a),rev=rs.rev,checked={};
+ var body='<p class="revIntro">علّم على كل حركة موجودة في كشف المورد. اللي ما يتعلمش هو الفرق، وهيفضل باين ويترحّل للمراجعة الجاية. المراجعة بتغطي من بعد آخر مرجع لحد تاريخ الكشف، مهما كانت المدة.</p>'+
   '<div class="revGrid">'+
   '<div class="f"><label>تاريخ كشف المورد<small class="wd">'+dayName(today())+'</small></label><input class="en dt" id="revDate" maxlength="10" value="'+today()+'"></div>'+
   '<div class="f"><label>رصيد البرنامج في التاريخ ده</label><input class="en" id="revProg" readonly tabindex="-1"></div>'+
   '<div class="f"><label>رصيد كشف المورد</label><input class="en" id="revSup" inputmode="decimal" placeholder="0.00"></div>'+
   '<div class="f"><label>الفرق</label><input class="en" id="revDiff" readonly tabindex="-1"></div></div>'+
+  '<div class="revTools"><div class="f revSearch"><label for="revSearch">بحث برقم الفاتورة</label><input id="revSearch" inputmode="numeric" placeholder="اكتب رقم الفاتورة"></div>'+
+  '<button type="button" class="sec" id="revAll">تعليم الكل</button>'+
+  '<button type="button" class="sec" id="revNone">إلغاء التعليم</button>'+
+  '<button type="button" class="sec" id="revAddBtn">إضافة حركة ناقصة</button></div>'+
+  '<div id="revAdd" class="revAdd" hidden>'+
+   '<div class="f"><label>النوع</label><select id="revAddType"><option value="inv">فاتورة</option><option value="pay">دفع</option><option value="ret">مرتجع</option></select></div>'+
+   '<div class="f"><label>التاريخ<small class="wd"></small></label><input class="en dt" id="revAddDate" maxlength="10"></div>'+
+   '<div class="f"><label id="revAddNoL">رقم الفاتورة</label><input id="revAddNo"></div>'+
+   '<div class="f"><label>المبلغ</label><input class="en" id="revAddAmt" inputmode="decimal" placeholder="0.00"></div>'+
+   '<div class="f revAddNote"><label>ملاحظة</label><input id="revAddNote"></div>'+
+   '<label class="revCheckLbl"><input type="checkbox" id="revAddInSup" checked> موجودة في كشف المورد</label>'+
+   '<button type="button" class="sec" id="revAddSave">إضافة الحركة</button></div>'+
   '<div id="revMoves" class="revMoves"></div>'+
-  '<label>سبب الفرق (لازم يتكتب لو فيه فرق)</label><input id="revReason" placeholder="اكتب سبب الفرق باختصار">'+
+  '<div class="revReasonGrid"><div class="f"><label for="revKind">سبب الفرق</label><select id="revKind"><option value="">اختار السبب</option>'+
+  '<option value="timing">توقيت</option><option value="ours">غلط عندنا</option><option value="supplier">غلط عند المورد</option></select></div>'+
+  '<div class="f"><label for="revReason">ملاحظة الفرق</label><input id="revReason" placeholder="اكتب ملاحظة الفرق باختصار"></div></div>'+
   '<div id="revErr" class="revErr"></div>';
+ function periodMoves(date){
+  return sorted(a).filter(function(t){return t.date<=date&&!rs.clean[t.id]});
+ }
  dlg('مراجعة جديدة — '+esc(a.name),body,[['إلغاء'],['اعتماد المراجعة','',function(){
    var date=parseDate(document.getElementById('revDate').value);
    var supRaw=document.getElementById('revSup').value.trim();
    var sup=r2(calcVal(supRaw)),reason=document.getElementById('revReason').value.trim();
+   var kind=document.getElementById('revKind').value;
    var err=document.getElementById('revErr');
    if(!okDate(date)||date>today()){err.textContent='اكتب تاريخ كشف صحيح، النهارده أو قبله';return false}
    if(rev&&date<rev.date){err.textContent='تاريخ الكشف قبل آخر مراجعة، راجعه';return false}
    if(!supRaw||isNaN(sup)){err.textContent='اكتب رصيد كشف المورد';document.getElementById('revSup').focus();return false}
+   var moves=periodMoves(date);
+   var unmatched=moves.filter(function(t){return !checked[t.id]});
    var bal=balanceAt(a,date),diff=r2(bal-sup);
-   if(diff!==0&&reason.length<3){err.textContent='فيه فرق '+fmt(diff)+'، اكتب سبب الفرق قبل الاعتماد';document.getElementById('revReason').focus();return false}
-   var tx={};a.tx.forEach(function(t){if(t.date<=date)tx[t.id]=revFp(t)});
+   if((diff!==0||unmatched.length)&&(!kind||reason.length<3)){
+    err.textContent='فيه فرق أو حركات ما اتعلمتش، اختار سبب الفرق واكتب ملاحظته قبل الاعتماد';
+    document.getElementById(kind?'revReason':'revKind').focus();return false}
+   var tx={},pending={};
+   a.tx.forEach(function(t){
+    if(t.date<=date&&rs.clean[t.id])tx[t.id]=revFp(t)});
+   moves.forEach(function(t){
+    if(checked[t.id])tx[t.id]=revFp(t);else pending[t.id]=revFp(t)});
    var rec={id:'rev-'+uid(),aid:a.id,date:date,balance:bal,supplierBalance:sup,diff:diff,
-    reason:diff?reason:'',ts:Date.now(),by:curU(),tx:tx};
+    diffKind:(diff||unmatched.length)?kind:'',reason:(diff||unmatched.length)?reason:'',
+    ts:Date.now(),by:curU(),tx:tx,pending:pending};
    (db.reviews=db.reviews||[]).push(rec);
-   lg('مراجعة مورد',a.name,date+' · رصيد '+bal+(diff?' · فرق '+diff+' · '+reason:''));
+   lg('مراجعة مورد',a.name,date+' · رصيد '+bal+' · متطابق '+(moves.length-unmatched.length)+'/'+moves.length+
+    (diff?' · فرق '+diff+' · '+REV_KIND[kind]+' · '+reason:''));
    audit('مراجعة مورد',a,null,rev?{date:rev.date,balance:rev.balance}:null,
-    {date:date,balance:bal,supplierBalance:sup,diff:diff},reason,false);
+    {date:date,balance:bal,supplierBalance:sup,diff:diff,diffKind:rec.diffKind,unmatched:unmatched.length},reason,false);
    pgAll=false;save();render();toast('اتعتمدت المراجعة وبقت آخر مرجع');
   }]],1);
  var upd=function(){
-  var date=parseDate(document.getElementById('revDate').value);
+  var dateEl=document.getElementById('revDate');if(!dateEl)return;
+  var date=parseDate(dateEl.value);
   var ok=okDate(date)&&date<=today();
   var bal=ok?balanceAt(a,date):0;
   document.getElementById('revProg').value=ok?bal.toFixed(2):'';
   var supRaw=document.getElementById('revSup').value.trim(),sup=r2(calcVal(supRaw));
   document.getElementById('revDiff').value=(ok&&supRaw&&!isNaN(sup))?r2(bal-sup).toFixed(2):'';
-  var moves=ok?sorted(a).filter(function(t){return t.date<=date&&!rs.clean[t.id]}):[];
-  var rows=moves.slice(-30).reverse().map(function(t){
-   return '<tr><td data-label="التاريخ">'+D(t.date)+'</td><td data-label="البيان">'+NAME[t.type]+(dispNo(t)?' '+esc(dispNo(t)):'')+'</td><td data-label="المبلغ">'+fmt(Math.abs(t.amount))+'</td></tr>'}).join('');
-  document.getElementById('revMoves').innerHTML='<b>الحركات من بعد آخر مراجعة لحد تاريخ الكشف: <span class="num">'+moves.length+'</span></b>'+
-   (rows?'<div class="tw mobileRowsWrap revTable"><table class="mobileRows"><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
-    :'<p class="revNone">مفيش حركات جديدة بعد آخر مراجعة لحد التاريخ ده.</p>');
+  var q=(document.getElementById('revSearch').value||'').trim();
+  var moves=ok?periodMoves(date):[];
+  var shown=q?moves.filter(function(t){return String(dispNo(t)||t.no||'').indexOf(q)>-1}):moves;
+  var unmatched=moves.filter(function(t){return !checked[t.id]});
+  var unSum=r2(unmatched.reduce(function(r,t){return r+sign(t)},0));
+  var rows=shown.slice().reverse().map(function(t){
+   var on=!!checked[t.id];
+   return '<div class="revRow'+(on?' on':' off')+'" data-revrow="'+t.id+'">'+
+    '<label class="revTick"><input type="checkbox" data-revcheck="'+t.id+'"'+(on?' checked':'')+'><span>موجودة في كشف المورد</span></label>'+
+    '<div class="revRowMain"><b class="c-'+t.type+'">'+NAME[t.type]+(dispNo(t)?' <span class="num">'+esc(dispNo(t))+'</span>':'')+'</b>'+
+    '<small>'+D(t.date)+(rs.pending[t.id]?' · لسه ما ظهرتش عند المورد':'')+(t.note?' · '+esc(t.note):'')+'</small></div>'+
+    '<label class="revAmt"><span>المبلغ</span><input class="en" inputmode="decimal" data-revamt="'+t.id+'" value="'+Math.abs(t.amount).toFixed(2)+'"></label></div>'}).join('');
+  document.getElementById('revMoves').innerHTML=
+   '<b>حركات الفترة من بعد آخر مراجعة لحد تاريخ الكشف: <span class="num">'+moves.length+'</span>'+
+   ' · متعلم <span class="num">'+(moves.length-unmatched.length)+'</span></b>'+
+   (rows?'<div class="revList">'+rows+'</div>'
+    :'<p class="revNone">'+(q?'مفيش حركة برقم الفاتورة ده في الفترة.':'مفيش حركات جديدة بعد آخر مراجعة لحد التاريخ ده.')+'</p>')+
+   (unmatched.length?'<div class="revUnmatched" role="status">اللي ما اتعلمش: <b class="num">'+unmatched.length+'</b> حركة بمبلغ <b>'+fmt(unSum)+'</b> — دي الفرق، وهتفضل باينة وتترحّل للمراجعة الجاية لحد ما تظهر عند المورد أو تتصلح.</div>'
+    :(moves.length?'<div class="revMatched" role="status">كل حركات الفترة متعلمة وموجودة في كشف المورد.</div>':''));
  };
- ['revDate','revSup'].forEach(function(id){
+ ['revDate','revSup','revSearch'].forEach(function(id){
   var e=document.getElementById(id);e.addEventListener('input',upd);e.addEventListener('change',upd)});
+ document.getElementById('revAll').onclick=function(){
+  var date=parseDate(document.getElementById('revDate').value);
+  if(okDate(date))periodMoves(date).forEach(function(t){checked[t.id]=1});upd()};
+ document.getElementById('revNone').onclick=function(){checked={};upd()};
+ document.getElementById('revMoves').addEventListener('change',function(e){
+  var c=e.target.closest&&e.target.closest('[data-revcheck]');
+  if(c){if(c.checked)checked[c.dataset.revcheck]=1;else delete checked[c.dataset.revcheck];upd();return}
+  var am=e.target.closest&&e.target.closest('[data-revamt]');
+  if(am){
+   var t=a.tx.find(function(x){return x.id===am.dataset.revamt});if(!t)return;
+   var v=r2(calcVal(am.value)),err=document.getElementById('revErr');
+   if(!(v>0)){err.textContent='اكتب مبلغًا أكبر من صفر';am.value=Math.abs(t.amount).toFixed(2);return}
+   if(v!==Math.abs(t.amount)){
+    var old=txSnap(t);t.amount=t.type==='open'?(t.amount<0?-v:v):v;t.up=Date.now();
+    lg('تعديل حركة من المراجعة',a.name,fmtTx(t));
+    audit('تعديل حركة من المراجعة',a,t,old,txSnap(t),'تصحيح مبلغ أثناء مطابقة كشف المورد',false);
+    save();err.textContent='';toast('اتعدل المبلغ')}
+   upd()}
+ });
+ var addBox=document.getElementById('revAdd');
+ document.getElementById('revAddBtn').onclick=function(){
+  addBox.hidden=!addBox.hidden;
+  if(!addBox.hidden){
+   var dEl=document.getElementById('revAddDate');
+   if(!dEl.value)dEl.value=parseDate(document.getElementById('revDate').value)||today();
+   wdUpd(dEl);document.getElementById('revAddNo').focus()}};
+ document.getElementById('revAddType').onchange=function(e){
+  document.getElementById('revAddNoL').textContent=e.target.value==='pay'?'رقم الإيصال (اختياري)':'رقم الفاتورة'};
+ document.getElementById('revAddSave').onclick=function(){
+  var err=document.getElementById('revErr');
+  var type=document.getElementById('revAddType').value;
+  var date=parseDate(document.getElementById('revAddDate').value);
+  var stmtDate=parseDate(document.getElementById('revDate').value);
+  var no=document.getElementById('revAddNo').value.trim();
+  var amt=r2(calcVal(document.getElementById('revAddAmt').value));
+  var note=document.getElementById('revAddNote').value.trim();
+  if(!okDate(date)||date>today()){err.textContent='اكتب تاريخ حركة صحيح، النهارده أو قبله';return}
+  if(okDate(stmtDate)&&date>stmtDate){err.textContent='تاريخ الحركة بعد تاريخ كشف المورد، راجعه';return}
+  if(!(amt>0)){err.textContent='اكتب مبلغًا أكبر من صفر';return}
+  if(type==='inv'&&!no){err.textContent='اكتب رقم الفاتورة';return}
+  if(type==='ret'){var rne=retNoErr(a,no,null);if(rne){err.textContent=rne;return}
+   if(!note){err.textContent='ملاحظة المرتجع إجبارية، اكتبها الأول';return}}
+  if(!guardTx(a,{type:type,date:date}))return;
+  var nt={id:uid(),ts:Date.now(),type:type,no:type==='pay'?'':no,date:date,amount:amt,note:note};
+  if(type==='pay'&&no)nt.rcpt=no;
+  a.tx.push(nt);
+  if(document.getElementById('revAddInSup').checked)checked[nt.id]=1;
+  lg('إضافة حركة من المراجعة',a.name,fmtTx(nt));
+  audit('إضافة '+NAME[type]+' من المراجعة',a,nt,null,txSnap(nt),'حركة ناقصة ظهرت في مطابقة كشف المورد',false);
+  save();err.textContent='';
+  document.getElementById('revAddNo').value='';document.getElementById('revAddAmt').value='';
+  document.getElementById('revAddNote').value='';addBox.hidden=true;upd();toast('اتضافت الحركة في المطابقة')};
  upd();
  var sup=document.getElementById('revSup');if(sup)sup.focus();
 }
 function undoReview(){
  if(guardMutate())return;
  var a=acc();if(!a)return;
- if(!can('edit')){deny();return}
+ if(!isMgr()){deny();return}
  var rev=lastReview(a);if(!rev)return;
  ask('التراجع عن آخر مراجعة بتاريخ '+rev.date+'؟ الحركات اللي اتراجعت هترجع تبان في الكشف.',function(){
   db.reviews=(db.reviews||[]).filter(function(r){return r.id!==rev.id});
@@ -547,7 +651,7 @@ function statement(a){
  var pageHide=(!pgAll&&vis.length>PGN)?vis.length-PGN:0;
  var hideN=revHidden+pageHide;
  var rowH=function(x,btn){var q=x.t,ck=q.type==='open'?(q.amount>=0?'inv':'pay'):q.type,av=Math.abs(q.amount);
-  return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td data-label="البيان">'+NAME[q.type]+pmTxt(q)+(alertIds[q.id]?' <span class="revBadge">بعد المراجعة</span>':'')+(q.note?' - '+esc(q.note):'')+'</td><td data-label="الرقم">'+cellNo(q)+'</td>'+
+  return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td data-label="البيان">'+NAME[q.type]+pmTxt(q)+(alertIds[q.id]?' <span class="revBadge">بعد المراجعة</span>':rs.pending[q.id]?' <span class="revBadge revPend">لسه ما ظهرتش عند المورد</span>':'')+(q.note?' - '+esc(q.note):'')+'</td><td data-label="الرقم">'+cellNo(q)+'</td>'+
   ['inv','ret','pay'].map(function(k){return '<td class="c-'+k+'" data-label="'+NAME[k]+'">'+(ck===k?fmt(av):'')+'</td>'}).join('')+
   '<td data-label="الرصيد"><b>'+fmt(x.run)+'</b></td><td class="np rowActions">'+(btn?'<span class="ract"><button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button></span>':'')+'</td></tr>'};
  if(!vis.length&&!from)h+='<tbody><tr><td colspan="8" class="empty">'+emp(hideRev?'لا توجد حركات بعد آخر مراجعة':'لا توجد حركات بعد',hideRev?'اللي اتراجع موجود في «عرض الأقدم» تحت':'سجّل أول فاتورة أو دفعة من كارت «إضافة حركة» اللي فوق')+'</td></tr>'+(hideRev?openRow:'')+'</tbody>';
@@ -576,7 +680,7 @@ function listOf(a,type){
  var hN=revHidden+pageHide;
  vis.forEach(function(q){sum+=Math.abs(q.amount)});
  var rowH=function(q,btn){var av=Math.abs(q.amount);
-  return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td>'+(hasNo?'<td data-label="'+noLbl+'">'+(q.type==='open'?'رصيد سابق':cellNo(q))+'</td>':'')+'<td data-label="ملاحظة">'+(alertIds[q.id]?'<span class="revBadge">بعد المراجعة</span> ':'')+esc(q.note)+'</td><td class="np rowActions">'+(btn?'<span class="ract"><button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button></span>':'')+'</td></tr>'};
+  return '<tr><td data-label="التاريخ">'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td>'+(hasNo?'<td data-label="'+noLbl+'">'+(q.type==='open'?'رصيد سابق':cellNo(q))+'</td>':'')+'<td data-label="ملاحظة">'+(alertIds[q.id]?'<span class="revBadge">بعد المراجعة</span> ':rs.pending[q.id]?'<span class="revBadge revPend">لسه ما ظهرتش عند المورد</span> ':'')+esc(q.note)+'</td><td class="np rowActions">'+(btn?'<span class="ract"><button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button></span>':'')+'</td></tr>'};
  if(!vis.length)h+='<tbody><tr><td colspan="'+(hasNo?5:4)+'" class="empty">'+emp(hideRev?'لا توجد حركات بعد آخر مراجعة':'لا توجد بيانات',hideRev?'اللي اتراجع موجود في «عرض الأقدم» تحت':'')+'</td></tr></tbody>';
  else{
   var scrRows=[],prn='',k;
@@ -3221,11 +3325,12 @@ var TOUR=[
  ['#qOpen','الإدخال السريع','حسب النوع المختار في كارت الإضافة: عدة فواتير أو عدة مرتجعات أو عدة دفعات مرة واحدة، وتقدر تلصقها من Excel.',tourAcc('st')],
  ['#aTabs','كشف الحساب والتقرير الشهري','تبويبين بس: كشف الحساب قائمة «عرض» فيه كل الحركات أو الفواتير فقط أو المرتجعات فقط أو الدفع فقط، والتقرير الشهري للشهر اللي انت فيه.',tourAcc('st')],
  ['#aTools','حفظ PDF والطباعة والتصدير','تبويب كشف الحساب هو المكان الوحيد لأدوات الورق كلها: «حفظ PDF» بيحفظ الكشف زي ما هو لو عندك صلاحية تصدير ومشاركة، وغير كده الزر بيبقى «طباعة». من السهم جنبه: طباعة، وExcel وCSV ونص واتساب للي معاه صلاحية التصدير، وكلها ماشية مع فلتر وفترة الكشف. التقرير الشهري وكل الصفحات التانية مفيهاش طباعة ولا تصدير ولا واتساب.',tourAcc('st')],
- ['#dRes','حركة يوم والتقارير','حركة يوم بتوريك حركات يوم الشغل: للموردين فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وموردين أخرى كل حركتها بتاريخ نفس اليوم، وتاريخ كل حركة باين جنب اسم الحساب. وفلتر النطاق بيوري الكل أو الموردين بس أو موردين أخرى بس. والتقارير مجمعة: إجمالي المديونية وتقرير فترة وتوقع الدفعات، و«تقفيل اليوم» صفحة قرار مختلفة: مديونية الموردين قبل اليوم وبعده وملخص كل حساب والناقص والتنبيهات والمزامنة، وبعد المراجعة تعتمد قفل اليوم.',tourDay],
+ ['#revStrip','مراجعة المورد حركة حركة','جوه حساب المورد في كشف الحساب شريط «آخر مراجعة» وزر «مراجعة جديدة» للمدير بس. المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك اكتب تاريخ الكشف ورصيده وعلّم على كل حركة موجودة فيه، وفيه تعليم الكل وبحث برقم الفاتورة وإضافة حركة ناقصة وتعديل مبلغ من نفس النافذة. اللي ما يتعلمش هو الفرق ويفضل باين ويترحّل للمراجعة الجاية، والمتعلم بس يروح في «عرض الأقدم». لو فيه فرق اختار سببه: توقيت أو غلط عندنا أو غلط عند المورد، واكتب ملاحظته. وتقدر تتراجع عن آخر مراجعة من نفس الشريط، والموظف يشوف آخر مراجعة بس.',tourAcc('st'),true],
+ ['#dRes','حركة يوم والتقارير','حركة يوم بتوريك حركات يوم الشغل: للموردين فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وموردين أخرى كل حركتها بتاريخ نفس اليوم، وتاريخ كل حركة في عمود لوحده باليوم والتاريخ على سطر واحد، وشريط اليوم والنطاق والنوع وأزرار اليوم السابق واليوم واليوم التالي متناسق فوق الجدول. وفلتر النطاق بيوري الكل أو الموردين بس أو موردين أخرى بس. والتقارير مجمعة: إجمالي المديونية وتقرير فترة وتوقع الدفعات، و«تقفيل اليوم» صفحة قرار مختلفة: مديونية الموردين قبل اليوم وبعده وملخص كل حساب والناقص والتنبيهات والمزامنة، وبعد المراجعة تعتمد قفل اليوم.',tourDay],
  ['#alBtn','الإشعارات','نوعين بس: لو لسه ما اتدخلتش فواتير أو مدفوعات يوم الشغل بعد وقت الفحص، ولو مديونية مورد عدّت حد تنبيه المديونية اللي حددته له في بياناته.',tourHome],
  ['#paletteGallery','ثيمات الألوان','من الإعدادات ← المظهر: 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي. الضغط على أي ثيم يطبّقه فورًا على البرنامج كله وصفحة البدء ويتحفظ.',tourSet('ap')],
- ['#setPanel','المزامنة والنسخ الاحتياطي','من الإعدادات ← المزامنة والنسخ: توصل حساب Google، وتشغّل المزامنة التلقائية، وتحفظ نسخة احتياطية. الاسترجاع وسلة المحذوفات وإقفال السنة في «منطقة الخطر» آخر تبويب ومقفولة بكلمة سر المدير. وحفظ نسخة ومزامنة دلوقتي بيظهروا كمان في تقفيل اليوم وفحص الصحة كإجراء سياقي وقت المراجعة، وإدارتهم الأصلية هنا.',tourSet('sy'),true],
- ['#empBtn','الموظفين والصلاحيات','من الإعدادات ← الحسابات والصلاحيات تضيف موظف بكلمة سر، وتحدد له 6 صلاحيات: تسجيل حركات، تعديل حركات، حذف حركات، إضافة/تعديل حسابات، حذف حسابات، وتصدير ومشاركة (Excel وCSV وواتساب وPDF). الرؤية للكل افتراضيًا. أغلب الأزرار غير المسموحة بتختفي، وأزرار «+ فاتورة/دفع/مرتجع» في صفحة الحساب بتفضل ظاهرة والضغط عليها بيرفض لو مفيش صلاحية تسجيل. والموظف ما يقدرش يفتح منطقة الخطر ولا تبويبات المدير.',tourSet('ac'),true],
+ ['#setPanel','المزامنة والنسخ الاحتياطي','من الإعدادات ← المزامنة والنسخ: توصل حساب Google، وتشغّل المزامنة التلقائية، وتحفظ نسخة احتياطية. الاسترجاع وسلة المحذوفات وإقفال السنة وتصفير كل البيانات في «منطقة الخطر» آخر تبويب ومقفولة بكلمة سر المدير، والتصفير بيمسح كل الحركات والسجلات والمراجعات ويفضل الموردين والإعدادات والمستخدمين. وحفظ نسخة ومزامنة دلوقتي بيظهروا كمان في تقفيل اليوم وفحص الصحة كإجراء سياقي وقت المراجعة، وإدارتهم الأصلية هنا.',tourSet('sy'),true],
+ ['#empBtn','الموظفين والصلاحيات','من الإعدادات ← الحسابات والصلاحيات تضيف موظف بكلمة سر، وتحدد له 6 صلاحيات: تسجيل حركات، تعديل حركات، حذف حركات، إضافة/تعديل حسابات، حذف حسابات، وتصدير ومشاركة (Excel وCSV وواتساب وPDF). الرؤية للكل افتراضيًا. أغلب الأزرار غير المسموحة بتختفي، وأزرار «+ فاتورة/دفع/مرتجع» في صفحة الحساب بتفضل ظاهرة والضغط عليها بيرفض لو مفيش صلاحية تسجيل. والموظف ما يقدرش يفتح منطقة الخطر ولا تبويبات المدير، واعتماد مراجعة المورد والتراجع عنها للمدير بس وهو يشوف آخر مراجعة بس.',tourSet('ac'),true],
  ['#chgAuth','الأمان وكلمة السر','من الإعدادات ← الحسابات والصلاحيات: تغيّر كلمة سر المدير واسمه، ومن كارت «الأمان» في نفس التبويب تحدد القفل التلقائي بعد عدم الاستخدام ومدة دخول المدير المؤقت للموظف.',tourSet('ac'),true]
 ];
 function showHelp(){dlg('المساعدة','<div class="hlist"><button class="sec" data-h="t">شرح البرنامج</button><button class="sec" data-h="g">دليل الاستخدام</button><button class="sec" data-h="k">اختصارات الكيبورد</button><button class="sec" data-h="n">إيه الجديد (الإصدار '+APPV+')</button><button class="sec" data-h="a">عن البرنامج</button></div>',[['إغلاق']]);
@@ -3271,6 +3376,12 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.1.1',date:'28 ديسمبر 2026',summary:'مطابقة مراجعة المورد حركة حركة: تعليم على اللي في كشف المورد، واللي ما يتعلمش هو الفرق ويترحّل للمراجعة الجاية.',
+  major:[
+  'نافذة مراجعة المورد بقت مطابقة حركة حركة: كل حركة في الفترة جنبها علامة «موجودة في كشف المورد»، مع تعليم الكل وبحث برقم الفاتورة. المتعلم بس يروح في «عرض الأقدم»، واللي ما يتعلمش يظهر بمبلغه ويفضل باين ويترحّل للمراجعة الجاية لحد ما يظهر عند المورد أو يتصلح.',
+  'من نافذة المراجعة نفسها تقدر تضيف حركة ناقصة فاتورة أو دفع أو مرتجع بتاريخ الفترة، والحركة اللي في كشف المورد ومش عندك تتضاف وتبقى متعلمة، وتقدر تعدّل مبلغ حركة من القائمة قبل الاعتماد.',
+  'تاريخ كشف المورد قابل للتعديل والمراجعة تتسجل بتاريخ الكشف نفسه. سبب الفرق بقى اختيارات: توقيت أو غلط عندنا أو غلط عند المورد مع ملاحظة، وفرق التوقيت يفضل ظاهر في المراجعة الجاية. اعتماد المراجعة والتراجع عنها للمدير بس، والموظف يشوف آخر مراجعة بس.'],
+  minor:[]},
  {v:'2.1.0',date:'28 ديسمبر 2026',summary:'تحديث كبير: يوم الشغل بقى يدوي من تقفيل لتقفيل والتقفيل إجباري بعد آخر وقت، ومراجعة مع الموردين من غير معاد ثابت، وتصفير كل البيانات من منطقة الخطر، وحركة يوم أوضح.',
   major:[
   'يوم الشغل بقى يدوي: بيبدأ من لحظة ما تقفّل اليوم اللي قبله ويفضل مفتوح لحد ما تقفّله بنفسك، مش بوقت ثابت. لو عدى آخر وقت لتقفيل اليوم (4 الفجر عندك، ويتغير من الإعدادات) واليوم لسه مفتوح، البرنامج بيمنع أي إضافة أو تعديل أو حذف لحد ما تقفّل اليوم، والمشاهدة والبحث والطباعة والتصدير شغالين عادي.',
@@ -3451,8 +3562,9 @@ function guideHtml(){var _wc=workCfg(),_ds=clock12(_wc.dayStart),_dc=clock12(_wc
  ['البداية','من الرئيسية اضغط «+ مورد جديد»، واكتب اسم المورد. لو عليك له فلوس من قبل، اكتبها كرصيد سابق واختار «عليّا له». حسابات تحت التصريف والمستلزمات ضيفها من «موردين أخرى».'],
  ['تسجيل فاتورة أو دفع','أسرع طريقة: زرار «+ فاتورة» أو «+ دفع» من الرئيسية يمين فوق الكروت، وعلى الموبايل زرار + اللي تحت. تختار المورد وتكتب التاريخ ورقم الفاتورة قبل المبلغ (للفاتورة والمرتجع؛ الدفع بلا خانة رقم إلا لو فعّلت «رقم الإيصال في الدفع» للحساب من بياناته، فتظهر خانة رقم إيصال اختيارية عند الدفع له بس، ورقم المرتجع هو رقم فاتورة البيع المرتبطة بيه ولازم يكون فاتورة موجودة عند المورد ده، وملاحظة المرتجع إجبارية وبعدها تأكيد قبل ما يتم)، أو افتح حساب المورد أو موردين أخرى وسجّل من كارت «إضافة حركة» المفتوح جاهز على طول؛ أزرار فاتورة ودفع ومرتجع تبدّل النوع، وبعد الحفظ الكارت يفضل مفتوح على نفس النوع للإدخال اللي بعده. التاريخ بيفتح جاهز: للموردين الفاتورة والمرتجع على امبارح (والشركة اللي مفعّل لها «فواتيرها بتاريخ اليوم» من بيانات الحساب فواتيرها على النهاردة) والدفع على النهاردة، وموردين أخرى الفاتورة والمرتجع والدفع كلهم على النهاردة. ولو بتعدّل حركة موجودة، أزرار فاتورة ودفع ومرتجع تغيّر نوعها نفسه والتاريخ يتظبط تلقائيًا على النوع الجديد وتقدر تعدّله يدويًا بعدها؛ الرصيد السابق نوعه ثابت. في خانة التاريخ تقدر تكتب 24 بس ليوم 24 من الشهر ده، وفي خانة المبلغ تقدر تكتب عملية زي 1200+350.'],
  ['كروت الرئيسية','الرئيسية مالية الصفحة: إجمالي المديونية للموردين والمتأخرات جنبه، وموردين أخرى كارت عريض تحتهم، وفواتير ودفعات ومرتجعات اليوم. الضغط على إجمالي المديونية يفتح صفحة الموردين، وموردين أخرى تفتح صفحتها، وباقي الكروت تفتح مربع تفاصيل فوق الصفحة بزر إغلاق تحت. كروت اليوم للموردين بس وبمنطق يوم الشغل: فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله، وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم. موردين أخرى مش داخلة في كروت اليوم، وحركتها في حركة يوم بتاريخ نفس اليوم. وتحت الكروت ترتيب أكبر المديونات (كل الموردين مرتبين) وأحدث الحركات على طول.'],
- ['الإدخال السريع','جوه حساب المورد أو موردين أخرى، الإدخال السريع حسب النوع المختار في كارت الإضافة: عدة فواتير أو عدة مرتجعات أو عدة دفعات مرة واحدة، بتاريخ النوع الافتراضي، وطريقة دفع لكل سطر في الدفعات، أو تلصقها من Excel. الفواتير بس لها خانة رقم؛ المرتجعات ملاحظتها إجبارية في كل سطر وقبل الحفظ بيطلع تأكيد واحد بكل السطور.'],
- ['مراجعة المورد','جوه حساب المورد في تبويب كشف الحساب، فوق الجدول، شريط «آخر مراجعة» وزر «مراجعة جديدة». المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك، يومي أو أسبوعي أو شهري، اكتب تاريخ الكشف ورصيد المورد وقارنه برصيد البرنامج. لو مظبوط اعتمدها فتبقى آخر مرجع، واللي اتراجع يروح في «عرض الأقدم» واللي يبان بس الحركات اللي بعده. لو فيه فرق لازم تكتب سببه قبل الاعتماد. أي حركة قبل آخر مراجعة تتضاف أو تتعدل أو تتمسح بعدها يظهر لها تنبيه «بعد المراجعة» وما تضيعش في الأقدم، وتقدر تتراجع عن آخر مراجعة من نفس الشريط. الطباعة وPDF والتصدير وواتساب ماشيين مع فلتر وفترة الكشف زي ما هما.'],
+ ['حركة يوم','من «حركة يوم» تشوف حركات يوم الشغل اللي تختاره، وبأزرار اليوم السابق واليوم واليوم التالي تتنقل بين الأيام. فوق الجدول اليوم والنطاق (الكل أو الموردين أو موردين أخرى) ونوع الحركة، وتاريخ كل حركة في عمود لوحده باليوم والتاريخ على سطر واحد. للموردين فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وموردين أخرى كل حركتها بتاريخ نفس اليوم.'],
+ ['الإدخال السريع','جوه حساب المورد أو موردين أخرى، الإدخال السريع حسب النوع المختار في كارت الإضافة: عدة فواتير أو عدة مرتجعات أو عدة دفعات مرة واحدة، بتاريخ النوع الافتراضي، وطريقة دفع لكل سطر في الدفعات، أو تلصقها من Excel. الفواتير والمرتجعات لها خانة رقم الفاتورة قبل المبلغ، ورقم مرتجع لازم يطابق فاتورة عند نفس المورد وملاحظته إجبارية في كل سطر وقبل الحفظ بيطلع تأكيد واحد بكل السطور. الدفع بلا رقم إلا لو فعّلت رقم الإيصال للحساب.'],
+ ['مراجعة المورد','جوه حساب المورد في تبويب كشف الحساب، فوق الجدول، شريط «آخر مراجعة» وزر «مراجعة جديدة». المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك، يومي أو أسبوعي أو شهري، اكتب تاريخ الكشف ورصيد المورد وعلّم على كل حركة موجودة في كشفه، وفيه تعليم الكل وبحث برقم الفاتورة وإضافة حركة ناقصة وتعديل مبلغ من نفس النافذة. اللي ما يتعلمش هو الفرق ويفضل باين ويترحّل للمراجعة الجاية، والمتعلم بس يروح في «عرض الأقدم». لو فيه فرق اختار سببه (توقيت أو غلط عندنا أو غلط عند المورد) واكتب ملاحظته قبل الاعتماد. الاعتماد والتراجع للمدير بس والموظف يشوف آخر مراجعة بس. أي حركة قبل آخر مراجعة تتضاف أو تتعدل أو تتمسح بعدها يظهر لها تنبيه «بعد المراجعة» وما تضيعش في الأقدم، وتقدر تتراجع عن آخر مراجعة من نفس الشريط. الطباعة وPDF والتصدير وواتساب ماشيين مع فلتر وفترة الكشف زي ما هما.'],
  ['فلتر كشف الحساب','جوه حساب المورد تبويبين بس: كشف الحساب والتقرير الشهري. قائمة «عرض» في كشف الحساب فيها كل الحركات أو الفواتير فقط أو المرتجعات فقط أو الدفع فقط. الاختيار ماشي مع فترة «من تاريخ / إلى تاريخ»، والإجمالي والطباعة وPDF وواتساب والتصدير وتصدير Excel/CSV بيطلعوا بنفس الاختيار.'],
  ['المتأخرات ومدة السداد','مدة السداد بتتحدد لكل مورد من «بيانات الحساب» ← مدة السداد، بالأيام أو بالأسابيع. بالأيام: ميعاد دفع كل فاتورة هو تاريخها + عدد الأيام. بالأسابيع: فواتير كل أسبوع (من الجمعة للخميس) ميعاد دفعها بعد عدد الأسابيع. اللي عدّى ميعاده ولسه ما اتدفعش بيظهر في المتأخرات باللون الأحمر.'],
  ['الرصيد الحالي'+hintH(TIP_B),'لو الرصيد بالسالب، يبقى ليك فلوس عند الحساب بدل ما يكون عليك.'],
@@ -3473,8 +3585,8 @@ function guideHtml(){var _wc=workCfg(),_ds=clock12(_wc.dayStart),_dc=clock12(_wc
  ['السجل المرجعي وفحص الصحة','من الإعدادات ← البيانات: «السجل المرجعي» سجل واحد للمدير، التدقيق فيه هو المرجع (مين عمل إيه ومتى وقبل وبعد وسبب الحساس) وتاريخ سجل التعديلات القديم باين جواه موسوم، فمش محتاج تدور في سجلين. وفحص صحة البيانات بيوريك أي مشكلة روابط أو تكرار أو أرقام أو تواريخ أو تقفيل أو مزامنة، وكل تنبيه تحته تفاصيل الحساب والحركة أو العملية والوقت وزر «حل المشكلة» أو الخطوة المطلوبة من مكانه، من غير إصلاح أو حذف تلقائي ومن غير ما يكون مجرد تنبيه. والرقم للفاتورة والمرتجع المرتبط بيها: الدفع بلا خانة رقم فلا تنبيه تكرار ولا غياب رقم عليه، والمرتجع رقمه رقم فاتورته فمرتجعات كتير بنفس الرقم طبيعية من غير تنبيه تكرار، وتنبيه الرقم المكرر شغال على فاتورتين بنفس الرقم. وتقفيل اليوم العادي مش عملية حساسة ومش محتاج سبب، والعمليات القديمة اللي من غير سبب بتتجمع في تنبيه واحد للمراجعة بدل تنبيه لكل عملية؛ إعادة فتح يوم مقفول لسه محتاجة سبب مكتوب.'],
  ['التحديثات','من الإعدادات ← حول البرنامج تقدر تفحص التحديثات. التحديث يدوي دايمًا وبعد نسخة احتياطية، ومفيش تحديث صامت.'],
  ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وبتتزامن على Google Drive بتاعك في مجلد «دفتر الصيدلية — مزامنة» بسجل عمليات لكل جهاز وملف بيانات مرآة ونسخ احتياطية — مفيش سيرفر تاني للبرنامج. وعلى نسخة الكمبيوتر فيه نسخ احتياطية على الجهاز نفسه في مجلد PharmacyBackups جوه Documents. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع. سياسة الخصوصية كاملة من رابط «سياسة الخصوصية» تحت الدليل ده. على الموبايل، لو المزامنة مفعلة ومتصلة بحساب Google ودخوله انتهى، البرنامج بيحاول يجدد الدخول وقت صفحة البدء من غير ما يعطّل الفتح؛ ولو Google منع النافذة من غير لمسة، بيحاول مرة واحدة مع ضغطة «دخول» أو أول لمسة لو تسجيل الدخول محفوظ.'],
- ['إقفال السنة','في أول السنة، من الإعدادات ← منطقة الخطر ← إقفال سنة (بكلمة سر المدير). البرنامج بيرحّل رصيد كل حساب، وبينقل حركات السنة القديمة للأرشيف، وتقدر تشوفها في أي وقت من «أرشيف السنين» في تبويب البيانات.'],
- ['تصفير كل البيانات','من الإعدادات ← منطقة الخطر ← تصفير كل البيانات (للمدير بس، وبيطلب كتابة كلمة «تصفير» وكلمة سر المدير). الموردين وموردين أخرى بإعداداتهم وإعدادات البرنامج والمستخدمين يفضلوا، وكل الحركات والأرصدة وسلة المحذوفات والأرشيف وتقفيلات الأيام والسجلات تتمسح بلا استثناء وتبدأ تضيف من جديد. الجهاز التاني لما يزامن بيتصفّر هو كمان ومش بيرجّع حاجة من القديم. دي خطوة نهائية مفيهاش تراجع.']];
+ ['إقفال السنة','إقفال السنة يدوي من الإعدادات ← منطقة الخطر ← إقفال سنة (للمدير وبكلمة سره وكتابة «إقفال»)، وبيقفل السنة اللي قبل سنة يوم الشغل الحالي بس، فإقفال سنة يبقى متاح بعد ما تقفّل آخر يوم فيها ويبدأ يوم شغل في السنة الجديدة. البرنامج بياخد نسخة احتياطية إجبارية الأول، وبعدين يرحّل صافي رصيد كل حساب كرصيد سابق وينقل حركات السنة القديمة للأرشيف من غير ما الرصيد يتغير، وتقدر تشوفها في أي وقت من «أرشيف السنين» في تبويب البيانات. الإقفال مرة واحدة لكل سنة ومش بيتكرر، وده غير تصفير كل البيانات اللي بيمسح كل حاجة ويبدأ من صفر.'],
+ ['تصفير كل البيانات','من الإعدادات ← منطقة الخطر ← تصفير كل البيانات (للمدير بس، وبيطلب كتابة كلمة «تصفير» وكلمة سر المدير). الموردين وموردين أخرى بإعداداتهم وإعدادات البرنامج والمستخدمين يفضلوا، وكل الحركات والأرصدة وسلة المحذوفات والأرشيف وتقفيلات الأيام والسجلات ومراجعات الموردين تتمسح بلا استثناء وتبدأ تضيف من جديد. الجهاز التاني لما يزامن بيتصفّر هو كمان ومش بيرجّع حاجة من القديم. دي خطوة نهائية مفيهاش تراجع.']];
  return '<div class="page guide"><div class="card"><div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">دليل استخدام البرنامج</h1></div>'+G.map(function(g,i){return '<section><h2><span class="num">'+(i+1)+'</span>. '+g[0]+'</h2><p>'+g[1]+'</p></section>'}).join('')+'<p class="np" style="margin-top:16px"><a href="?privacy=1" target="_blank" rel="noopener">سياسة الخصوصية</a></p></div>'}
 
 var prF='',prT='',prK='pay';

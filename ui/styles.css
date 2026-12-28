@@ -4315,11 +4315,57 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
 .revTable{max-height:38vh;overflow:auto}
 .revNone{color:var(--mute);line-height:1.8;margin:0}
 .revErr{color:var(--red);font-size:13px;min-height:20px;margin-top:6px}
+.revPend{background:var(--gl);color:var(--g);border-color:color-mix(in srgb,var(--g) 45%,var(--line))}
+.revTools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:0 0 12px}
+.revTools .f{margin:0;min-width:0}
+.revTools .revSearch{flex:1 1 180px}
+.revTools button{min-height:44px;white-space:nowrap}
+.revAdd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;
+ background:var(--gl);border:1px solid color-mix(in srgb,var(--g) 28%,var(--line));
+ border-radius:14px;padding:12px;margin:0 0 12px}
+.revAdd[hidden]{display:none}
+.revAdd .f{margin:0;min-width:0}
+.revAdd input,.revAdd select{width:100%;min-width:0}
+.revAddNote{grid-column:span 2}
+.revCheckLbl{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;cursor:pointer}
+.revCheckLbl input{width:22px;height:22px;flex:0 0 auto;accent-color:var(--g)}
+.revAdd>button{min-height:44px}
+.dbox{display:flex;flex-direction:column}.dbody{min-height:0;flex:1 1 auto}.dbtn{flex:0 0 auto}
+.revList{display:flex;flex-direction:column;gap:8px;max-height:34vh;overflow:auto;padding-inline-end:2px}
+.revRow{display:grid;grid-template-columns:minmax(150px,auto) minmax(0,1fr) 150px;gap:12px;align-items:center;
+ border:1px solid var(--line);border-radius:14px;padding:8px 12px;background:var(--card,var(--bg))}
+.revRow.on{border-color:color-mix(in srgb,var(--g) 45%,var(--line));background:var(--gl)}
+.revRow.off{border-color:color-mix(in srgb,var(--am) 45%,var(--line));background:var(--al)}
+.revTick{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:700;cursor:pointer;font-size:13.5px}
+.revTick input{width:24px;height:24px;flex:0 0 auto;accent-color:var(--g)}
+.revRowMain{min-width:0;display:flex;flex-direction:column;gap:2px}
+.revRowMain b{overflow-wrap:anywhere}
+.revRowMain small{color:var(--mute);line-height:1.6;overflow-wrap:anywhere}
+.revAmt{display:flex;flex-direction:column;gap:4px;margin:0;min-width:0}
+.revAmt span{font-size:12.5px;color:var(--mute);font-weight:700}
+.revAmt input{width:100%;min-width:0;min-height:44px}
+.revUnmatched,.revMatched{border-radius:14px;padding:10px 14px;margin-top:10px;line-height:1.8;font-size:13.5px}
+.revUnmatched{background:var(--al);color:var(--am);border:1px solid color-mix(in srgb,var(--am) 40%,var(--line))}
+.revMatched{background:var(--gl);color:var(--g);border:1px solid color-mix(in srgb,var(--g) 35%,var(--line))}
+.revReasonGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+.revReasonGrid .f{margin:0;min-width:0}
+.revReasonGrid input,.revReasonGrid select{width:100%;min-width:0}
 @media (max-width:700px){
  .revStrip{align-items:stretch}
  .revActs{width:100%}
  .revActs button{flex:1;min-width:0;white-space:normal}
  .revGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .revTools .revSearch{flex:1 1 100%}
+ .revTools button{flex:1;min-width:0;white-space:normal;padding-inline:6px}
+ .revAdd{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .revAddNote{grid-column:1/-1}
+ .revRow{grid-template-columns:minmax(0,1fr) 128px;gap:8px;padding:8px 10px}
+ .revTick{grid-column:1/-1;min-height:36px}
+ .revReasonGrid{grid-template-columns:minmax(0,1fr)}
+ .revList{max-height:30vh}
+ .revTools{align-items:stretch}
+ .revIntro{font-size:13.5px;line-height:1.7}
+ .revTools button{font-size:13px;padding-inline:4px}
 }
 
 /* كروت ملخص الحساب على قد محتواها: زر تفاصيل المتأخرات كان
