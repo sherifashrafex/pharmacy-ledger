@@ -340,6 +340,28 @@ function osLabel() {
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), os: osLabel() }));
 ipcMain.handle('app:version', () => app.getVersion());
 ipcMain.handle('backup:info', () => ({ dir: getDir() }));
+// تصفير كل البيانات: كل نسخ فولدر النسخ ونسخ ملف البيانات الجانبية
+// (.bak/.tmp/.corrupt) تتمسح، فمفيش أثر محلي يرجّع البيانات الممسوحة.
+ipcMain.handle('backup:purge', () => {
+  let n = 0;
+  try {
+    const dir = getDir();
+    fs.readdirSync(dir).forEach(f => {
+      if (BKRE.test(f) || /^ledger-backup-.*\.json\.tmp$/.test(f)) {
+        try { fs.unlinkSync(path.join(dir, f)); n++; } catch (x) {}
+      }
+    });
+  } catch (x) {}
+  try {
+    const p = dbPath(), dir2 = path.dirname(p);
+    fs.readdirSync(dir2).forEach(f => {
+      if (/^ledger-data\.json(\.bak|\.tmp|\.corrupt-.*)$/.test(f)) {
+        try { fs.unlinkSync(path.join(dir2, f)); n++; } catch (x) {}
+      }
+    });
+  } catch (x) {}
+  return { ok: true, purged: n };
+});
 ipcMain.handle('backup:choose', async () => {
   const r = await withResolutionSuppressed(() => dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }));
   if (r.canceled || !r.filePaths.length) return null;

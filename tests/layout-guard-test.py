@@ -109,7 +109,7 @@ SEED = r"""<script>
  if(cfg.login)localStorage.removeItem('ledger-session-v1');
  else localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
  localStorage.setItem('ledger-tour-v1','1');
- localStorage.setItem('ledger-seen-ver','2.0.14');
+ localStorage.setItem('ledger-seen-ver','2.1.0');
  localStorage.setItem('ledger-lastuser-v1','test');
  localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:cfg.zoom||100}));
  localStorage.setItem('ledger-mode-v1',cfg.mode||'f');
@@ -505,7 +505,7 @@ TEST = r"""<script>
     out.stmtIssues.push({why:'tools-not-one-bar',el:label(bar),border:bw});
    $$(':scope .f',bar).filter(vis).forEach(function(f){
     var fr=f.getBoundingClientRect();
-    if(innerWidth>1100&&fr.width>285)
+    if(innerWidth>1100&&fr.width>285&&!f.classList.contains('dayNav'))
      out.stmtIssues.push({why:'tool-field-too-wide',el:label(f),w:Math.round(fr.width)});
     var lab=f.querySelector('label'),ctl=f.querySelector('input,select,textarea');
     if(lab&&ctl&&vis(lab)&&vis(ctl)){

@@ -108,6 +108,34 @@
   }
   /* إشعار نقص الإدخال: من وقت الفحص (افتراضي 00:00) لحد تبديل يوم الشغل.
      بيتحسب بموضع الساعة جوه يوم الشغل، فقبل الفحص وبعد التبديل مفيش إشعار. */
+  /* يوم الشغل اليدوي: يفضل مفتوحًا لحد تقفيله، وآخر وقت للتقفيل هو
+     ساعة الإعداد في اليوم التقويمي اللي بعد يوم الشغل. */
+  function closeDeadline(workday, clock) {
+    if (!okDate(workday)) return 0;
+    var d = pd(addDays(workday, 1)), m = clockMinutes(validClock(clock, '04:00'));
+    d.setHours(Math.floor(m / 60), m % 60, 0, 0);
+    return d.getTime();
+  }
+  function forcedCloseDue(now, workday, clock, override) {
+    now = now || new Date();
+    var dl = closeDeadline(workday, clock);
+    if (override && +override > dl) dl = +override;
+    return dl > 0 && now.getTime() >= dl;
+  }
+  /* إشعار نقص الإدخال ليوم شغل يدوي: من وقت الفحص لحد آخر وقت للتقفيل.
+     وقت فحص قبل ساعة التقفيل (زي 00:00 وآخر وقت 04:00) يبقى فجر اليوم
+     اللي بعد يوم الشغل، وغير كده في يوم الشغل نفسه. */
+  function entryAlertDueManual(now, workday, clock, check) {
+    now = now || new Date();
+    if (!okDate(workday)) return false;
+    var dl = closeDeadline(workday, clock);
+    if (now.getTime() >= dl) return false;
+    var cm = clockMinutes(validClock(check, '00:00'));
+    var dm = clockMinutes(validClock(clock, '04:00'));
+    var d = pd(cm < dm ? addDays(workday, 1) : workday);
+    d.setHours(Math.floor(cm / 60), cm % 60, 0, 0);
+    return now.getTime() >= d.getTime();
+  }
   function entryAlertDue(now, dayStart, dayEntryCheck) {
     now = now || new Date();
     var cur = now.getHours() * 60 + now.getMinutes();
@@ -129,7 +157,8 @@
   var api = { dig: dig, ymd: ymd, pd: pd, okDate: okDate, addDays: addDays, parseEntryDate: parseEntryDate,
     entryDate: entryDate, pastDate: pastDate, posted: postedTx, workdayTxDate: workdayTxDate, dayTransactions: dayTransactions,
     dashToday: dashToday, weekStart: weekStart, validClock: validClock,
-    clockMinutes: clockMinutes, workday: workday, entryAlertDue: entryAlertDue };
+    clockMinutes: clockMinutes, workday: workday, entryAlertDue: entryAlertDue,
+    closeDeadline: closeDeadline, forcedCloseDue: forcedCloseDue, entryAlertDueManual: entryAlertDueManual };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.PharmacyDates = api;
 })(typeof window !== 'undefined' ? window : globalThis);

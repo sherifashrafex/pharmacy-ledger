@@ -84,6 +84,48 @@ window.PharmacyOps = (function () {
     }
     doc[f] = v;
   }
+  /* تصفير البيانات (منطقة الخطر): علامة حقبة epoch في البيانات نفسها،
+     وعملية reset واحدة في المزامنة. اللي يفضل: الحسابات بإعداداتها (موردين
+     وموردين أخرى) وإعدادات البرنامج والمستخدمين والاسم واللوجو وفترة السماح.
+     اللي يتمسح بلا استثناء: كل الحركات والأرصدة السابقة وسلة المحذوفات
+     والأرشيف وتقفيلات الأيام وسجل التدقيق وسجل التعديلات وعلامات الحذف
+     وقرارات التعارض القديمة وتنبيهات مؤجلة. */
+  function epochOf(doc) {
+    var e = doc && doc.epoch;
+    return (isPlain(e) && typeof e.id === 'string' && e.id) ? e : null;
+  }
+  function wipeDoc(doc, epoch) {
+    var out = clone(doc) || {};
+    out.accounts = list(out.accounts).map(function (a) {
+      var c = clone(a) || {}; c.tx = []; return c;
+    });
+    out.trash = []; out.log = []; out.audit = []; out.dayCloses = [];
+    out.archive = []; out.del = []; out.snooze = {}; out.picks = {}; out.reviews = []; delete out.workday;
+    if (epoch) out.epoch = clone(epoch);
+    return out;
+  }
+  /* عملية بيانات من قبل التصفير: ما شافتش عملية reset في متجهها السببي.
+     عمليات الحسابات والإعدادات والمستخدمين مش بيانات ممسوحة فتعدي. */
+  function preResetDataOp(o, resets) {
+    if (!resets || !resets.length) return false;
+    if (o.op === 'reset') return false;
+    /* شافت تصفيرًا وتصفير تاني متزامن معاه ما شافهاش: شغلها بعد التصفير
+       الأول مشروع. أما تصفير لاحق شاف الأول فهو حقبة أحدث، واللي ما شافهوش
+       من قبلها ويتمسح. واللي ما شافش أي تصفير من قبل الكل. */
+    var saw = resets.filter(function (r) {
+      return ((o.v || {})[r.d] || 0) >= r.s || (o.d === r.d && o.s > r.s);
+    });
+    var blocked = resets.some(function (r) {
+      if (saw.indexOf(r) >= 0) return false;
+      return saw.every(function (s2) { return ((r.v || {})[s2.d] || 0) >= s2.s; });
+    });
+    if (!blocked) return false;
+    if (o.op === 'resolve' || o.op === 'conflict') return true; // قرار قديم ممكن يبعث حركة
+    if (o.op === 'delmark') return true;
+    return o.e === 'tx' || o.e === 'trash' || o.e === 'archive' ||
+      o.e === 'close' || o.e === 'audit' || o.e === 'review';
+  }
+
   function findAcc(doc, id) {
     var list = (doc && doc.accounts) || [];
     for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
@@ -209,7 +251,7 @@ window.PharmacyOps = (function () {
       Object.keys(na2).forEach(function (k) { if (!pa2[k]) ops.push({ op: 'add', e: 'audit', r: k, p: clone(na2[k]) }); });
     })();
 
-    ['grace', 'pname', 'logo', 'snooze', 'users'].forEach(function (f) {
+    ['grace', 'pname', 'logo', 'snooze', 'users', 'epoch', 'workday'].forEach(function (f) {
       if (same(prev[f], next[f])) return;
       ops.push({ op: 'set', e: 'doc', f: f, o: clone(prev[f]), n: clone(next[f]) });
     });
@@ -251,6 +293,35 @@ window.PharmacyOps = (function () {
       });
     })();
 
+    /* مراجعات الموردين بعناصر مستقلة بالمعرّف: مراجعة جهاز وتراجع جهاز
+       تاني يندمجوا بالاتحاد والحذف، وتصفير البيانات يمسحها كلها. */
+    (function () {
+      var p1 = {}, n1 = {};
+      list(prev.reviews).forEach(function (x) { if (x && x.id) p1[x.id] = x; });
+      list(next.reviews).forEach(function (x) { if (x && x.id) n1[x.id] = x; });
+      Object.keys(n1).forEach(function (k) {
+        if (!p1[k] || !same(p1[k], n1[k])) ops.push({ op: 'add', e: 'review', r: k, p: clone(n1[k]) });
+      });
+      Object.keys(p1).forEach(function (k) {
+        if (!n1[k]) ops.push({ op: 'del', e: 'review', r: k, p: clone(p1[k]) });
+      });
+    })();
+
+    /* حقبة جديدة: عملية reset واحدة بدل مئات عمليات الحذف، وهي حاجز سببي
+       يمنع أي عملية بيانات قديمة من جهاز لسه ما شافش التصفير إنها ترجّع
+       الممسوح. تعديلات الحسابات والإعدادات والمستخدمين اللي كانت لسه ما
+       اتزامنتش تعدي معاها (دي حاجات فضلت)، وحركات حساب جديد اتضاف قبل
+       التصفير ما تعديش. */
+    var pe = epochOf(prev), ne = epochOf(next);
+    if (ne && (!pe || pe.id !== ne.id)) {
+      var kept = ops.filter(function (o) {
+        if (o.e === 'acc') { if (o.op === 'add' && o.p) o.p.tx = []; return true; }
+        if (o.e === 'doc' && o.f !== 'snooze' && o.f !== 'epoch') return true;
+        return false;
+      });
+      return [{ op: 'reset', e: 'doc', r: ne.id, p: clone(ne) }].concat(kept);
+    }
+
     return ops;
   }
 
@@ -270,6 +341,14 @@ window.PharmacyOps = (function () {
 
   function applyOne(doc, o, force, alias) {
     var acc = null, row = null, i;
+    if (o.op === 'reset') {
+      var cur = epochOf(doc);
+      if (cur && o.p && cur.id === o.p.id) return false;
+      var wiped = wipeDoc(doc, o.p || { id: String(o.r || ''), at: o.t || 0 });
+      Object.keys(doc).forEach(function (k) { delete doc[k]; });
+      Object.keys(wiped).forEach(function (k) { doc[k] = wiped[k]; });
+      return true;
+    }
     if (o.e === 'doc') {
       if (o.op === 'delta') {
         var curDoc = docGet(doc, o.f);
@@ -391,6 +470,20 @@ window.PharmacyOps = (function () {
       }
       if (o.op === 'del') { if (aat >= 0) { doc.archive.splice(aat, 1); return true; } return false; }
     }
+    if (o.e === 'review') {
+      doc.reviews = Array.isArray(doc.reviews) ? doc.reviews : [];
+      var rat = -1;
+      for (i = 0; i < doc.reviews.length; i++) {
+        if (doc.reviews[i] && doc.reviews[i].id === o.r) { rat = i; break; }
+      }
+      if (o.op === 'add') {
+        if (!o.p) return false;
+        if (rat < 0) { doc.reviews.push(clone(o.p)); return true; }
+        if (same(doc.reviews[rat], o.p)) return false;
+        doc.reviews[rat] = clone(o.p); return true;
+      }
+      if (o.op === 'del') { if (rat >= 0) { doc.reviews.splice(rat, 1); return true; } return false; }
+    }
     return false;
   }
 
@@ -474,7 +567,7 @@ window.PharmacyOps = (function () {
   }
 
   function entityMissing(doc, o) {
-    if (o.op === 'add' || o.op === 'del' || o.op === 'delmark' || o.e === 'doc' || o.e === 'trash' || o.e === 'close' || o.e === 'audit' || o.e === 'archive') return false;
+    if (o.op === 'add' || o.op === 'del' || o.op === 'delmark' || o.e === 'doc' || o.e === 'trash' || o.e === 'close' || o.e === 'audit' || o.e === 'archive' || o.e === 'review') return false;
     return currentValue(doc, { e: o.e, a: o.a, r: o.r }) === undefined;
   }
 
@@ -620,6 +713,27 @@ window.PharmacyOps = (function () {
     });
     fresh = causalSort(pendingFilter);
 
+    /* حاجز التصفير: عملية بيانات ما شافتش التصفير (جهاز قديم أو كان
+       مقطوع) بتتسجل مطبقة وتترمي، فالممسوح ما يرجعش ولا يعمل تعارض.
+       الحاجز من عمليات reset في الدفعة أو من ذاكرة المحرك لتصفير اتطبق
+       قبل كده. والتعارضات والقرارات القديمة بتتمسح مع التصفير. */
+    var resetOps = fresh.filter(function (o) { return o.op === 'reset'; });
+    var barriers = resetOps.slice();
+    if (ctx.barrier && ctx.barrier.d && ctx.barrier.s &&
+        !barriers.some(function (r) { return r.d === ctx.barrier.d && r.s === ctx.barrier.s; })) {
+      barriers.push(ctx.barrier);
+    }
+    var resetApplied = null;
+    if (barriers.length) {
+      fresh = fresh.filter(function (o) {
+        if (preResetDataOp(o, barriers)) {
+          applied[o.d] = Math.max(applied[o.d] || 0, o.s);
+          return false;
+        }
+        return true;
+      });
+    }
+
     /* قرارات الحل الأول: بتشيل التضارب وبتحدد القيمة */
     fresh.filter(function (o) { return o.op === 'resolve'; }).forEach(function (o) {
       var at = -1;
@@ -734,7 +848,7 @@ window.PharmacyOps = (function () {
       var poolAll = dataOps.concat(ctx.localOps || []);
       var rivals = pool.filter(function (p) {
         if (p.d === op.d) return false;
-        if (p.e === 'trash' || op.e === 'trash' || p.e === 'audit' || op.e === 'audit') return false;
+        if (p.e === 'trash' || op.e === 'trash' || p.e === 'audit' || op.e === 'audit' || p.e === 'review' || op.e === 'review') return false;
         /* تقفيل يوم ضد إضافة/تعديل/حذف حركة تنتمي لنفس اليوم */
         if ((op.e === 'close' && p.e === 'tx') || (op.e === 'tx' && p.e === 'close')) {
           var closeOp = op.e === 'close' ? op : p;
@@ -846,6 +960,12 @@ window.PharmacyOps = (function () {
       applied[op.d] = Math.max(applied[op.d] || 0, op.s);
     }
 
+    if (resetOps.length) {
+      var lastReset = resetOps[resetOps.length - 1];
+      resetApplied = { d: lastReset.d, s: lastReset.s, id: (lastReset.p && lastReset.p.id) || lastReset.r };
+      conflicts = []; resolutions = []; alias = {};
+      pendingOps = pendingOps.filter(function (o) { return !preResetDataOp(o, barriers); });
+    }
     pendingOps = pendingOps.filter(function (o) {
       if (!entityMissing(out, o)) return true;
       if (alias[o.r] && findTxAnywhere(out, alias[o.r].r)) return true;   // التعديل له نسخة منقولة يروح لها
@@ -859,9 +979,10 @@ window.PharmacyOps = (function () {
         conflicts: conflicts, resolutions: resolutions, localOps: ctx.localOps || [], pendingIds: retryIds, retryAfterResolve: true, aliases: alias
       });
       return { doc: retry.doc, applied: retry.applied, changed: changed || retry.changed,
-        conflicts: retry.conflicts, resolutions: retry.resolutions, pending: retry.pending };
+        conflicts: retry.conflicts, resolutions: retry.resolutions, pending: retry.pending,
+        reset: resetApplied || retry.reset || null };
     }
-    return { doc: out, applied: applied, changed: changed, conflicts: conflicts, resolutions: resolutions, pending: pendingOps };
+    return { doc: out, applied: applied, changed: changed, conflicts: conflicts, resolutions: resolutions, pending: pendingOps, reset: resetApplied };
   }
 
   function finalValue(doc, o) {
@@ -1151,7 +1272,7 @@ window.PharmacyOps = (function () {
 
     async function listAll() {
       var rows = await drive.children();
-      var out = { ops: [], snaps: [], bases: [], data: null };
+      var out = { ops: [], snaps: [], bases: [], data: null, traces: [] };
       (rows || []).forEach(function (f) {
         if (!f || typeof f.name !== 'string') return;
         var row = { name: f.name, id: f.id, version: String(f.version), modified: f.modifiedTime || '' };
@@ -1159,6 +1280,7 @@ window.PharmacyOps = (function () {
         else if (f.name.indexOf('snap-') === 0 && /\.json$/i.test(f.name)) out.snaps.push(row);
         else if (f.name.indexOf('base-') === 0 && /\.json$/i.test(f.name)) out.bases.push(row);
         else if (f.name === dataName) out.data = row;
+        else if (/-conflict-.*\.json$/i.test(f.name) || /-recovery-.*\.json$/i.test(f.name)) out.traces.push(row);
       });
       return out;
     }
@@ -1201,6 +1323,22 @@ window.PharmacyOps = (function () {
         o.v = clone(meta.applied || {});
         outbox.push(o);
       });
+      var resetOp = raw.filter(function (o) { return o.op === 'reset'; })[0];
+      if (resetOp) {
+        /* الحقبة نفسها تحمل جهاز ورقم عملية التصفير: جهاز جديد يتبنى لقطة
+           بعد التصفير يعرف الحاجز من البيانات نفسها. */
+        resetOp.p = resetOp.p || {};
+        resetOp.p.d = device; resetOp.p.s = resetOp.s;
+        if (doc.epoch) { doc.epoch.d = device; doc.epoch.s = resetOp.s; }
+        /* تصفير محلي: حاجز دائم، وطابور وتعـارضات وقرارات ما قبل التصفير
+           تتمسح هنا بدل ما تترفع وترجع من باب تاني. */
+        meta.barrier = { d: resetOp.d, s: resetOp.s, v: clone(resetOp.v || {}), id: resetOp.r };
+        meta.purgedEpoch = null;
+        outbox = outbox.filter(function (o) { return raw.indexOf(o) >= 0; });
+        meta.conflicts = []; meta.resolutions = []; meta.pendingOps = []; meta.aliases = {};
+        meta.recent = [];
+        logLines = [];
+      }
       raw.forEach(function (o) {
         if (o.op === 'del' && (o.e === 'tx' || o.e === 'acc')) {
           doc.del = Array.isArray(doc.del) ? doc.del : [];
@@ -1380,6 +1518,10 @@ window.PharmacyOps = (function () {
         && !(counts(cfg.getDoc()).acc > counts(best.state).acc);   // لقطة أقدم من البيانات المحلية ما ترجّعش لورا
       if (canAdopt) {
         startDoc = best.state; covered = clone(best.covered);
+        var snapEpoch = epochOf(best.state);
+        if (snapEpoch && snapEpoch.d && snapEpoch.s) {
+          meta.barrier = { d: snapEpoch.d, s: snapEpoch.s, v: {}, id: snapEpoch.id };
+        }
         if (Array.isArray(best.conflicts)) meta.conflicts = clone(best.conflicts);
         if (Array.isArray(best.resolutions)) meta.resolutions = clone(best.resolutions);
       } else {
@@ -1440,7 +1582,17 @@ window.PharmacyOps = (function () {
       });
       var appliedBefore = clone(applied);
       ops.forEach(function (o) { if (o && o.mvFrom) meta.aliases[o.mvFrom] = { a: o.a, r: o.r }; });
-      var res = applyOps(startDoc, ops, applied, { conflicts: clone(meta.conflicts || []), resolutions: clone(meta.resolutions || []), localOps: meta.recent || [], pendingIds: pendingIds, aliases: clone(meta.aliases || {}) });
+      var res = applyOps(startDoc, ops, applied, { conflicts: clone(meta.conflicts || []), resolutions: clone(meta.resolutions || []), localOps: meta.recent || [], pendingIds: pendingIds, aliases: clone(meta.aliases || {}), barrier: meta.barrier || null });
+      if (res.reset) {
+        var rop = ops.filter(function (o) { return o.op === 'reset' && o.d === res.reset.d && o.s === res.reset.s; })[0];
+        meta.barrier = { d: res.reset.d, s: res.reset.s, v: clone((rop && rop.v) || {}), id: res.reset.id };
+        meta.purgedEpoch = null;
+        outbox = outbox.filter(function (o) { return !preResetDataOp(o, [meta.barrier]); });
+        meta.recent = (meta.recent || []).filter(function (o) { return !preResetDataOp(o, [meta.barrier]); });
+        meta.aliases = {};
+        logLines = [];
+        saveOutbox();
+      }
       Object.keys(presentSeq).forEach(function (d) {
         if (d === device) return;
         var next = (appliedBefore[d] || 0) + 1;
@@ -1599,6 +1751,11 @@ window.PharmacyOps = (function () {
       if (!remote || !Array.isArray(remote.accounts)) return;
       var marker = stripMarker(remote);
       if (meta.legacyText === cur.text && same(canonDoc(remote), canonDoc(cfg.getDoc()))) return;
+      /* مرآة من قبل التصفير (جهاز قديم كتبها) ما تندمجش أبدًا فوق حقبة
+         أحدث: ترجع stale فالمرآة تتكتب من جديد بالحالة المصفرة. */
+      var localEpoch = epochOf(cfg.getDoc()), remoteEpoch = epochOf(remote);
+      if (localEpoch && (!remoteEpoch || remoteEpoch.id !== localEpoch.id) &&
+          (!remoteEpoch || (+localEpoch.at || 0) >= (+remoteEpoch.at || 0))) return 'stale';
       if (counts(cfg.getDoc()).acc === 0) return;   // bootstrap مسؤول عن البداية الفاضية
       if (counts(remote).acc === 0 && !marker) {
         if (drive.recoveryCopy) await drive.recoveryCopy(dataName, cur.text, device);
@@ -1704,6 +1861,12 @@ window.PharmacyOps = (function () {
             meta.legacyText = cur.text; saveMeta(); return;   // المرآة مطابقة وبعلامة أحدث: لا كتابة مكررة
           }
           var rc = counts(remote);
+          /* حقبة محلية أحدث من المرآة: الكتابة الأصغر هي التصفير نفسه،
+             وممنوع نسخة استرداد من المرآة القديمة ترجع آثارها. */
+          var le = epochOf(cfg.getDoc()), re2 = epochOf(remote);
+          var epochNewer = !!(le && (!re2 || re2.id !== le.id) &&
+            (!re2 || (+le.at || 0) >= (+re2.at || 0)));
+          if (epochNewer) forceStale = true;
           /* ممنوع الفراغ يكتب فوق بيانات إلا لو الجهاز شاف المرآة الحالية
              والحذف قصدي ومتسجل عمليات. جهاز فاضي أو قديم ما يمسحش أبدًا. */
           if (rc.acc > 0 && lc.acc === 0 && !seenMirror && !forceStale) { note('اتمنعت كتابة نسخة فاضية فوق بيانات موجودة على Drive'); return; }
@@ -1716,9 +1879,9 @@ window.PharmacyOps = (function () {
                 (a.tx || []).some(function (t) { return !localIds[t.id] && localDel.indexOf(t.id) < 0; });
             });
             var mineNewer = marker && dominates(mine, marker) && Object.keys(mine).some(function (d) { return mine[d] > (marker[d] || 0); });
-            if (remoteMissingLocal && !mineNewer && !meta.intentionalEmpty) { note('اتمنعت كتابة نسخة أصغر فوق بيانات لسه ما وصلتش الجهاز ده'); return; }
+            if (remoteMissingLocal && !mineNewer && !meta.intentionalEmpty && !epochNewer) { note('اتمنعت كتابة نسخة أصغر فوق بيانات لسه ما وصلتش الجهاز ده'); return; }
             if (!seenMirror && !forceStale && !mineNewer) { note('اتمنعت كتابة نسخة أصغر من جهاز ما شافش المرآة الحالية'); return; }
-            if (drive.recoveryCopy) {
+            if (drive.recoveryCopy && !epochNewer) {
               await drive.recoveryCopy(dataName, cur.text, device);
               note('اتحفظت نسخة احتياطية قبل كتابة نسخة أصغر على Drive');
             }
@@ -1728,6 +1891,41 @@ window.PharmacyOps = (function () {
       var res = await put(dataName, text, row);
       if (res.item) { meta.legacyText = text; saveMeta(); }
       else if (res.status === 412) { delete cache[dataName]; note('ملف البيانات اتغير، هنعيد كتابة المرآة'); }
+    }
+
+    /* بعد التصفير: آثار ما قبله على Drive تتمسح. اللقطات والأساس ونسخ
+       التعارض والاسترداد لسلة Drive، وسجل الجهاز نفسه يتعاد كتابته
+       بالعمليات اللي شافت التصفير بس. كل جهاز يطهر سجله لما يوصله
+       التصفير، والحاجز السببي يمنع البعث حتى قبل التطهير. */
+    async function purgeDriveTraces(files) {
+      var ep = epochOf(cfg.getDoc());
+      if (!ep || meta.purgedEpoch === ep.id) return;
+      var barrier = meta.barrier && meta.barrier.id === ep.id ? meta.barrier
+        : (ep.d && ep.s ? { d: ep.d, s: ep.s, v: {}, id: ep.id } : null);
+      if (!barrier) return;
+      meta.barrier = barrier;
+      if (drive.trash) {
+        var rows = (files.snaps || []).concat(files.bases || [], files.traces || []);
+        for (var i = 0; i < rows.length; i++) {
+          try { await drive.trash(rows[i].id); delete cache[rows[i].name]; } catch (e) { }
+        }
+      }
+      var name = 'ops-' + device + '.json';
+      var row = (files.ops || []).filter(function (f) { return f.name === name; })[0];
+      if (row && !outbox.length) {
+        var cur = await load(row);
+        var doc = cur && cur.parsed;
+        if (doc && Array.isArray(doc.ops)) {
+          var keptOps = doc.ops.filter(function (o) { return !preResetDataOp(o, [barrier]); });
+          if (keptOps.length !== doc.ops.length) {
+            doc.ops = keptOps;
+            await put(name, JSON.stringify(doc), row);
+          }
+        }
+      }
+      meta.purgedEpoch = ep.id;
+      saveMeta();
+      note('اتطهرت آثار ما قبل التصفير من Drive');
     }
 
     async function backupOnce(files) {
@@ -1776,6 +1974,8 @@ window.PharmacyOps = (function () {
             if (reconciled === 'wait') pulled = 'wait';
             else {
               await mirror(files, absorbed === 'stale');
+              await purgeDriveTraces(files);
+              files = await listAll();
               await ensureBase(files);
               await ensureSnap(files);
               await compact(files);
@@ -1882,5 +2082,5 @@ window.PharmacyOps = (function () {
     };
   }
 
-  return { create: create, diff: diff, applyOps: applyOps, trashKey: trashKey, txBelongDay: txBelongDay, VER: VER, SNAP_EVERY: SNAP_EVERY };
+  return { create: create, diff: diff, applyOps: applyOps, trashKey: trashKey, txBelongDay: txBelongDay, wipeDoc: wipeDoc, epochOf: epochOf, VER: VER, SNAP_EVERY: SNAP_EVERY };
 })();

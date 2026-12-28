@@ -4220,3 +4220,120 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
 .dtcell{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .dtcell .num{overflow-wrap:normal;word-break:normal}
 .mobileRows td .dtcell,.tw td .dtcell{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
+
+/* حركة يوم: فلاتر وكروت أدمج، وتاريخ الحركة عمود لوحده */
+.dayPage .card{padding:16px 20px}
+.dayPage h1{margin:0 0 14px}
+.dayPage .dayTools{margin-bottom:14px!important;gap:8px}
+.dayPage .dayTools .f label{margin-bottom:4px}
+.dayPage .dayTools input,.dayPage .dayTools select{min-height:40px}
+.dayPage .dayTools button{min-height:40px;padding:6px 14px}
+.dayPage #dRes .stats{margin-bottom:10px;gap:10px}
+.dayPage #dRes .stat{padding:10px 14px}
+.dayPage #dRes .stat b{font-size:19px;margin-top:2px}
+.dayRows td,.dayRows th{padding-top:8px;padding-bottom:8px}
+@media (max-width:700px){
+ .dayPage .card{padding:12px}
+ .dayPage .dayTools button{min-height:44px}
+}
+@media (max-width:700px){
+ .dayPage .dayTools{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+ .dayPage .dayTools .f{flex:none!important;min-width:0}
+ .dayPage .dayTools>button{width:100%}
+ .dayPage #dRes .stats{gap:8px}
+ .dayPage #dRes .stat{padding:8px 10px}
+}
+@media (max-width:700px){
+ .dayPage .dayTools>.f:nth-child(1){grid-column:1/-1!important;order:1}
+ .dayPage .dayTools>.f:nth-child(2){grid-column:auto!important;order:2}
+ .dayPage .dayTools>.f:nth-child(3){grid-column:auto!important;order:3}
+ .dayPage .dayTools>button[data-dd]{order:4}
+}
+.dayPage #dRes .stats{margin-bottom:20px}
+.dayRows{table-layout:fixed;width:100%}
+.dayRows th:nth-child(1){width:92px}
+.dayRows th:nth-child(3){width:158px}
+.dayRows th:nth-child(4){width:118px}
+.dayRows th:nth-child(5){width:138px}
+.dayRows td{overflow-wrap:anywhere}
+@media (max-width:700px){
+ .dayRows{table-layout:auto}
+}
+
+/* حركة يوم: شريط فلاتر واحد متناسق (شريف 2026-12-28).
+   اليوم والنطاق والنوع والتنقل عناوينها على خط واحد وخاناتها
+   بارتفاع واحد، وأزرار السابق/اليوم/التالي مجموعة واحدة متساوية
+   بدل أزرار عايمة بمسافات مختلفة. */
+.dayPage .dayTools{display:grid!important;width:100%;max-width:none;
+ grid-template-columns:minmax(180px,250px) minmax(170px,230px) minmax(140px,190px) minmax(330px,1fr);
+ align-items:end;gap:12px!important;justify-content:stretch}
+.dayPage .dayTools>.f{min-width:0;flex:none!important}
+.dayPage .dayTools .f label{min-height:24px;margin-bottom:5px;flex-wrap:nowrap}
+.dayPage .dayTools input,.dayPage .dayTools select{
+ width:100%;height:44px!important;min-height:44px!important;max-height:44px;margin:0}
+.dayPage .dayNavBtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:6px}
+.dayPage .dayNavBtns button{width:100%;min-width:0;height:44px!important;min-height:44px!important;max-height:44px;
+ padding:6px 8px;white-space:nowrap;font-size:13.5px}
+@media (max-width:1100px){
+ .dayPage .dayTools{grid-template-columns:minmax(170px,1.1fr) minmax(160px,1fr) minmax(130px,.8fr) minmax(300px,1.7fr);gap:10px!important}
+ .dayPage .dayNavBtns button{font-size:13px;padding-inline:4px}
+}
+@media (max-width:700px){
+ .dayPage .dayTools{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px!important}
+ .dayPage .dayTools>.dayDate{grid-column:1/-1;order:1}
+ .dayPage .dayTools>.dayScope{grid-column:auto;order:2}
+ .dayPage .dayTools>.dayType{grid-column:auto;order:3}
+ .dayPage .dayTools>.dayNav{grid-column:1/-1;order:4}
+ .dayPage .dayNavBtns{gap:6px}
+ .dayPage .dayNavBtns button{font-size:13px;padding-inline:2px}
+}
+
+/* مراجعة المورد: شريط آخر مرجع فوق جدول الكشف، بنفس متغيرات الثيم */
+.revStrip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+ background:var(--gl);border:1px solid color-mix(in srgb,var(--g) 28%,var(--line));
+ border-radius:14px;padding:10px 14px;margin:0 0 10px}
+.revInfo{display:flex;flex-direction:column;gap:2px;min-width:0}
+.revInfo b{color:var(--ink);font-size:15px}
+.revInfo small{color:var(--mute);font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.revActs{display:flex;gap:8px;flex-wrap:wrap}
+.revActs button{min-height:44px;white-space:nowrap}
+.revActs .revNew{background:linear-gradient(150deg,var(--g),var(--gd,var(--g)));color:var(--onG);border-color:transparent}
+.revAlert{background:var(--al);color:var(--am);border:1px solid color-mix(in srgb,var(--am) 40%,var(--line));
+ border-radius:14px;padding:10px 14px;margin:0 0 10px;line-height:1.8;font-size:13.5px}
+.revAlert small{display:block;margin-top:2px}
+.revBadge{display:inline-block;background:var(--al);color:var(--am);
+ border:1px solid color-mix(in srgb,var(--am) 45%,var(--line));border-radius:999px;
+ padding:0 8px;font-size:11.5px;font-weight:700;white-space:nowrap;vertical-align:middle}
+.revOpenRow td{background:var(--gl);font-weight:700}
+.revIntro{margin:0 0 12px;line-height:1.9;color:var(--mute)}
+.revGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+.revGrid .f{margin:0;min-width:0}
+.revGrid input{width:100%;min-width:0}
+.revMoves{margin:0 0 12px}
+.revMoves>b{display:block;margin-bottom:8px}
+.revTable{max-height:38vh;overflow:auto}
+.revNone{color:var(--mute);line-height:1.8;margin:0}
+.revErr{color:var(--red);font-size:13px;min-height:20px;margin-top:6px}
+@media (max-width:700px){
+ .revStrip{align-items:stretch}
+ .revActs{width:100%}
+ .revActs button{flex:1;min-width:0;white-space:normal}
+ .revGrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+
+/* كروت ملخص الحساب على قد محتواها: زر تفاصيل المتأخرات كان
+   بيطوّل الصف كله ويخلي باقي الكروت فاضية من تحت */
+#aStats .stat{min-height:0;padding:14px 18px}
+#aStats .arToggle{min-height:44px;margin-top:6px}
+@media (max-width:700px){
+ #aStats .stat{padding:12px 14px}
+}
+#aStats .stat{gap:0;padding-block:10px}
+#aStats .stat b{margin:0;line-height:1.25}
+#aStats .stat small{line-height:1.4}
+#aStats .arToggle{margin-top:4px;padding-block:4px}
+@media (max-width:700px){
+ #aStats .stat b{font-size:clamp(11px,9cqw,22px)}
+ #aStats .stat small{font-size:12px}
+}

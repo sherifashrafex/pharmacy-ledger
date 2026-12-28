@@ -126,15 +126,16 @@ var steps=[
  function(){var b=$('#clGo');ok('close button',!!b);if(b)b.click();
   var go=dlgBtn('اعتماد التقفيل');ok('close confirm',!!go);if(go)go.click();
   ok('day closed stored',(db().dayCloses||[]).some(function(r){return r.status==='closed'}));
-  ok('reopen button',!!$('#clReopen'))},
+  ok('new workday starts after close',!!$('#clReopen')&&!!db().workday&&db().workday.day>db().dayCloses[db().dayCloses.length-1].day)},
  function(){nav('home');window.__before=acc('s1').tx.length;$('[data-qt="inv"]').click();
   ok('quick tx dialog',!!$('#qtAcc'));
   $('#qtAcc').value='s1';$('#qtAmt').value='10';$('#qtNo').value='1000';dlgBtn('حفظ').click();
-  ok('closed day blocks add',acc('s1').tx.length===window.__before);
+  ok('add works in new workday',acc('s1').tx.length===window.__before+1);
   var okb=dlgBtn('حسنًا')||dlgBtn('تمام');if(okb)okb.click()},
  function(){if(innerWidth<=1100){nav('more');var s2=$$('[data-navsheet]').filter(function(x){return x.dataset.navsheet==='close'})[0];if(s2)s2.click()}
   else nav('close');
-  var rb=$('#clReopen');if(rb)rb.click();
+  var pv=document.querySelector('[data-cld="-1"]');if(pv)pv.click();
+  var rb=$('#clReopen');ok('reopen button',!!rb);if(rb)rb.click();
   var inp=$('#rsnIn');ok('reopen reason asked',!!inp);
   if(inp){inp.value='تصحيح إدخال';dlgBtn('تأكيد').click()}
   ok('day reopened',(db().dayCloses||[]).some(function(r){return r.status==='open'}));

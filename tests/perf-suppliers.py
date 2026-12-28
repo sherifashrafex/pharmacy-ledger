@@ -22,7 +22,7 @@ localStorage.setItem('ledger-accounts-v1',JSON.stringify({sel:null,grace:7,pname
  settings:{dayStart:'02:00',dayEntryCheck:'00:00'},accounts:accounts,trash:[],del:[],log:[],audit:[],dayCloses:[],archive:[]}));
 localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'x',hash:'h',mname:'مدير',emps:[]}));
 localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'h'}));
-localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.0.14');
+localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.0');
 localStorage.setItem('ledger-lastuser-v1','test');
 localStorage.setItem('ledger-manual-view-v1',JSON.stringify({zoom:100}));
 localStorage.setItem('ledger-mode-v1','f');

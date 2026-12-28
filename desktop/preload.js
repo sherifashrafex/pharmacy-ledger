@@ -11,7 +11,8 @@ contextBridge.exposeInMainWorld('pharmacyBackup', {
   choose: () => ipcRenderer.invoke('backup:choose'),
   save: (json, kind) => ipcRenderer.invoke('backup:save', json, kind),
   list: () => ipcRenderer.invoke('backup:list'),
-  read: (name) => ipcRenderer.invoke('backup:read', name)
+  read: (name) => ipcRenderer.invoke('backup:read', name),
+  purge: () => ipcRenderer.invoke('backup:purge')
 });
 contextBridge.exposeInMainWorld('pharmacyDB', {
   load: () => ipcRenderer.sendSync('db:load'),

@@ -908,6 +908,14 @@
     }
   };
 
+  // تصفير البيانات: آثار ما قبل التصفير (لقطات وأساس ونسخ تعارض) تروح سلة Drive.
+  GoogleDrive.prototype.trash = async function (id) {
+    var r = await this._do('PATCH', this.base + '/files/' + encodeURIComponent(id) + '?fields=id,trashed', {
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true })
+    });
+    return r.status < 400 || r.status === 404;
+  };
+
   GoogleDrive.prototype.write = async function (name, text, o) {
     o = o || {};
     var f = await this._find(name);
@@ -1733,7 +1741,19 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
     conflictName: conflictName,
     unite: uniteValue,                      // exported so a test can drive the merge rules directly
     // دمج نسختين كاملتين بنفس قواعد المزامنة القديمة — بيستخدمه محرك العمليات مع الأجهزة القديمة
-    mergeDoc: function (base, a, b) { try { return uniteValue(base, a, b, tombstones(a), tombstones(b)); } catch (e) { return null; } },
+    mergeDoc: function (base, a, b) {
+      try {
+        /* حقبة تصفير مختلفة: الأحدث تكسب كاملة، والدمج العادي كان هيبعث
+           الحركات الممسوحة من النسخة القديمة. */
+        var ea = a && a.epoch && a.epoch.id ? a.epoch : null;
+        var eb = b && b.epoch && b.epoch.id ? b.epoch : null;
+        if ((ea && eb && ea.id !== eb.id) || (ea && !eb) || (eb && !ea)) {
+          var win = ea && eb ? ((+ea.at || 0) >= (+eb.at || 0) ? a : b) : (ea ? a : b);
+          return JSON.parse(JSON.stringify(win));
+        }
+        return uniteValue(base, a, b, tombstones(a), tombstones(b));
+      } catch (e) { return null; }
+    },
     collectMissing: collectMissing,
     NO_MERGE: NO_MERGE,
     isEmptyDoc: isEmptyDoc,
