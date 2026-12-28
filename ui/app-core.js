@@ -2585,7 +2585,8 @@ function openAddAcc(kind){if(guardMutate())return;if(!can('acc')){deny();return}
    var av=document.getElementById('naAmt'),v=av.value.trim()?calcVal(av.value):0;if(isNaN(v)){er.textContent='اكتب مبلغ رصيد واضح (مثلاً 12.50) أو سيبه فاضي';av.focus();return false}v=Math.abs(v)*dir;
    var tr=kind==='sup'?termRead('naTerm'):null;if(kind==='sup'&&!tr){er.textContent='اكتب مدة السداد: رقم من 1 لـ 365 يوم، أو من 1 لـ 52 أسبوع';document.getElementById('naTermN').focus();return false}
    var lv=document.getElementById('naLimit').value.trim(),lim=lv?calcVal(lv):0;if(kind==='sup'&&lv&&!(lim>0)){er.textContent='حد تنبيه المديونية لازم يكون رقم أكبر من صفر، أو سيبه فاضي';document.getElementById('naLimit').focus();return false}
-   dclose();createAcc(n,v,kind,tr,kind==='sup'?lim:0,document.getElementById('naRcpt').checked);toast('تمت الإضافة، سجّل أول فاتورة من الخانة اللي تحت')}]]);
+   var rcpt=document.getElementById('naRcpt').checked;
+   dclose();createAcc(n,v,kind,tr,kind==='sup'?lim:0,rcpt);toast('تمت الإضافة، سجّل أول فاتورة من الخانة اللي تحت')}]]);
  var sync=function(){dlgEl.querySelectorAll('#naKind [data-k]').forEach(function(b){b.classList.toggle('on',b.dataset.k===kind)});dlgEl.querySelectorAll('#naDir [data-d]').forEach(function(b){b.classList.toggle('on',+b.dataset.d===dir)});document.getElementById('naTermW').style.display=kind==='sup'?'':'none'};
  dlgEl.querySelector('#naKind').onclick=function(e){var b=e.target.closest('[data-k]');if(b){kind=b.dataset.k;sync()}};
  dlgEl.querySelector('#naDir').onclick=function(e){var b=e.target.closest('[data-d]');if(b){dir=+b.dataset.d;sync()}};
@@ -3331,8 +3332,15 @@ function forecastHtml(){
 /* السجل المرجعي الموحد (تدقيق + تاريخ تعديلات قديم) */
 function auditVal(v){
  if(v==null)return '—';
+ var parts=null;
+ if(typeof v==='object'&&v.type&&v.amount!=null)
+  parts=[NAME[v.type]+(dispNo(v)?' '+dispNo(v):''),Number(v.amount||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),v.date||''];
+ else if(typeof v==='string'){
+  var m=v.match(/^(فاتورة|دفع|مرتجع|رصيد سابق)(?:\s+(\S+))?\s*\|\s*([\d.,-]+)\s*\|\s*(\d{4}-\d{2}-\d{2})$/);
+  if(m)parts=[m[1]+(m[2]?' '+m[2]:''),Number(String(m[3]).replace(/,/g,'')).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),m[4]]}
+ if(parts)return '<span class="auditVal">'+parts.filter(Boolean).map(function(p){
+  return '<span class="auditChunk">'+esc(p)+'</span>'}).join('<span class="auditSep">·</span>')+'</span>';
  if(typeof v!=='object')return esc(String(v));
- if(v.type&&v.amount!=null)return esc(fmtTx(v));
  try{var s=JSON.stringify(v);return esc(s.length>160?s.slice(0,160)+'…':s)}catch(e){return '—'}}
 function showAudit(){
  if(!isMgr()){deny();return}
@@ -3350,13 +3358,14 @@ function showAudit(){
   '<p style="margin:0 0 8px;color:var(--mute);line-height:1.8">سجل واحد للمدير: <b>التدقيق هو المرجع</b> — من عمل إيه ومتى، والقيمة قبل وبعد، والسبب المكتوب للحساس بس (حذف، إعادة فتح يوم، تغيير مبلغ أو تاريخ حركة قديمة). وتاريخ <b>سجل التعديلات القديم</b> باين هنا موسوم، فمفيش حاجة ضاعت. كلمات السر مش بتتسجل أبدًا.</p>'+
   '<div class="logf"><input id="auq" placeholder="بحث في السجل..."><select id="aus"><option value="">الكل (تدقيق + تعديلات قديم)</option><option value="audit">التدقيق بس (المرجع)</option><option value="log">سجل التعديلات القديم بس</option></select></div><div id="aur"></div>',
   [['إغلاق']],1);
+ var _ab=dlgEl.querySelector('.dbox');if(_ab)_ab.classList.add('auditBox');
  var g=function(i){return document.getElementById(i)};
  var draw=function(){var q=g('auq').value.trim().toLowerCase(),src=g('aus').value;
   var R=ALL.filter(function(x){if(src&&x.src!==src)return false;
    if(q&&((x.act||'')+' '+(x.acc||'')+' '+(x.u||'')+' '+(x.reason||'')).toLowerCase().indexOf(q)<0)return false;return true});
   var sh=R.slice(0,500);
   var rows=sh.map(function(x){
-   return '<tr><td data-label="الوقت">'+tsFmt(x.ts)+'</td><td data-label="العملية"><b>'+esc(x.act)+'</b>'+(x.sensitive?' <span class="sensTag">حساس</span>':'')+
+   return '<tr><td data-label="الوقت"><span class="auditTime">'+tsFmt(x.ts)+'</span></td><td data-label="العملية"><b class="auditAct">'+esc(x.act)+'</b>'+(x.sensitive?' <span class="sensTag">حساس</span>':'')+
     (x.src==='log'?' <span class="sensTag">سجل تعديلات قديم</span>':'')+'</td><td data-label="مين">'+esc(x.u||'—')+'</td><td data-label="الحساب">'+esc(x.acc||'—')+'</td>'+
     '<td data-label="قبل">'+auditVal(x.before)+'</td><td data-label="بعد">'+auditVal(x.after)+'</td><td data-label="السبب">'+esc(x.reason||'—')+'</td></tr>'}).join('');
   g('aur').innerHTML='<div style="color:var(--mute);font-size:13px;margin-bottom:6px">عرض أحدث '+sh.length+' من '+R.length+' (تدقيق: '+A.length+' · تعديلات قديم: '+L.length+')</div>'+
@@ -3466,6 +3475,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.1.4',date:'28 ديسمبر 2026',summary:'إصلاح إضافة مورد ومورد أخرى، وتنسيق السجل المرجعي بقى أوضح.',
+  major:['إضافة مورد أو مورد أخرى بقت بتتحفظ وتتفتح على طول على الكمبيوتر والموبايل، بعد ما كانت النافذة تقفل والمورد ما يتضافش.'],
+  minor:['السجل المرجعي بقى أوضح: الوقت على سطر واحد، وقيم قبل وبعد بقت أجزاء مقروءة من غير كسر، على الكمبيوتر والموبايل.']},
  {v:'2.1.3',date:'28 ديسمبر 2026',summary:'إصلاح تعليم حركات المراجعة: الصفحة ما بقتش ترجع لأولها مع كل تعليم.',
   major:['تعليم حركة في نافذة مراجعة المورد ما بقاش يرجّع الصفحة أو القائمة لأولها: الصف بيتحدث في مكانه من غير إعادة بناء القائمة، فبتفضل واقف مكانك بعد التعليم وإلغاء التعليم وتعليم الكل، على الكمبيوتر والموبايل.'],
   minor:[]},

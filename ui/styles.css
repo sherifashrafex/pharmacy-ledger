@@ -4398,3 +4398,33 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
  #aStats .stat b{font-size:clamp(11px,9cqw,22px)}
  #aStats .stat small{font-size:12px}
 }
+
+/* السجل المرجعي: وقت على سطر واحد وقيم قبل/بعد أجزاء واضحة */
+.dbox.auditBox{max-width:min(1180px,calc(100vw - 24px))}
+.auditRows{font-size:13px}
+.auditRows td,.auditRows th{padding:10px 9px;vertical-align:middle;overflow-wrap:normal;word-break:normal}
+.auditTime{display:inline-block;white-space:nowrap!important;font-size:12.5px;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.auditAct{display:inline-block;white-space:nowrap}
+.auditRows .sensTag{display:inline-block;margin-top:3px}
+.auditVal{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px 6px;line-height:1.55}
+.auditChunk{white-space:nowrap!important;font-variant-numeric:tabular-nums}
+.auditSep{color:var(--mute);font-weight:800}
+@media screen and (min-width:701px){
+ .auditRows th:nth-child(1){width:14%}.auditRows th:nth-child(2){width:15%}
+ .auditRows th:nth-child(3){width:9%}.auditRows th:nth-child(4){width:12%}
+ .auditRows th:nth-child(5){width:19%}.auditRows th:nth-child(6){width:19%}
+ .auditRows th:nth-child(7){width:12%}
+}
+@media screen and (max-width:700px){
+ .dbox.auditBox{padding:18px 14px}
+ .auditRows tbody tr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px;padding:11px 8px}
+ .auditRows tbody td:nth-child(1),.auditRows tbody td:nth-child(2),
+ .auditRows tbody td:nth-child(5),.auditRows tbody td:nth-child(6),
+ .auditRows tbody td:nth-child(7){grid-column:1/-1}
+ .auditRows tbody td:nth-child(3),.auditRows tbody td:nth-child(4){grid-column:auto}
+ .auditRows td{font-size:13px;line-height:1.55}
+}
+.auditRows td,.auditRows th{padding-inline:7px}
+.auditVal{display:inline-grid;grid-template-columns:auto auto auto;align-items:center;gap:1px 6px}
+.auditVal .auditSep:nth-of-type(4){display:none}
+.auditVal .auditChunk:nth-of-type(5){grid-column:1/-1;color:var(--mute);font-size:12px}
