@@ -4449,3 +4449,39 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
 }
 .workdayMore{min-height:48px;padding:9px 14px;font-size:16px}
 .workdayMore .num{font-size:16px}
+
+/* خطة سداد المتأخرات: نفس متغيرات الثيم والتنسيق الحالي */
+.apTools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0}
+.apSeg{flex:none}
+.apSeg button{min-width:52px}
+.apCustom{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--mute)}
+.apCustom input{width:84px;min-height:44px;text-align:center}
+.apListHead{margin:20px 0 6px}
+.apBar{display:block;height:5px;border-radius:99px;background:var(--line);margin-top:7px;max-width:220px;overflow:hidden}
+.apBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--g2))}
+.apPay{color:var(--c-ok)}
+.apRestM{display:none;color:var(--mute);margin-top:3px}
+.apRows th:nth-child(1){width:34%}.apRows th:nth-child(2){width:22%}
+.apRows th:nth-child(3){width:22%}.apRows th:nth-child(4){width:22%}
+@media screen and (max-width:700px){
+ .apTools{align-items:stretch}
+ .apSeg{flex:1 1 100%}
+ .apSeg button{flex:1;min-width:0}
+ .apCustom{flex:1}.apCustom input{flex:1}
+ .apRows tbody tr{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)!important}
+ .apRows tbody td:first-child{grid-column:auto!important}
+ .apRows tbody td:nth-child(4){display:none}
+ .apRestM{display:block}
+ .apRows tfoot tr{grid-template-columns:minmax(0,1fr) auto auto!important}
+ .apRows tfoot th:nth-child(4){display:none}
+}
+.arrearsPlan .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.arrearsPlan .stats .stat{min-width:0}
+@media screen and (max-width:700px){
+ .arrearsPlan .stats{grid-template-columns:minmax(0,1fr);gap:10px}
+ .apCustom input{flex:none;width:120px}
+}
+.arrearsPlan .stats .stat{grid-column:auto!important;width:auto!important;max-width:none!important}
+@media screen and (max-width:700px){
+ .arrearsPlan .stats{grid-template-columns:minmax(0,1fr)!important}
+}
