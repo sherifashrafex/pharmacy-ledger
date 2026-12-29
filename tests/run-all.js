@@ -17,10 +17,10 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 2.1.4', cfg.version, '2.1.4');
+eq('version 2.1.5', cfg.version, '2.1.5');
 const appCoreTxt = fs.readFileSync(__dirname + '/../ui/app-core.js', 'utf8');
 ok('home has no mode toggle, always full details', !appCoreTxt.includes("modeSegHtml('+2')") && appCoreTxt.includes("homeExtra") && !appCoreTxt.includes('homeCompact'));
-ok('fullscreen button F11 bridges', appCoreTxt.includes('toggleFs') && appCoreTxt.includes("'F11'") && appCoreTxt.includes('pharmacyFullscreen') && appCoreTxt.includes('PharmacyAndroidFullscreen') && appCoreTxt.includes('requestFullscreen'));
+ok('fullscreen F11 bridges without topbar button', appCoreTxt.includes('toggleFs') && appCoreTxt.includes("'F11'") && appCoreTxt.includes('pharmacyFullscreen') && appCoreTxt.includes('PharmacyAndroidFullscreen') && appCoreTxt.includes('requestFullscreen') && !fs.readFileSync(__dirname + '/../ui/shell.html','utf8').includes('id="fsBtn"'));
 ok('accounts keep mode toggle', appCoreTxt.includes("modeSegHtml('+4')"));
 ok('sync enabled new folder only', cfg.sync.enabled === true && cfg.sync.provider === 'google' &&
   cfg.sync.folderName === 'دفتر الصيدلية — مزامنة' && cfg.sync.dataFile === 'ledger-data.json');
