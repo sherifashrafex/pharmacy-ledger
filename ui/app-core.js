@@ -288,6 +288,13 @@ function cleanDb(d){
    diff:r2(parseFloat(r.diff)||0),reason:String(r.reason||'').slice(0,500),
    diffKind:['timing','ours','supplier'].indexOf(r.diffKind)>-1?r.diffKind:'',
    ts:isFinite(+r.ts)?+r.ts:0,by:String(r.by||'').slice(0,200),tx:cleanMap(r.tx),pending:cleanMap(r.pending)}});
+ if(d.arrearsPlan&&typeof d.arrearsPlan==='object'&&!Array.isArray(d.arrearsPlan)&&okDate(d.arrearsPlan.start)){
+  var _ap=d.arrearsPlan,_apDays=Math.max(1,Math.min(365,parseInt(_ap.days,10)||10));
+  d.arrearsPlan={id:String(_ap.id||('ap-'+_ap.start)).slice(0,60),start:_ap.start,days:_apDays,
+   createdAt:isFinite(+_ap.createdAt)&&+_ap.createdAt>0?+_ap.createdAt:0,
+   rows:(Array.isArray(_ap.rows)?_ap.rows:[]).filter(function(r){return r&&typeof r==='object'&&r.aid&&isFinite(+r.arrears)&&+r.arrears>0}).slice(0,1000).map(function(r){
+    var ar=r2(+r.arrears);return{aid:String(r.aid).slice(0,60),name:String(r.name||'').slice(0,200),arrears:ar,daily:r2(isFinite(+r.daily)&&+r.daily>0?+r.daily:ar/_apDays)}})};
+ }else delete d.arrearsPlan;
  d.sel=null;tidyMarks(d);return d}
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 var _dnC={};function dayName(s){if(!okDate(s))return '';if(!_dnC)_dnC={};var r=_dnC[s];if(r===undefined){if(Object.keys(_dnC).length>800)_dnC={};r=_dnC[s]=DAYS[pd(s).getDay()]}return r}
@@ -3368,43 +3375,115 @@ function forecastHtml(){
   (rows||'<tr><td colspan="6" class="empty">'+emp('مفيش دفعات مطلوبة قريب','')+'</td></tr>')+
   '</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th data-label="خلال 7 أيام">'+fmt(f.d7)+'</th><th data-label="خلال 30 يوم">'+fmt(f.d30)+'</th><th data-label="الرصيد">'+fmt(f.total)+'</th></tr></tfoot></table></div></div></div>'}
 
-/* خطة سداد المتأخرات: حساب بس، ما بتنفذش أي دفعات */
+/* خطة سداد المتأخرات: تبدأ السبت بعد نزول المتأخرات الجديدة، بلقطة ثابتة.
+   دفعة كل شركة = متأخرات اللقطة ÷ عدد الأيام وتثبت طول الخطة، فالدفع
+   والفواتير اللي تستحق أثناء الخطة ما يغيّروش الرقم. خطة حساب بس. */
 var arrearsDays=10;
+function apSaturday(day,back){
+ var dow=pd(day).getDay();
+ return addDays(day,back?-((dow+1)%7):((6-dow+7)%7))}
+function apSnapshot(start){
+ return sups().map(function(a){
+  var clone=Object.assign({},a,{tx:(a.tx||[]).filter(function(t){
+   if(t.type==='pay'||t.type==='ret')return t.date<start;
+   return t.date<=start})});
+  var ar=r2(Accounts.aging(clone,start).arrears);
+  return{aid:a.id,name:a.name,arrears:ar};
+ }).filter(function(x){return x.arrears>0}).sort(function(x,y){return y.arrears-x.arrears})}
+function apPlan(){
+ var plan=db.arrearsPlan;
+ if(!plan||!okDate(plan.start))return null;
+ if(plan.start<=today()&&!(plan.rows&&plan.rows.length)&&!forcedCloseDue()){
+  plan.rows=apSnapshot(plan.start).map(function(x){
+   return{aid:x.aid,name:x.name,arrears:x.arrears,daily:r2(x.arrears/plan.days)}});
+  save()}
+ return plan}
 function arrearsPlanHtml(){
- var days=Math.max(1,Math.min(365,parseInt(arrearsDays,10)||10));arrearsDays=days;
- var rows=sups().map(function(a){return{a:a,ar:r2(aging(a).arrears)}})
-  .filter(function(x){return x.ar>0}).sort(function(x,y){return y.ar-x.ar});
- var total=r2(rows.reduce(function(r,x){return r+x.ar},0));
- var daily=r2(total/days),max=rows.length?rows[0].ar:0;
+ var td=today(),plan=apPlan(),mgr=isMgr();
+ var setup=!plan||plan.start>td;
+ var days=setup?Math.max(1,Math.min(365,parseInt(plan?plan.days:arrearsDays,10)||10)):plan.days;
+ if(setup)arrearsDays=days;
+ var start=plan?plan.start:apSaturday(td,true);
+ var elapsed=setup?0:Math.max(0,Math.round((pd(td)-pd(start))/86400000));
+ var remaining=setup?days:Math.max(0,days-elapsed);
+ var dayNum=setup?1:Math.min(days,elapsed+1);
+ var finished=!setup&&remaining===0;
+ var rows;
+ if(setup){
+  /* قبل بداية الخطة دي معاينة بس؛ اللقطة تتثبت يوم السبت نفسه. */
+  rows=(start>td?sups().map(function(a){return{aid:a.id,name:a.name,arrears:r2(aging(a).arrears)}})
+    .filter(function(x){return x.arrears>0}).sort(function(x,y){return y.arrears-x.arrears})
+    :apSnapshot(start)).map(function(x){
+     return{aid:x.aid,name:x.name,arrears:x.arrears,daily:r2(x.arrears/days)}});
+ }else rows=plan.rows||[];
+ var total=r2(rows.reduce(function(r,x){return r+x.arrears},0));
+ var payOf=function(x){return finished?0:r2(dayNum>=days?x.arrears-x.daily*(days-1):x.daily)};
+ var daily=r2(rows.reduce(function(r,x){return r+payOf(x)},0));
+ var restOf=function(x){return finished?0:Math.max(0,r2(x.arrears-x.daily*dayNum))};
+ var rest=r2(rows.reduce(function(r,x){return r+restOf(x)},0));
+ var max=rows.length?rows[0].arrears:0;
  var presets=[5,7,10,15,30].map(function(d){
   return '<button type="button" data-apdays="'+d+'" class="'+(days===d?'on':'')+'" aria-pressed="'+(days===d)+'"><span class="num">'+d+'</span></button>'}).join('');
  var body=rows.map(function(x){
-  var pay=r2(x.ar/days),rest=r2(x.ar-pay),pct=max?Math.max(4,Math.round(x.ar/max*100)):0;
-  return '<tr data-id="'+x.a.id+'" style="cursor:pointer" title="اضغط لفتح الحساب"><td><b>'+esc(x.a.name)+'</b><span class="apBar" aria-hidden="true"><i style="width:'+pct+'%"></i></span></td>'+
-  '<td data-label="المتأخرات"><b class="due">'+fmt(x.ar)+'</b></td>'+
-  '<td data-label="دفعة النهارده"><b class="apPay">'+fmt(pay)+'</b><small class="apRestM">الباقي '+fmt(rest)+'</small></td>'+
-  '<td data-label="الباقي بعد الدفع">'+fmt(rest)+'</td></tr>'}).join('');
- return '<div class="page"><div class="card arrearsPlan">'+
-  '<div class="np reportHead"><h1>تسديد المتأخرات على كام يوم؟</h1></div>'+
-  '<p class="np reportNote">البرنامج يقسم متأخرات كل شركة على عدد الأيام، فتدفع لكل الشركات كل يوم وكل واحدة على قد متأخراتها، ويخلصوا كلهم في نفس اليوم. دي خطة بس، مفيش دفع بيتنفذ من هنا.</p>'+
+  var pct=max?Math.max(4,Math.round(x.arrears/max*100)):0;
+  return '<tr data-id="'+esc(x.aid)+'" style="cursor:pointer" title="اضغط لفتح الحساب"><td><b>'+esc(x.name)+'</b><span class="apBar" aria-hidden="true"><i style="width:'+pct+'%"></i></span></td>'+
+  '<td data-label="متأخرات بداية الخطة"><b class="due">'+fmt(x.arrears)+'</b></td>'+
+  '<td data-label="دفعة النهارده الثابتة"><b class="apPay">'+fmt(payOf(x))+'</b><small class="apRestM">الباقي '+fmt(restOf(x))+'</small></td>'+
+  '<td data-label="الباقي بعد دفعة النهارده">'+fmt(restOf(x))+'</td></tr>'}).join('');
+ var tools=setup?
   '<div class="np apTools"><b>عدد الأيام:</b><div class="seg apSeg" role="group" aria-label="عدد أيام سداد المتأخرات">'+presets+'</div>'+
-  '<label class="apCustom">غير كده<input id="apDays" type="number" inputmode="numeric" min="1" max="365" step="1" value="'+days+'" aria-label="عدد أيام مخصص"></label></div>'+
-  '<div class="stats"><div class="stat r">إجمالي المتأخرات<b>'+fmt(total)+'</b><small><span class="num">'+rows.length+'</span> شركة لهم متأخرات</small></div>'+
-  '<div class="stat main">المبلغ اليومي المطلوب<b>'+fmt(daily)+'</b><small>كل يوم لمدة <span class="num">'+days+'</span> '+(days===1?'يوم':'أيام')+'</small></div>'+
-  '<div class="stat c-pay">الباقي بعد دفعة النهارده<b>'+fmt(r2(total-daily))+'</b><small>لو دفعت خطة النهارده كاملة</small></div></div>'+
-  '<h2 class="apListHead">دفعة النهارده لكل شركة</h2>'+
-  '<p class="np reportNote">مرتبة من الأكبر متأخرات للأصغر. عشان تخلص في عدد الأيام اللي اخترته، ادفع نفس دفعة النهارده كل يوم.</p>'+
-  '<div class="tw mobileRowsWrap"><table class="mobileRows apRows"><thead><tr><th>الشركة</th><th>المتأخرات</th><th>دفعة النهارده</th><th>الباقي بعد الدفع</th></tr></thead><tbody>'+
-  (body||'<tr><td colspan="4" class="empty">'+emp('مفيش متأخرات','كل الشركات مسددة لحد النهارده')+'</td></tr>')+
-  '</tbody>'+(rows.length?'<tfoot><tr><th>الإجمالي</th><th data-label="المتأخرات">'+fmt(total)+'</th><th data-label="دفعة النهارده">'+fmt(daily)+'</th><th data-label="الباقي بعد الدفع">'+fmt(r2(total-daily))+'</th></tr></tfoot>':'')+
+  '<label class="apCustom">غير كده<input id="apDays" type="number" inputmode="numeric" min="1" max="365" step="1" value="'+days+'" aria-label="عدد أيام مخصص"></label>'+
+  (mgr?'<button type="button" id="apStart">'+(start>td?'تثبيت الخطة من السبت':'بدء الخطة من السبت اللي فات')+'</button>':'<span class="apCustom">بدء الخطة للمدير بس</span>')+'</div>':
+  '<div class="np apTools"><b>'+(finished?'الخطة خلصت':'الخطة شغالة من السبت '+start)+'</b>'+
+  (mgr?'<button type="button" class="sec" id="apNew">خطة جديدة من السبت الجاي</button>':'')+'</div>';
+ return '<div class="page"><div class="card arrearsPlan">'+
+  '<div class="np reportHead"><h1>خطة سداد المتأخرات</h1></div>'+
+  '<p class="np reportNote">الخطة تبدأ <b>السبت</b> بعد نزول المتأخرات الجديدة، وتاخد لقطة ثابتة لمتأخرات كل شركة. دفعة كل شركة اليومية = متأخرات اللقطة ÷ عدد الأيام، وتفضل ثابتة طول الخطة حتى لو دفعت أو استحقت فواتير جديدة أثناءها. دي خطة حساب بس، مفيش دفع بيتنفذ من هنا.</p>'+
+  tools+
+  '<div class="stats"><div class="stat r">متأخرات بداية الخطة<b>'+fmt(total)+'</b><small>لقطة السبت <span class="num">'+start+'</span> · <span class="num">'+rows.length+'</span> شركة</small></div>'+
+  '<div class="stat main">المبلغ اليومي الثابت<b>'+fmt(daily)+'</b><small>'+(finished?'الخطة انتهت':'اليوم <span class="num">'+dayNum+'</span> من <span class="num">'+days+'</span>')+'</small></div>'+
+  '<div class="stat c-pay">باقي أيام الخطة<b><span class="num">'+remaining+'</span></b><small>'+(setup?'تبدأ السبت '+start:'الباقي بعد دفعة النهارده '+fmt(rest))+'</small></div></div>'+
+  '<h2 class="apListHead">دفعة النهارده الثابتة لكل شركة</h2>'+
+  '<p class="np reportNote">مرتبة من الأكبر متأخرات في لقطة البداية للأصغر. الفواتير اللي تستحق أثناء الخطة ما تدخلش فيها وتدخل في الخطة اللي بعدها.</p>'+
+  '<div class="tw mobileRowsWrap"><table class="mobileRows apRows"><thead><tr><th>الشركة</th><th>متأخرات بداية الخطة</th><th>دفعة النهارده الثابتة</th><th>الباقي بعد دفعة النهارده</th></tr></thead><tbody>'+
+  (body||'<tr><td colspan="4" class="empty">'+emp('مفيش متأخرات في لقطة الخطة','كل الشركات مسددة لحد بداية الخطة')+'</td></tr>')+
+  '</tbody>'+(rows.length?'<tfoot><tr><th>الإجمالي</th><th data-label="متأخرات بداية الخطة">'+fmt(total)+'</th><th data-label="دفعة النهارده الثابتة">'+fmt(daily)+'</th><th data-label="الباقي بعد دفعة النهارده">'+fmt(rest)+'</th></tr></tfoot>':'')+
   '</table></div></div></div>'}
 function bindArrearsPlan(){
  document.querySelectorAll('[data-apdays]').forEach(function(b){b.onclick=function(){
-  arrearsDays=parseInt(b.dataset.apdays,10)||10;render()}});
+  arrearsDays=parseInt(b.dataset.apdays,10)||10;
+  if(db.arrearsPlan&&db.arrearsPlan.start>today()){
+   if(guardMutate()||!isMgr())return;
+   db.arrearsPlan.days=arrearsDays;save()}
+  render()}});
  var inp=document.getElementById('apDays');
  if(inp)inp.onchange=function(){var v=parseInt(inp.value,10);
   if(!isFinite(v)||v<1){inp.value=arrearsDays;return}
-  arrearsDays=Math.min(365,v);render()}}
+  arrearsDays=Math.min(365,v);
+  if(db.arrearsPlan&&db.arrearsPlan.start>today()){
+   if(guardMutate()||!isMgr())return;
+   db.arrearsPlan.days=arrearsDays;save()}
+  render()};
+ var st=document.getElementById('apStart');
+ if(st)st.onclick=function(){
+  if(guardMutate())return;
+  if(!isMgr()){deny();return}
+  var td=today(),plan=db.arrearsPlan;
+  var start=plan&&plan.start>td?plan.start:apSaturday(td,true);
+  var days=Math.max(1,Math.min(365,parseInt(arrearsDays,10)||10));
+  db.arrearsPlan={id:'ap-'+start+'-'+Date.now().toString(36),start:start,days:days,createdAt:Date.now(),
+   rows:start<=td?apSnapshot(start).map(function(x){
+    return{aid:x.aid,name:x.name,arrears:x.arrears,daily:r2(x.arrears/days)}}):[]};
+  save();render();toast(start>td?'هتتثبت الخطة يوم السبت '+start:'اتثبتت خطة السداد من السبت '+start)};
+ var nw=document.getElementById('apNew');
+ if(nw)nw.onclick=function(){
+  if(guardMutate())return;
+  if(!isMgr()){deny();return}
+  var td=today(),start=apSaturday(td,false);
+  if(start<=td)start=addDays(start,7);
+  arrearsDays=db.arrearsPlan?db.arrearsPlan.days:10;
+  db.arrearsPlan={id:'ap-'+start+'-'+Date.now().toString(36),start:start,days:arrearsDays,createdAt:Date.now(),rows:[]};
+  save();render();toast('الخطة الجديدة هتبدأ السبت '+start)}}
 /* السجل المرجعي الموحد (تدقيق + تاريخ تعديلات قديم) */
 function auditVal(v){
  if(v==null)return '—';
@@ -3501,7 +3580,7 @@ var TOUR=[
  ['#aTabs','كشف الحساب والتقرير الشهري','تبويبين بس: كشف الحساب قائمة «عرض» فيه كل الحركات أو الفواتير فقط أو المرتجعات فقط أو الدفع فقط، والتقرير الشهري للشهر اللي انت فيه.',tourAcc('st')],
  ['#aTools','حفظ PDF والطباعة والتصدير','تبويب كشف الحساب هو المكان الوحيد لأدوات الورق كلها: «حفظ PDF» بيحفظ الكشف زي ما هو لو عندك صلاحية تصدير ومشاركة، وغير كده الزر بيبقى «طباعة». من السهم جنبه: طباعة، وExcel وCSV ونص واتساب للي معاه صلاحية التصدير، وكلها ماشية مع فلتر وفترة الكشف. التقرير الشهري وكل الصفحات التانية مفيهاش طباعة ولا تصدير ولا واتساب.',tourAcc('st')],
  ['#revStrip','مراجعة المورد حركة حركة','جوه حساب المورد في كشف الحساب شريط «آخر مراجعة» وزر «مراجعة جديدة» للمدير بس. المراجعة من غير معاد ثابت: وقت ما كشف المورد يوصلك اكتب تاريخ الكشف ورصيده أو اضغط «مطابق» لو رصيد كشف المورد زي رصيد البرنامج، وعلّم على كل حركة موجودة فيه، وفيه تعليم الكل وبحث برقم الفاتورة وإضافة حركة ناقصة وتعديل مبلغ من نفس النافذة. اللي ما يتعلمش هو الفرق ويفضل باين ويترحّل للمراجعة الجاية، والمتعلم بس يروح في «عرض الأقدم». لو فيه فرق جنيه أو أكتر اختار سببه بس: توقيت أو غلط عندنا أو غلط عند المورد، وفرق الكسور اللي أقل من جنيه متجاهل وما يوقفش الاعتماد. وتقدر تتراجع عن آخر مراجعة من نفس الشريط، والموظف يشوف آخر مراجعة بس.',tourAcc('st'),true],
- ['#dRes','حركة يوم والتقارير','حركة يوم بتوريك حركات يوم الشغل: للموردين فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وموردين أخرى كل حركتها بتاريخ نفس اليوم، وتاريخ كل حركة في عمود لوحده باليوم والتاريخ على سطر واحد، وشريط اليوم والنطاق والنوع وأزرار اليوم السابق واليوم واليوم التالي متناسق فوق الجدول. وفلتر النطاق بيوري الكل أو الموردين بس أو موردين أخرى بس. والتقارير مجمعة: إجمالي المديونية وتقرير فترة وتوقع الدفعات وخطة سداد المتأخرات (تختار عدد الأيام والافتراضي 10، والبرنامج يحسب المبلغ اليومي ويوزعه على كل شركة حسب متأخراتها)، و«تقفيل اليوم» صفحة قرار مختلفة: مديونية الموردين قبل اليوم وبعده وملخص كل حساب والناقص والتنبيهات والمزامنة، وبعد المراجعة تعتمد قفل اليوم.',tourDay],
+ ['#dRes','حركة يوم والتقارير','حركة يوم بتوريك حركات يوم الشغل: للموردين فواتير الشركات العادية والمرتجعات بتاريخ اليوم اللي قبله وفواتير الشركة اللي بتاريخ اليوم والدفع بتاريخ نفس اليوم، وموردين أخرى كل حركتها بتاريخ نفس اليوم، وتاريخ كل حركة في عمود لوحده باليوم والتاريخ على سطر واحد، وشريط اليوم والنطاق والنوع وأزرار اليوم السابق واليوم واليوم التالي متناسق فوق الجدول. وفلتر النطاق بيوري الكل أو الموردين بس أو موردين أخرى بس. والتقارير مجمعة: إجمالي المديونية وتقرير فترة وتوقع الدفعات وخطة سداد المتأخرات (تبدأ السبت بعد نزول المتأخرات الجديدة بلقطة ثابتة، وتختار عدد الأيام والافتراضي 10، ودفعة كل شركة اليومية ثابتة طول الخطة وما تتغيرش بعد الدفع)، و«تقفيل اليوم» صفحة قرار مختلفة: مديونية الموردين قبل اليوم وبعده وملخص كل حساب والناقص والتنبيهات والمزامنة، وبعد المراجعة تعتمد قفل اليوم.',tourDay],
  ['#alBtn','الإشعارات','نوعين بس: لو لسه ما اتدخلتش فواتير أو مدفوعات يوم الشغل بعد وقت الفحص، ولو مديونية مورد عدّت حد تنبيه المديونية اللي حددته له في بياناته.',tourHome],
  ['#paletteGallery','ثيمات الألوان','من الإعدادات ← المظهر: 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي. الضغط على أي ثيم يطبّقه فورًا على البرنامج كله وصفحة البدء ويتحفظ.',tourSet('ap')],
  ['#setPanel','المزامنة والنسخ الاحتياطي','من الإعدادات ← المزامنة والنسخ: توصل حساب Google، وتشغّل المزامنة التلقائية، وتحفظ نسخة احتياطية. الاسترجاع وسلة المحذوفات وإقفال السنة وتصفير كل البيانات في «منطقة الخطر» آخر تبويب ومقفولة بكلمة سر المدير، والتصفير بيمسح كل الحركات والسجلات والمراجعات ويفضل الموردين والإعدادات والمستخدمين. وحفظ نسخة ومزامنة دلوقتي بيظهروا كمان في تقفيل اليوم وفحص الصحة كإجراء سياقي وقت المراجعة، وإدارتهم الأصلية هنا.',tourSet('sy'),true],
@@ -3551,6 +3630,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.1.7',date:'30 ديسمبر 2026',summary:'خطة سداد المتأخرات بقت ثابتة من السبت: الدفعة اليومية ما تتغيرش بعد الدفع.',
+  major:['خطة سداد المتأخرات بقت تبدأ السبت بعد نزول المتأخرات الجديدة وتاخد لقطة ثابتة لمتأخرات كل شركة. دفعة كل شركة اليومية = متأخرات اللقطة ÷ عدد الأيام اللي تختاره (الافتراضي 10) وتفضل ثابتة طول الخطة، فدفع أول يوم ما يغيّرش دفعة تاني يوم، والفواتير اللي تستحق أثناء الخطة ما تدخلش فيها. العداد بيوريك اليوم الكام وباقي كام يوم.'],
+  minor:[]},
  {v:'2.1.6',date:'30 ديسمبر 2026',summary:'خطة سداد المتأخرات: مبلغ يومي موزع على الشركات حسب متأخرات كل واحدة.',
   major:['من «التقارير» ← «خطة سداد المتأخرات» تختار عدد الأيام كل مرة، والافتراضي 10. البرنامج يحسب المبلغ اليومي من إجمالي المتأخرات ويوزعه على كل شركة حسب متأخراتها، ويوريك دفعة النهارده والباقي بعدها لكل شركة. دي خطة بس ومفيش دفع بيتنفذ منها.'],
   minor:[]},
@@ -3775,7 +3857,7 @@ function guideHtml(){var _wc=workCfg(),_ds=clock12(_wc.dayStart),_dc=clock12(_wc
  ['ثيمات الألوان','من الإعدادات ← المظهر تختار من 10 ثيمات تدرجية، الأساسي بنفسجي ليلي وذهبي، وكل ثيم له نهاري وليلي وتلقائي حسب الجهاز. اختيارك بيتحفظ ويبان على البرنامج وصفحة البدء، وصفحة الدخول بتتبع نفس الثيم المحفوظ من غير اختيار منها.'],
  ['تقفيل اليوم','من «تقفيل اليوم» في القائمة الجانبية أو «المزيد» على الموبايل تشوف صافي اليوم ومديونية الموردين قبل حركات يوم الشغل وبعدها بمعادلة ثابتة وملخص كل حساب اتحرك وبنود التسوية مع الرئيسية ولقطة الاعتماد المحفوظة، وتراجع الناقص وتنبيهات فحص الصحة المجمعة والمزامنة. حركات اليوم التفصيلية موجودة في قسم قابل للفتح للمراجعة، واعتماد التقفيل يقفل إضافة وتعديل وحذف ونقل حركات اليوم ده على كل الأجهزة بعد المزامنة. إعادة الفتح للمدير بس وبسبب مكتوب يتسجل في سجل التدقيق.'],
  ['التقارير وتوقع الدفعات','«التقارير» في القائمة الجانبية أو «المزيد» فيها إجمالي المديونية وتقرير فترة وتقرير فترة فيه إجمالي الموردين وموردين أخرى منفصلين وصافي الفترة، وتوقع الدفعات: المطلوب سداده للموردين خلال 7 أيام و30 يوم من مواعيد الاستحقاق، والمتأخر والرصيد السابق داخلين في الاتنين، وإجمالي المديونية صافي بعد خصم أرصدة لصالحك وباين تفكيكه.'],
-['خطة سداد المتأخرات','من «التقارير» ← «خطة سداد المتأخرات» تختار تسدد المتأخرات على كام يوم، والافتراضي 10 أيام وتقدر تختار 5 أو 7 أو 15 أو 30 أو رقم من عندك كل مرة. البرنامج يقسم إجمالي المتأخرات على عدد الأيام عشان يطلع المبلغ اليومي، ويقسم متأخرات كل شركة على نفس العدد عشان يطلع دفعة النهارده لكل شركة والباقي بعدها، فتدفع للكل كل يوم وكل واحدة على قد متأخراتها ويخلصوا مع بعض. دي خطة حساب بس ومفيش دفع بيتنفذ منها؛ سجّل الدفعات بنفسك من صفحة كل مورد.'],
+['خطة سداد المتأخرات','من «التقارير» ← «خطة سداد المتأخرات» تختار تسدد المتأخرات على كام يوم، والافتراضي 10 أيام وتقدر تختار 5 أو 7 أو 15 أو 30 أو رقم من عندك. الخطة تبدأ السبت بعد نزول المتأخرات الجديدة وتاخد لقطة ثابتة لمتأخرات كل شركة، ودفعة كل شركة اليومية = متأخرات اللقطة ÷ عدد الأيام وتفضل ثابتة طول الخطة، فالدفع ما يغيّرش دفعة تاني يوم والفواتير اللي تستحق أثناء الخطة ما تدخلش فيها وتدخل في اللي بعدها. العداد بيوريك اليوم الكام وباقي كام يوم. دي خطة حساب بس ومفيش دفع بيتنفذ منها؛ سجّل الدفعات بنفسك من صفحة كل مورد.'],
  ['السجل المرجعي وفحص الصحة','من الإعدادات ← البيانات: «السجل المرجعي» سجل واحد للمدير، التدقيق فيه هو المرجع (مين عمل إيه ومتى وقبل وبعد وسبب الحساس) وتاريخ سجل التعديلات القديم باين جواه موسوم، فمش محتاج تدور في سجلين. وفحص صحة البيانات بيوريك أي مشكلة روابط أو تكرار أو أرقام أو تواريخ أو تقفيل أو مزامنة، وكل تنبيه تحته تفاصيل الحساب والحركة أو العملية والوقت وزر «حل المشكلة» أو الخطوة المطلوبة من مكانه، من غير إصلاح أو حذف تلقائي ومن غير ما يكون مجرد تنبيه. والرقم للفاتورة والمرتجع المرتبط بيها: الدفع بلا خانة رقم فلا تنبيه تكرار ولا غياب رقم عليه، والمرتجع رقمه رقم فاتورته فمرتجعات كتير بنفس الرقم طبيعية من غير تنبيه تكرار، وتنبيه الرقم المكرر شغال على فاتورتين بنفس الرقم. وتقفيل اليوم العادي مش عملية حساسة ومش محتاج سبب، والعمليات القديمة اللي من غير سبب بتتجمع في تنبيه واحد للمراجعة بدل تنبيه لكل عملية؛ إعادة فتح يوم مقفول لسه محتاجة سبب مكتوب.'],
  ['التحديثات','من الإعدادات ← حول البرنامج تقدر تفحص التحديثات. التحديث يدوي دايمًا وبعد نسخة احتياطية، ومفيش تحديث صامت.'],
  ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وبتتزامن على Google Drive بتاعك في مجلد «دفتر الصيدلية — مزامنة» بسجل عمليات لكل جهاز وملف بيانات مرآة ونسخ احتياطية — مفيش سيرفر تاني للبرنامج. وعلى نسخة الكمبيوتر فيه نسخ احتياطية على الجهاز نفسه في مجلد PharmacyBackups جوه Documents. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع. سياسة الخصوصية كاملة من رابط «سياسة الخصوصية» تحت الدليل ده. على الموبايل، لو المزامنة مفعلة ومتصلة بحساب Google ودخوله انتهى، البرنامج بيحاول يجدد الدخول وقت صفحة البدء من غير ما يعطّل الفتح؛ ولو Google منع النافذة من غير لمسة، بيحاول مرة واحدة مع ضغطة «دخول» أو أول لمسة لو تسجيل الدخول محفوظ.'],

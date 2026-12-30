@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 2.1.6', cfg.version, '2.1.6');
+eq('version 2.1.7', cfg.version, '2.1.7');
 const appCoreTxt = fs.readFileSync(__dirname + '/../ui/app-core.js', 'utf8');
 ok('home has no mode toggle, always full details', !appCoreTxt.includes("modeSegHtml('+2')") && appCoreTxt.includes("homeExtra") && !appCoreTxt.includes('homeCompact'));
 ok('fullscreen F11 bridges without topbar button', appCoreTxt.includes('toggleFs') && appCoreTxt.includes("'F11'") && appCoreTxt.includes('pharmacyFullscreen') && appCoreTxt.includes('PharmacyAndroidFullscreen') && appCoreTxt.includes('requestFullscreen') && !fs.readFileSync(__dirname + '/../ui/shell.html','utf8').includes('id="fsBtn"'));

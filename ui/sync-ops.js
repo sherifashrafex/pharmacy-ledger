@@ -100,7 +100,7 @@ window.PharmacyOps = (function () {
       var c = clone(a) || {}; c.tx = []; return c;
     });
     out.trash = []; out.log = []; out.audit = []; out.dayCloses = [];
-    out.archive = []; out.del = []; out.snooze = {}; out.picks = {}; out.reviews = []; delete out.workday;
+    out.archive = []; out.del = []; out.snooze = {}; out.picks = {}; out.reviews = []; delete out.workday; delete out.arrearsPlan;
     if (epoch) out.epoch = clone(epoch);
     return out;
   }
@@ -120,6 +120,7 @@ window.PharmacyOps = (function () {
       return saw.every(function (s2) { return ((r.v || {})[s2.d] || 0) >= s2.s; });
     });
     if (!blocked) return false;
+    if (o.e === 'doc' && o.f === 'arrearsPlan') return true;
     if (o.op === 'resolve' || o.op === 'conflict') return true; // قرار قديم ممكن يبعث حركة
     if (o.op === 'delmark') return true;
     return o.e === 'tx' || o.e === 'trash' || o.e === 'archive' ||
@@ -251,7 +252,7 @@ window.PharmacyOps = (function () {
       Object.keys(na2).forEach(function (k) { if (!pa2[k]) ops.push({ op: 'add', e: 'audit', r: k, p: clone(na2[k]) }); });
     })();
 
-    ['grace', 'pname', 'logo', 'snooze', 'users', 'epoch', 'workday'].forEach(function (f) {
+    ['grace', 'pname', 'logo', 'snooze', 'users', 'epoch', 'workday', 'arrearsPlan'].forEach(function (f) {
       if (same(prev[f], next[f])) return;
       ops.push({ op: 'set', e: 'doc', f: f, o: clone(prev[f]), n: clone(next[f]) });
     });
@@ -316,7 +317,7 @@ window.PharmacyOps = (function () {
     if (ne && (!pe || pe.id !== ne.id)) {
       var kept = ops.filter(function (o) {
         if (o.e === 'acc') { if (o.op === 'add' && o.p) o.p.tx = []; return true; }
-        if (o.e === 'doc' && o.f !== 'snooze' && o.f !== 'epoch') return true;
+        if (o.e === 'doc' && o.f !== 'snooze' && o.f !== 'epoch' && o.f !== 'arrearsPlan') return true;
         return false;
       });
       return [{ op: 'reset', e: 'doc', r: ne.id, p: clone(ne) }].concat(kept);

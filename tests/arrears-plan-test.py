@@ -23,7 +23,7 @@ def seed(theme='light', palette='violet-gold'):
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'testsalt',hash:'%HASH%',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'%HASH%'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.6');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.7');
  localStorage.setItem('ledger-theme','%THEME%');localStorage.setItem('ledger-palette','%PAL%');
  document.documentElement.setAttribute('data-theme','%THEME%');
  document.documentElement.setAttribute('data-palette','%PAL%');
@@ -38,36 +38,52 @@ TEST = r"""
  const R=[];const ok=(n,c)=>R.push((c?'PASS ':'FAIL ')+n);
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  await wait(1000);
- const txBefore=JSON.parse(localStorage.getItem('ledger-accounts-v1')).accounts
-   .reduce((r,a)=>r+a.tx.length,0);
- if(innerWidth>1100){
-   document.getElementById('railRepBtn').click();await wait(200);
-   document.querySelector('[data-reppage="ap"]').click();
- }else{
-   document.querySelector('[data-appnav="more"]').click();await wait(300);
-   const rep=[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('التقارير'));
-   if(rep)rep.click();await wait(300);
-   const ap=[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('خطة سداد'));
-   if(ap)ap.click();
- }
- await wait(500);
- const txt=document.body.innerText;
+ const openPlan=async()=>{
+   if(innerWidth>1100){
+     document.getElementById('railRepBtn').click();await wait(200);
+     document.querySelector('[data-reppage="ap"]').click();
+   }else{
+     document.querySelector('[data-appnav="more"]').click();await wait(300);
+     const rep=[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('التقارير'));
+     if(rep)rep.click();await wait(300);
+     const ap=[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('خطة سداد'));
+     if(ap)ap.click();
+   }
+   await wait(500);
+ };
+ await openPlan();
+ let txt=document.body.innerText;
  ok('plan page opens',!!document.querySelector('.arrearsPlan'));
  ok('default 10 days',document.querySelector('[data-apdays="10"]').classList.contains('on'));
  ok('total 116000',txt.includes('116,000.00'));
  ok('daily 11600',txt.includes('11,600.00'));
  ok('first pays 5000',txt.includes('5,000.00'));
  ok('nile pays 1000',txt.includes('1,000.00'));
- ok('remaining shown',txt.includes('45,000.00')&&txt.includes('104,400.00'));
  ok('5 rows',document.querySelectorAll('.apRows tbody tr').length===5);
  document.querySelector('[data-apdays="5"]').click();await wait(400);
  ok('5 days daily 23200',document.body.innerText.includes('23,200.00'));
- const inp=document.getElementById('apDays');inp.value='4';
+ const inp=document.getElementById('apDays');inp.value='10';
  inp.dispatchEvent(new Event('change',{bubbles:true}));await wait(400);
- ok('custom 4 daily 29000',document.body.innerText.includes('29,000.00'));
- const txAfter=JSON.parse(localStorage.getItem('ledger-accounts-v1')).accounts
-   .reduce((r,a)=>r+a.tx.length,0);
- ok('no payments executed',txAfter===txBefore);
+ ok('custom back to 10 daily 11600',document.body.innerText.includes('11,600.00'));
+ document.getElementById('apStart').click();await wait(500);
+ txt=document.body.innerText;
+ const plan1=JSON.parse(localStorage.getItem('ledger-accounts-v1')).arrearsPlan;
+ ok('plan saved saturday snapshot',!!plan1&&new Date(plan1.start+'T12:00:00').getDay()===6&&plan1.rows.length===5);
+ ok('counter shown',txt.includes('باقي أيام الخطة')&&txt.includes('اليوم'));
+ ok('fixed daily after start',txt.includes('11,600.00')&&txt.includes('5,000.00'));
+ /* دفع أول يوم + فاتورة تستحق أثناء الخطة: الرقم الثابت ما يتغيرش */
+ const db=window.__pharmTest.data();
+ const a=db.accounts[0];
+ const td=db.workday.day;
+ a.tx.push({id:'pay-plan-1',ts:Date.now(),type:'pay',no:'',date:td,amount:5000,note:'دفعة خطة'});
+ a.tx.push({id:'inv-plan-new',ts:Date.now()+1,type:'inv',no:'999',date:td,amount:70000,note:'فاتورة أثناء الخطة'});
+ window.__pharmTest.save();await wait(300);
+ await openPlan();
+ txt=document.body.innerText;
+ const plan2=JSON.parse(localStorage.getItem('ledger-accounts-v1')).arrearsPlan;
+ ok('payment does not change next daily',txt.includes('11,600.00')&&txt.includes('5,000.00')&&!txt.includes('4,500.00'));
+ ok('snapshot unchanged',plan2.rows[0].arrears===50000&&plan2.rows[0].daily===5000);
+ ok('new invoice excluded',txt.includes('116,000.00'));
  ok('font loaded',document.fonts&&document.fonts.check('16px ShamelSans'));
  ok('no horizontal overflow',document.documentElement.scrollWidth<=innerWidth+1);
  const card=document.querySelector('.arrearsPlan').getBoundingClientRect();
@@ -75,8 +91,7 @@ TEST = r"""
  const cs=getComputedStyle(document.documentElement);
  R.push('INFO theme='+document.documentElement.dataset.theme+
    ' palette='+document.documentElement.dataset.palette+
-   ' g='+cs.getPropertyValue('--g').trim()+
-   ' gold='+cs.getPropertyValue('--gold').trim()+
+   ' start='+plan2.start+' g='+cs.getPropertyValue('--g').trim()+
    ' payColor='+getComputedStyle(document.querySelector('.apPay')).color);
  return R.join('\n');
 })()
@@ -134,7 +149,7 @@ if mode == 'preview':
            "else{document.querySelector('[data-appnav=\"more\"]').click();await wait(300);"
            "[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('التقارير')).click();await wait(300);"
            "[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('خطة سداد')).click();}"
-           "await wait(600);window.scrollTo(0,0);"
+           "await wait(600);const st=document.getElementById('apStart');if(st){st.click();await wait(7600);}window.scrollTo(0,0);"
            "return (document.fonts&&document.fonts.check('16px ShamelSans')?'FONT-OK ':'FONT? ')"
            "+document.documentElement.dataset.theme+' '+document.documentElement.dataset.palette"
            "+' overflow='+(document.documentElement.scrollWidth-innerWidth);})()")
