@@ -54,7 +54,7 @@ TEST_NORMAL = r"""
  const db=()=>JSON.parse(localStorage.getItem('ledger-accounts-v1'));
  const badge=()=>document.getElementById('workdayBadge');
  const badgeOk=()=>{const b=badge(),r=b&&b.getBoundingClientRect();
-   if(innerWidth<=700)return !!b&&getComputedStyle(b).display==='none'&&
+   if(innerWidth<=700)return !!b&&(getComputedStyle(b).display==='none'||getComputedStyle(b).display==='contents')&&getComputedStyle(b.querySelector('.wb-label')).display==='none'&&
      document.getElementById('workdayBadgeDate').textContent===db().workday.day;
    const tools=document.querySelector('#topbar .tools'),title=document.getElementById('pageTitle');
    return !!b&&b.textContent.indexOf('يوم الشغل:')>-1&&
@@ -125,7 +125,7 @@ TEST_DUE = r"""
    return d&&d.style.display==='flex'?d.textContent:''};
  const btn=t=>$$('.dbtn button').filter(b=>b.textContent.trim()===t)[0];
  const badgeOk=()=>{const b=document.getElementById('workdayBadge'),r=b.getBoundingClientRect();
-   if(innerWidth<=700)return getComputedStyle(b).display==='none'&&
+   if(innerWidth<=700)return (getComputedStyle(b).display==='none'||getComputedStyle(b).display==='contents')&&getComputedStyle(b.querySelector('.wb-label')).display==='none'&&
      document.getElementById('workdayBadgeDate').textContent===db().workday.day;
    return b.textContent.indexOf(db().workday.day)>-1&&r.width>100&&r.right<=innerWidth+1&&
      r.right<document.getElementById('pageTitle').getBoundingClientRect().left};

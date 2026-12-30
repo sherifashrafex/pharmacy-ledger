@@ -21,9 +21,9 @@ SEED = r"""<script>(function(){
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'testsalt',hash:'%HASH%',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'%HASH%'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.5');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','%VER%');
  localStorage.removeItem('ledger-sync-on');window.__PHARMACY_TEST__=1;
-})();</script>""".replace('%HASH%', PW_HASH)
+})();</script>""".replace('%HASH%', PW_HASH).replace('%VER%', build.config()[1])
 page = HTML.replace('<nav class="rail', SEED + '<nav class="rail', 1)
 out = ROOT / 'shots-review'; out.mkdir(exist_ok=True)
 f = out / 'alerts-fixed.html'; f.write_text(page, encoding='utf-8')
@@ -34,17 +34,19 @@ JS = r"""
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  await wait(1000);
  document.body.insertAdjacentHTML('beforeend','<div id="testTall" style="height:3000px"></div>');
- window.scrollTo(0,0);await wait(200);
+ /* الفتح بعد النزول في الصفحة هو الحالة اللي رجعت فيها المشكلة:
+    قفل السكرول كان بيكسر التصاق الشريط العلوي فالنافذة تتحسب بره الشاشة */
+ window.scrollTo(0,1400);await wait(200);
  const bell=document.getElementById('alBtn'),panel=document.getElementById('alPanel');
  bell.click();await wait(300);
  const r1=panel.getBoundingClientRect(),b1=bell.getBoundingClientRect();
  ok('panel open',panel.style.display==='block');
  ok('panel fixed',getComputedStyle(panel).position==='fixed');
  ok('panel attached under bell',Math.abs(r1.top-b1.bottom)<40&&r1.left>=-1&&r1.right<=innerWidth+1);
- /* تمرير الصفحة والنافذة مفتوحة: المكان ما يتغيرش */
- document.documentElement.classList.remove('modal-scroll-lock');
- document.body.classList.remove('modal-scroll-lock');
- window.scrollTo(0,1400);window.dispatchEvent(new Event('scroll'));
+ ok('panel and bell inside viewport after scrolling down',
+    r1.top>=0&&r1.bottom<=innerHeight+1&&b1.top>=-1&&b1.bottom<=innerHeight+1);
+ /* تمرير الصفحة والنافذة مفتوحة بحالتها الحقيقية: المكان ما يتغيرش */
+ window.scrollTo(0,2600);window.dispatchEvent(new Event('scroll'));
  document.dispatchEvent(new Event('scroll',{bubbles:true}));
  await wait(300);
  const r2=panel.getBoundingClientRect();
