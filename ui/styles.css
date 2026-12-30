@@ -4480,3 +4480,9 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
 @media screen and (max-width:700px){
  .arrearsPlan .stats{grid-template-columns:minmax(0,1fr)!important}
 }
+
+/* شريط تقدم تنزيل التحديث — ألوان الثيم الحالي */
+.updProg{margin-top:14px}
+.updTrack{height:10px;border-radius:999px;background:var(--card2,var(--card));border:1px solid var(--line);overflow:hidden}
+.updBar{height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--g),var(--g2));transition:width .25s ease}
+.updProg small{display:block;margin-top:7px;color:var(--mute);font-size:13px}

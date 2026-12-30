@@ -339,6 +339,73 @@ function osLabel() {
 }
 ipcMain.handle('app:info', () => ({ version: app.getVersion(), os: osLabel() }));
 ipcMain.handle('app:version', () => app.getVersion());
+// ===== التحديث المباشر من GitHub جوه البرنامج (2.2.0) =====
+// بينزّل المثبت من Release الريبو الرسمي بس، يتحقق من الحجم وبصمة SHA-256،
+// وبعدين يشغّل المثبت. مفيش تحديث صامت: بيبدأ بضغطة المستخدم من الواجهة.
+const updHttps = require('https');
+const crypto = require('crypto');
+let _updBusy = false;
+function updDownload(url, dest, size, onPct, redirects) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) return reject(new Error('تحويلات كتير'));
+    updHttps.get(url, { headers: { 'User-Agent': 'PharmacyLedger-Updater' } }, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        res.resume();
+        const next = new URL(res.headers.location, url);
+        if (next.protocol !== 'https:') return reject(new Error('رابط غير آمن'));
+        return resolve(updDownload(next.toString(), dest, size, onPct, redirects + 1));
+      }
+      if (res.statusCode !== 200) { res.resume(); return reject(new Error('التنزيل وقف (' + res.statusCode + ')')); }
+      const hash = crypto.createHash('sha256');
+      const out = fs.createWriteStream(dest);
+      let got = 0, lastPct = -1;
+      res.on('data', (chunk) => {
+        got += chunk.length; hash.update(chunk);
+        const pct = size > 0 ? Math.min(99, Math.floor(got * 100 / size)) : 0;
+        if (pct !== lastPct) { lastPct = pct; try { onPct(pct); } catch (x) {} }
+      });
+      res.pipe(out);
+      out.on('finish', () => out.close(() => resolve({ bytes: got, sha256: hash.digest('hex') })));
+      out.on('error', reject); res.on('error', reject);
+    }).on('error', reject);
+  });
+}
+ipcMain.handle('update:downloadInstall', async (e, asset) => {
+  if (_updBusy) return { ok: false, error: 'فيه تنزيل شغال بالفعل' };
+  try {
+    const url = String((asset && asset.url) || '');
+    const name = String((asset && asset.name) || '');
+    const size = Number((asset && asset.size) || 0);
+    const digest = String((asset && asset.digest) || '').toLowerCase();
+    if (!url.startsWith('https://github.com/sherifashrafex/pharmacy-ledger/releases/download/'))
+      return { ok: false, error: 'رابط التحديث مش من GitHub الرسمي' };
+    if (!/^PharmacyLedger-Setup-[0-9.]+\.exe$/.test(name))
+      return { ok: false, error: 'اسم ملف المثبت مش مظبوط' };
+    if (!(size > 0) || !/^[0-9a-f]{64}$/.test(digest))
+      return { ok: false, error: 'بيانات التحقق من الملف ناقصة' };
+    _updBusy = true;
+    const dir = path.join(app.getPath('temp'), 'PharmacyLedgerUpdate');
+    fs.mkdirSync(dir, { recursive: true });
+    const part = path.join(dir, name + '.part');
+    const dest = path.join(dir, name);
+    const r = await updDownload(url, part, size, (pct) => {
+      try { e.sender.send('update:progress', { pct }); } catch (x) {}
+    }, 0);
+    if (r.bytes !== size) { try { fs.unlinkSync(part); } catch (x) {}
+      return { ok: false, error: 'حجم الملف اللي نزل مش زي المعلن' }; }
+    if (r.sha256 !== digest) { try { fs.unlinkSync(part); } catch (x) {}
+      return { ok: false, error: 'بصمة الملف مش مطابقة، فوقفنا التثبيت' }; }
+    fs.renameSync(part, dest);
+    try { e.sender.send('update:progress', { pct: 100 }); } catch (x) {}
+    const child = spawn(dest, [], { detached: true, stdio: 'ignore' });
+    child.unref();
+    setTimeout(() => { try { app.quit(); } catch (x) {} }, 1200);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err || 'تعذر التنزيل') };
+  } finally { _updBusy = false; }
+});
+
 ipcMain.handle('backup:info', () => ({ dir: getDir() }));
 // تصفير كل البيانات: كل نسخ فولدر النسخ ونسخ ملف البيانات الجانبية
 // (.bak/.tmp/.corrupt) تتمسح، فمفيش أثر محلي يرجّع البيانات الممسوحة.

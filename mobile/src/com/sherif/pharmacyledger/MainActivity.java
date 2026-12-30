@@ -34,6 +34,12 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
 
 /**
  * غلاف أندرويد ل«دفتر الصيدلية»: بيفتح صفحة الويب نفسها
@@ -168,6 +174,93 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    // التحديث المباشر من GitHub جوه البرنامج (2.2.0): تنزيل APK، تحقق حجم وبصمة،
+    // وبعدين فتح تأكيد تثبيت أندرويد. مفيش تثبيت صامت.
+    public class UpdateBridge {
+        @JavascriptInterface
+        public void downloadInstall(final String url, final String name,
+                                    final long size, final String digest) {
+            new Thread(() -> {
+                String err = null;
+                try {
+                    if (url == null || !url.startsWith(
+                            "https://github.com/sherifashrafex/pharmacy-ledger/releases/download/"))
+                        throw new Exception("رابط التحديث مش من GitHub الرسمي");
+                    if (name == null || !name.matches("PharmacyLedger-[0-9.]+\\.apk"))
+                        throw new Exception("اسم ملف التحديث مش مظبوط");
+                    if (size <= 0 || digest == null || !digest.matches("[0-9a-f]{64}"))
+                        throw new Exception("بيانات التحقق من الملف ناقصة");
+                    File dir = new File(getCacheDir(), "update");
+                    if (!dir.exists()) dir.mkdirs();
+                    File part = new File(dir, name + ".part");
+                    File dest = new File(dir, name);
+                    MessageDigest md = MessageDigest.getInstance("SHA-256");
+                    long got = 0; int lastPct = -1;
+                    String cur = url;
+                    InputStream in = null;
+                    for (int hop = 0; hop <= 5; hop++) {
+                        HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
+                        c.setInstanceFollowRedirects(false);
+                        c.setRequestProperty("User-Agent", "PharmacyLedger-Updater");
+                        int code = c.getResponseCode();
+                        if (code >= 300 && code < 400) {
+                            String loc = c.getHeaderField("Location");
+                            c.disconnect();
+                            if (loc == null || !loc.startsWith("https://"))
+                                throw new Exception("رابط غير آمن");
+                            cur = loc; continue;
+                        }
+                        if (code != 200) throw new Exception("التنزيل وقف (" + code + ")");
+                        in = c.getInputStream(); break;
+                    }
+                    if (in == null) throw new Exception("تعذر التنزيل");
+                    try (FileOutputStream out = new FileOutputStream(part)) {
+                        byte[] buf = new byte[65536]; int n;
+                        while ((n = in.read(buf)) > 0) {
+                            out.write(buf, 0, n); md.update(buf, 0, n); got += n;
+                            int pct = (int) Math.min(99, got * 100 / size);
+                            if (pct != lastPct) { lastPct = pct; jsProgress(pct); }
+                        }
+                    }
+                    in.close();
+                    if (got != size) { part.delete(); throw new Exception("حجم الملف اللي نزل مش زي المعلن"); }
+                    StringBuilder hex = new StringBuilder();
+                    for (byte b : md.digest()) hex.append(String.format("%02x", b));
+                    if (!hex.toString().equals(digest)) {
+                        part.delete(); throw new Exception("بصمة الملف مش مطابقة، فوقفنا التثبيت");
+                    }
+                    if (dest.exists()) dest.delete();
+                    if (!part.renameTo(dest)) throw new Exception("تعذر تجهيز ملف التحديث");
+                    jsProgress(100);
+                    Uri uri = Uri.parse("content://" + getPackageName()
+                            + ".fileprovider/" + dest.getName());
+                    Intent intent = new Intent(Intent.ACTION_VIEW);
+                    intent.setDataAndType(uri, "application/vnd.android.package-archive");
+                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    runOnUiThread(() -> {
+                        try { startActivity(intent); }
+                        catch (ActivityNotFoundException e) {
+                            Toast.makeText(MainActivity.this,
+                                    "مش لاقي مثبت يفتح ملف التحديث", Toast.LENGTH_LONG).show();
+                        }
+                    });
+                } catch (Exception e) {
+                    err = e.getMessage() != null ? e.getMessage() : "تعذر التنزيل";
+                }
+                final String ferr = err;
+                runOnUiThread(() -> web.evaluateJavascript(
+                        "window.__updDone&&window.__updDone(" + (ferr == null) + ","
+                        + org.json.JSONObject.quote(ferr == null ? "" : ferr) + ")", null));
+            }).start();
+        }
+        private void jsProgress(final int pct) {
+            runOnUiThread(() -> web.evaluateJavascript(
+                    "window.__updProgress&&window.__updProgress(" + pct + ")", null));
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -209,6 +302,7 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new ThemeBridge(), "PharmacyAndroidTheme");
         web.addJavascriptInterface(new FullscreenBridge(), "PharmacyAndroidFullscreen");
+        web.addJavascriptInterface(new UpdateBridge(), "PharmacyAndroidUpdate");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {

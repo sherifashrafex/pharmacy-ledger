@@ -47,3 +47,9 @@ contextBridge.exposeInMainWorld('pharmacySync', {
   disconnect: () => ipcRenderer.invoke('sync:disconnect'),
   graph: (req) => ipcRenderer.invoke('sync:graph', req)
 });
+
+// التحديث المباشر من GitHub جوه البرنامج (2.2.0)
+contextBridge.exposeInMainWorld('pharmacyUpdate', {
+  downloadInstall: (asset) => ipcRenderer.invoke('update:downloadInstall', asset),
+  onProgress: (cb) => ipcRenderer.on('update:progress', (e, p) => cb(p))
+});
