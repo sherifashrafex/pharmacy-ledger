@@ -2884,9 +2884,6 @@ html,body{overflow-x:clip}
   .monthAllRows th:nth-child(1){width:14%}.monthAllRows th:nth-child(2){width:19%}
   .monthAllRows th:nth-child(3){width:16%}.monthAllRows th:nth-child(4){width:19%}
   .monthAllRows th:nth-child(5){width:16%}.monthAllRows th:nth-child(6){width:16%}
-  .fcRows th:nth-child(1){width:28%}.fcRows th:nth-child(2){width:16%}
-  .fcRows th:nth-child(3){width:16%}.fcRows th:nth-child(4){width:14%}
-  .fcRows th:nth-child(5){width:14%}.fcRows th:nth-child(6){width:12%}
   .closeAccTable th:nth-child(1){width:30%}.closeAccTable th:nth-child(2){width:14%}
   .closeAccTable th:nth-child(3){width:12%}.closeAccTable th:nth-child(4){width:14%}
   .closeAccTable th:nth-child(5){width:14%}.closeAccTable th:nth-child(6){width:16%}
@@ -3574,7 +3571,6 @@ body.railmini #railAva .uava{width:38px;height:38px}
  body.railmini{padding-inline-start:86px}body.railmini .rail{width:86px}body.railmini #dlg{padding-inline-start:calc(86px + 16px)} #setPanel{left:calc(236px + (100vw - 236px)/2);width:min(1020px,calc(100vw - 236px - 40px))}
  .palette-gallery{grid-template-columns:repeat(5,minmax(0,1fr))}
  .dayRows th:nth-child(2){width:30%}.dayRows.noNote th:nth-child(2){width:42%}
- .fcRows th:nth-child(1){width:24%}.fcRows th:nth-child(2){width:20%}
 }
 @media screen and (max-width:700px){
  /* OPPO Reno6: عرض CSS حوالي 360، خط مقروء ولمس 44px */
@@ -3678,7 +3674,6 @@ body.railmini #railAva .uava{width:38px;height:38px}
  .settings-card{max-width:860px;margin-inline:auto;width:100%}
  .set-row{grid-template-columns:minmax(240px,1fr) minmax(200px,260px);gap:18px}
  .reportNote{max-width:900px}
- .fcRows td:nth-child(5),.fcRows td:nth-child(6){color:var(--mute)}
 }
 @media screen and (max-width:700px){
  .qacts{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -3727,7 +3722,6 @@ body.railmini #railAva .uava{width:38px;height:38px}
  .mobileRows tfoot th[colspan]{grid-column:auto}
  .mobileRows tfoot th:last-child{text-align:end;white-space:nowrap}
  .mobileRows tfoot th:empty{display:none}
- .prRows tfoot th,.fcRows tfoot th{font-size:13px;line-height:1.45}
  .accActs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
  .accActs button{min-width:0;padding-inline:4px;font-size:13px}
  #setPanel .stabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;gap:6px;padding:10px}
@@ -4461,8 +4455,9 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
 .apBar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--gold),var(--g2))}
 .apPay{color:var(--c-ok)}
 .apRestM{display:none;color:var(--mute);margin-top:3px}
-.apRows th:nth-child(1){width:34%}.apRows th:nth-child(2){width:22%}
-.apRows th:nth-child(3){width:22%}.apRows th:nth-child(4){width:22%}
+.apRows th:nth-child(1){width:28%}.apRows th:nth-child(2){width:18%}
+.apRows th:nth-child(3){width:18%}.apRows th:nth-child(4){width:18%}
+.apRows th:nth-child(5){width:18%}
 @media screen and (max-width:700px){
  .apTools{align-items:stretch}
  .apSeg{flex:1 1 100%}
@@ -4470,10 +4465,10 @@ body.lite .rail,body.lite .topbar,body.lite .stat.main,body.lite .hcard.hero,bod
  .apCustom{flex:1}.apCustom input{flex:1}
  .apRows tbody tr{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)!important}
  .apRows tbody td:first-child{grid-column:auto!important}
- .apRows tbody td:nth-child(4){display:none}
+ .apRows tbody td:nth-child(3),.apRows tbody td:nth-child(5){display:none}
  .apRestM{display:block}
  .apRows tfoot tr{grid-template-columns:minmax(0,1fr) auto auto!important}
- .apRows tfoot th:nth-child(4){display:none}
+ .apRows tfoot th:nth-child(3),.apRows tfoot th:nth-child(5){display:none}
 }
 .arrearsPlan .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .arrearsPlan .stats .stat{min-width:0}

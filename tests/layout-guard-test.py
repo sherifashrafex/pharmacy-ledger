@@ -871,7 +871,7 @@ TEST = r"""<script>
    else if(p==='arrears'){click(document.querySelector('[data-ar-toggle]'));await wait(450);
     var ar=document.getElementById('arrearsDetails');if(ar)ar.scrollIntoView({block:'start'})}
    else{click(document.getElementById('editAccBtn'));await wait(450)}}
-  else if(p==='sum'||p==='pr'||p==='fc')await goReports(p);
+  else if(p==='sum'||p==='pr'||p==='ap')await goReports(p);
   else if(p==='day'){nav('day');await wait(500)}
   else if(p==='close')await goClose();
   else if(p==='guide'||p==='whatsnew'){
@@ -1015,7 +1015,7 @@ setTimeout(() => { proc.kill(); process.exit(1); }, 90000);
 """
 
 CORE_STATES = ['home','suppliers','others','statement','monthly','entry','quick','arrears',
- 'entry-other','sum','pr','fc','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
+ 'entry-other','sum','pr','ap','day','close','guide','set-ph','set-ap','set-ac','set-sy','set-da',
  'set-ab','set-dz','alerts','help','whatsnew','search','more-sheet',
  'reports-sheet','add-sheet','health','audit','employees','account-dialog',
  'home-detail','moves-detail','railmini','set-ap-mini','railsub','railsub-rep','login-picker','login-password']

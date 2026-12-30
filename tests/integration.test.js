@@ -164,38 +164,8 @@ eq([legacyHealth.ok, legacyHealth.blockers.length, legacyHealth.warnings.length]
 ok(!codes(legacyHealth).some(c => c.indexOf('alloc-') === 0), 'فحص الصحة بلا أكواد توزيع');
 ok(JSON.stringify(legacyAllocDb) === legacySnap, 'فحص الصحة لا يمسح alloc القديم');
 
-/* ---------- توقع الدفعات ---------- */
-const fcToday = '2026-12-21';
-const fcA = { id: 'fa', name: 'أ', term: 1, tu: 'w', tx: [
-  { id: 'fop', type: 'open', date: '2026-11-01', amount: 100 },
-  { id: 'fi1', type: 'inv', date: '2026-12-14', amount: 200, no: '1' }, /* استحقاق 2026-12-18 متأخر */
-  { id: 'fi2', type: 'inv', date: '2026-12-20', amount: 300, no: '2' }  /* استحقاق 2026-12-25 */
-] };
-const fcB = { id: 'fb', name: 'ب', term: 7, tu: 'd', tx: [
-  { id: 'fbi', type: 'inv', date: '2026-12-21', amount: 70, no: '1' } /* استحقاق 2026-12-28 = اليوم+7 */
-] };
-const fcC = { id: 'fc', name: 'ج', term: 30, tu: 'd', tx: [
-  { id: 'fci', type: 'inv', date: '2026-12-21', amount: 30, no: '1' } /* استحقاق 2027-01-20 = اليوم+30 */
-] };
-const fcD = { id: 'fd', name: 'د', term: 31, tu: 'd', tx: [
-  { id: 'fdi', type: 'inv', date: '2026-12-21', amount: 31, no: '1' } /* بعد 30 يوم */
-] };
-const fcOth = { id: 'fo', name: 'أخرى', kind: 'oth', tx: [
-  { id: 'foi', type: 'inv', date: '2026-12-01', amount: 999, no: '1' }
-] };
-const fcSnap = JSON.stringify([fcA, fcB, fcC, fcD, fcOth]);
-const fc = I.forecast([fcB, fcOth, fcD, fcA, fcC], fcToday);
-eq([fc.d7, fc.d30, fc.arrears, fc.total, fc.gross, fc.credit], [670, 700, 300, 731, 731, 0],
-  'توقع: سابق+متأخر في النافذتين، حد 7 و30 داخل، وبعدهما بره، وأخرى مستبعدة');
-eq(fc.rows.map(r => r.account.id), ['fa', 'fb', 'fc', 'fd'], 'صفوف التوقع موردين بس مرتبة d30 تنازلي');
-eq(fc.rows[0], { account: fcA, d7: 600, d30: 600, arrears: 300, balance: 600, nearestDue: '2026-12-18', hasOpen: true, nearestKind: 'open' },
-  'صف مورد: أقرب استحقاق هو المتأخر');
-ok(fc.rows[2].d7 === 0 && fc.rows[2].d30 === 30, 'استحقاق اليوم+30 في d30 بس');
-ok(fc.rows[3].d7 === 0 && fc.rows[3].d30 === 0 && fc.rows[3].balance === 31, 'بعد 30 يوم بره النافذتين');
-ok(JSON.stringify([fcA, fcB, fcC, fcD, fcOth]) === fcSnap, 'التوقع لا يغيّر البيانات ولا aging');
-eq(I.forecast(null, fcToday), { d7: 0, d30: 0, arrears: 0, total: 0, gross: 0, credit: 0, rows: [] }, 'توقع فارغ');
-
 /* ---------- فحص الصحة ---------- */
+const fcToday = '2026-12-21';
 const cleanDb = { accounts: [
   { id: 'c1', name: 'نظيف', term: 1, tu: 'w', tx: [
     { id: 'ct1', type: 'inv', date: '2026-12-20', amount: 100, no: '1', ts: 10 },

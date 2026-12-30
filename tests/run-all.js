@@ -17,7 +17,7 @@ function eq(name, a, b) { n++; try { assert.deepStrictEqual(a, b); } catch (e) {
 
 const T = '2026-12-21'; // يوم مرجعي ثابت (اتنين)
 // ---- الإعداد ----
-eq('version 2.1.7', cfg.version, '2.1.7');
+eq('version 2.1.8', cfg.version, '2.1.8');
 const appCoreTxt = fs.readFileSync(__dirname + '/../ui/app-core.js', 'utf8');
 ok('home has no mode toggle, always full details', !appCoreTxt.includes("modeSegHtml('+2')") && appCoreTxt.includes("homeExtra") && !appCoreTxt.includes('homeCompact'));
 ok('fullscreen F11 bridges without topbar button', appCoreTxt.includes('toggleFs') && appCoreTxt.includes("'F11'") && appCoreTxt.includes('pharmacyFullscreen') && appCoreTxt.includes('PharmacyAndroidFullscreen') && appCoreTxt.includes('requestFullscreen') && !fs.readFileSync(__dirname + '/../ui/shell.html','utf8').includes('id="fsBtn"'));
@@ -438,7 +438,7 @@ ok('legacy alloc survives cleanTx', appCore.includes('o.alloc=al'));
 ok('allocation UI removed', !appCore.includes('allocDialog') && !appCore.includes('allocIn') && !appCore.includes('المسدد بالتوزيع') && !appCore.includes('موزع على:'));
 ok('allocation core removed', !('suggestAlloc' in Integ) && !('validateAlloc' in Integ) && !('openItems' in Integ));
 ok('dayCloses+audit survive cleanDb', appCore.includes('d.dayCloses=') && appCore.includes('d.audit='));
-ok('reports grouped', shell.includes('data-appnav="reports"') && shell.includes('data-reppage="fc"') && shell.includes('data-appnav="close"'));
+ok('reports grouped', shell.includes('data-appnav="reports"') && shell.includes('data-reppage="ap"')&&!shell.includes('data-reppage="fc"') && shell.includes('data-appnav="close"'));
 ok('ret quick button', appCore.includes('data-qt="ret"') && appCore.includes("['ret','+ مرتجع'"));
 ok('day kind filter', appCore.includes('id="dKind"') && appCore.includes('موردين أخرى بس'));
 ok('oth name everywhere', !appCore.includes('حسابات أخرى') && !appCore.includes('حساب أخرى'));

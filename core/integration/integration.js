@@ -290,44 +290,6 @@
 
   function cutoffOr(cutoff) { return Dates.okDate(cutoff) ? cutoff : Dates.ymd(new Date()); }
 
-  /* ---------- توقع الدفعات ---------- */
-
-  /* المطلوب خلال 7 و30 يومًا للموردين فقط، من أسابيع المتأخرات نفسها حتى
-     يطابق التوقع المتأخرات المعروضة: الرصيد السابق والمتأخر يدخلان النافذتين،
-     وd30 تراكمية تشمل d7. total إجمالي أرصدة الموردين كما في التقارير. */
-  function forecast(accounts, today) {
-    var td = cutoffOr(today);
-    var d7Limit = Dates.addDays(td, 7), d30Limit = Dates.addDays(td, 30);
-    var rows = [], t7 = 0, t30 = 0, tArrears = 0, total = 0, gross = 0, credit = 0;
-    (Array.isArray(accounts) ? accounts : []).forEach(function (a) {
-      if (!isObj(a) || a.kind === 'oth') return;
-      var ag = Accounts.aging(a, td);
-      var d7 = 0, d30 = 0, nearestDue = '';
-      (ag.weeks || []).forEach(function (w) {
-        if (!(w.rem > EPS)) return;
-        if (w.due && (!nearestDue || w.due < nearestDue)) nearestDue = w.due;
-        if (w.open || !w.due || w.due <= d7Limit) { d7 += w.rem; d30 += w.rem; }
-        else if (w.due <= d30Limit) d30 += w.rem;
-      });
-      var balance = Accounts.totals(a, td).b;
-      var hasOpen = (ag.weeks || []).some(function (w) { return w.open && w.rem > EPS; });
-      var nearestKind = hasOpen ? 'open' : nearestDue ? 'due' : balance < 0 ? 'credit' : '';
-      var row = {
-        account: a, d7: r2(d7), d30: r2(d30), arrears: r2(ag.arrears),
-        balance: balance, nearestDue: nearestDue, hasOpen: hasOpen, nearestKind: nearestKind
-      };
-      rows.push(row);
-      t7 += row.d7; t30 += row.d30; tArrears += row.arrears; total += balance;
-      gross += Math.max(balance, 0); credit += Math.max(-balance, 0);
-    });
-    rows.sort(function (x, y) {
-      return y.d30 - x.d30 || y.arrears - x.arrears || y.balance - x.balance ||
-        str(x.account.name).localeCompare(str(y.account.name), 'ar');
-    });
-    return { d7: r2(t7), d30: r2(t30), arrears: r2(tArrears), total: r2(total),
-      gross: r2(gross), credit: r2(credit), rows: rows };
-  }
-
   /* ---------- فحص صحة البيانات ---------- */
 
   /* قراءة فقط، لا إصلاح تلقائي. blockers للبنية الفاسدة ولمزامنة معلقة/متعارضة
@@ -617,7 +579,7 @@
     closedDays: closedDays, canMutateTx: canMutateTx, closeDay: closeDay,
     reopenDay: reopenDay, mergeDayCloses: mergeDayCloses,
     auditEntry: auditEntry, appendAudit: appendAudit, mergeAudit: mergeAudit,
-    forecast: forecast, health: health,
+    health: health,
     compareVersion: compareVersion, isNewer: isNewer
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

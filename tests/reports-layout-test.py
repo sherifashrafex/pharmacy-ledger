@@ -152,7 +152,7 @@ TEST = r"""<script>
   return out}
  try{
   await wait(1000);
-  if(page==='sum'||page==='pr'||page==='fc')await goReports(page);
+  if(page==='sum'||page==='pr'||page==='ap')await goReports(page);
   else if(page==='day'){nav('day');await wait(500)}
   else if(page==='close')await goClose();
   else if(page==='monthly')await goMonthly();
@@ -231,7 +231,7 @@ def page_html(page, theme):
     p = p.replace('<div id="bootSplash"', cfg + SEED + '<div id="bootSplash"', 1)
     return p.replace('</body>', TEST + '</body>')
 
-PAGES = ['sum', 'pr', 'fc', 'monthly', 'day', 'close']
+PAGES = ['sum', 'pr', 'ap', 'monthly', 'day', 'close']
 results, fails = {}, 0
 for page in PAGES:
     for theme in ['light', 'dark']:

@@ -16,14 +16,15 @@ def seed(theme='light', palette='violet-gold'):
   return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
  var data=[['الشفاء',50000],['الحياة',32000],['الوفاء',18000],['النيل',10000],['فيوتشر',6000]];
  var accs=data.map(function(x,i){return{id:'s'+i,name:x[0],term:2,tx:[
-  {id:'o'+i,ts:1,type:'open',no:'',date:d(90),amount:x[1],note:''}]}});
+  {id:'o'+i,ts:1,type:'open',no:'',date:'2026-10-01',amount:x[1],note:''}].concat(i===0?[{id:'pay-less',ts:2,type:'pay',no:'',date:'2026-12-28',amount:5000,note:'دفع أقل'}]:i===1?[{id:'pay-more',ts:3,type:'pay',no:'',date:'2026-12-28',amount:20000,note:'دفع أكتر'}]:[])}});
  var db={sel:null,grace:7,pname:'صيدلية تجريبية',settings:{dayStart:'04:00',dayEntryCheck:'23:30'},
   users:{rev:3,emps:[]},reviews:[],accounts:accs,trash:[],del:[],log:[],audit:[],
-  dayCloses:[],archive:[],workday:{day:d(0),startedAt:Date.now()}};
+  dayCloses:[],archive:[],workday:{day:'2026-12-30',startedAt:Date.now()},
+  arrearsPlan:{id:'ap-old',start:'2027-01-02',days:10,createdAt:Date.now(),rows:[]}};
  localStorage.setItem('ledger-accounts-v1',JSON.stringify(db));
  localStorage.setItem('ledger-auth-v1',JSON.stringify({user:'test',salt:'testsalt',hash:'%HASH%',mname:'مدير تجريبي',emps:[]}));
  localStorage.setItem('ledger-session-v1',JSON.stringify({u:'test',h:'%HASH%'}));
- localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.7');
+ localStorage.setItem('ledger-tour-v1','1');localStorage.setItem('ledger-seen-ver','2.1.8');
  localStorage.setItem('ledger-theme','%THEME%');localStorage.setItem('ledger-palette','%PAL%');
  document.documentElement.setAttribute('data-theme','%THEME%');
  document.documentElement.setAttribute('data-palette','%PAL%');
@@ -54,24 +55,19 @@ TEST = r"""
  await openPlan();
  let txt=document.body.innerText;
  ok('plan page opens',!!document.querySelector('.arrearsPlan'));
- ok('default 10 days',document.querySelector('[data-apdays="10"]').classList.contains('on'));
- ok('total 116000',txt.includes('116,000.00'));
- ok('daily 11600',txt.includes('11,600.00'));
- ok('first pays 5000',txt.includes('5,000.00'));
- ok('nile pays 1000',txt.includes('1,000.00'));
+ ok('no forecast tab',!document.body.innerText.includes('توقع الدفعات'));
+ ok('total snapshot 26-12 116000',txt.includes('116,000.00'));
+ ok('daily adjusted 15166.67',txt.includes('15,166.67'));
+ ok('less payer due 7500',txt.includes('7,500.00'));
+ ok('more payer due 2000',txt.includes('2,000.00'));
+ ok('paid actual shown',txt.includes('اتدفع فعلًا')&&txt.includes('25,000.00'));
+ ok('nile due 1666.67',txt.includes('1,666.67'));
  ok('5 rows',document.querySelectorAll('.apRows tbody tr').length===5);
- document.querySelector('[data-apdays="5"]').click();await wait(400);
- ok('5 days daily 23200',document.body.innerText.includes('23,200.00'));
- const inp=document.getElementById('apDays');inp.value='10';
- inp.dispatchEvent(new Event('change',{bubbles:true}));await wait(400);
- ok('custom back to 10 daily 11600',document.body.innerText.includes('11,600.00'));
- document.getElementById('apStart').click();await wait(500);
- txt=document.body.innerText;
+ ok('counter day 5 of 10',txt.includes('اليوم')&&txt.includes('5')&&txt.includes('10'));
+ ok('elapsed 4 remaining 6',txt.includes('عدّى')&&txt.includes('4')&&txt.includes('باقي أيام الخطة'));
  const plan1=JSON.parse(localStorage.getItem('ledger-accounts-v1')).arrearsPlan;
- ok('plan saved saturday snapshot',!!plan1&&new Date(plan1.start+'T12:00:00').getDay()===6&&plan1.rows.length===5);
- ok('counter shown',txt.includes('باقي أيام الخطة')&&txt.includes('اليوم'));
- ok('fixed daily after start',txt.includes('11,600.00')&&txt.includes('5,000.00'));
- /* دفع أول يوم + فاتورة تستحق أثناء الخطة: الرقم الثابت ما يتغيرش */
+ ok('future plan rebased to 2026-12-26',!!plan1&&plan1.start==='2026-12-26'&&plan1.rows.length===5);
+ ok('snapshot excludes midweek payment',plan1.rows[0].arrears===50000&&plan1.rows[0].daily===5000);
  const db=window.__pharmTest.data();
  const a=db.accounts[0];
  const td=db.workday.day;
@@ -81,8 +77,9 @@ TEST = r"""
  await openPlan();
  txt=document.body.innerText;
  const plan2=JSON.parse(localStorage.getItem('ledger-accounts-v1')).arrearsPlan;
- ok('payment does not change next daily',txt.includes('11,600.00')&&txt.includes('5,000.00')&&!txt.includes('4,500.00'));
- ok('snapshot unchanged',plan2.rows[0].arrears===50000&&plan2.rows[0].daily===5000);
+ ok('today payment deducted from due',txt.includes('10,166.67')&&txt.includes('2,500.00'));
+ ok('paid actual includes today',txt.includes('30,000.00'));
+ ok('snapshot unchanged',plan2.start==='2026-12-26'&&plan2.rows[0].arrears===50000&&plan2.rows[0].daily===5000);
  ok('new invoice excluded',txt.includes('116,000.00'));
  ok('font loaded',document.fonts&&document.fonts.check('16px ShamelSans'));
  ok('no horizontal overflow',document.documentElement.scrollWidth<=innerWidth+1);
@@ -149,7 +146,7 @@ if mode == 'preview':
            "else{document.querySelector('[data-appnav=\"more\"]').click();await wait(300);"
            "[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('التقارير')).click();await wait(300);"
            "[...document.querySelectorAll('#actActs button')].find(b=>b.textContent.includes('خطة سداد')).click();}"
-           "await wait(600);const st=document.getElementById('apStart');if(st){st.click();await wait(7600);}window.scrollTo(0,0);"
+           "await wait(600);const okb=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='تمام');if(okb){okb.click();await wait(400);}const st=document.getElementById('apStart');if(st){st.click();await wait(600);}window.scrollTo(0,0);"
            "return (document.fonts&&document.fonts.check('16px ShamelSans')?'FONT-OK ':'FONT? ')"
            "+document.documentElement.dataset.theme+' '+document.documentElement.dataset.palette"
            "+' overflow='+(document.documentElement.scrollWidth-innerWidth);})()")
