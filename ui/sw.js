@@ -1,7 +1,7 @@
 /* Pharmacy offline shell. Network first for every supported app URL. */
 'use strict';
 var CACHE='ledger-shell-@@APP_VERSION@@';
-var ASSETS=['index.html','manifest.webmanifest','ShamelSans.ttf','icon.png','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+var ASSETS=['index.html','manifest.webmanifest','ShamelSans.ttf','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 var scope=new URL(self.registration.scope);
 var shell=new URL('index.html',scope).href;
 self.addEventListener('install',function(e){

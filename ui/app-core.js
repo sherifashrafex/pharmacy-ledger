@@ -1098,7 +1098,7 @@ function homeHtml(){
 function accountsPage(o){
  var r=homeRows(hq,o),X=fullMode;
  var head='<div class="hhead np"><h1 style="margin:0">'+(o?'موردين أخرى':'الموردين')+'</h1></div>';
- var bar='<div class="hbar np"><div class="tabs accDupTabs" style="margin:0'+(window.innerWidth>1100?';display:none':'')+'"><button data-htab="co" class="'+(htab==='co'?'on':'')+'">الموردين<span class="cnt num">'+sups().length+'</span></button><button data-htab="ot" class="'+(htab==='ot'?'on':'')+'">موردين أخرى<span class="cnt num">'+oths().length+'</span></button></div>'+qActsHtml(o)+'</div>';
+ var bar='<div class="hbar np"><div class="tabs accDupTabs" style="margin:0'+(window.innerWidth>900?';display:none':'')+'"><button data-htab="co" class="'+(htab==='co'?'on':'')+'">الموردين<span class="cnt num">'+sups().length+'</span></button><button data-htab="ot" class="'+(htab==='ot'?'on':'')+'">موردين أخرى<span class="cnt num">'+oths().length+'</span></button></div>'+qActsHtml(o)+'</div>';
  var SO=[['',o?'ترتيب: الأعلى رصيد':'ترتيب: الأكثر متأخرات'],['bal','ترتيب: الأعلى مديونية'],['name','ترتيب: الاسم (أ-ي)'],['last','ترتيب: الأحدث حركة']];
  var tool='<div class="np htool"><div class="searchSlot" id="homeSearch"></div><select id="hs" title="ترتيب" aria-label="ترتيب القائمة">'+SO.map(function(q){return '<option value="'+q[0]+'"'+(hs===q[0]?' selected':'')+'>'+q[1]+'</option>'}).join('')+'</select>'+modeSegHtml('+4')+'</div>'+chipsHtml(o);
  var tbl='<div class="tw mobileRowsWrap'+(o&&!X?' compact2':'')+'" id="hTable"><table class="mobileRows"><thead><tr><th>'+(o?'الحساب':'المورد')+'</th>'+(X?'<th>الحركات</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th>':'')+(o?'':'<th>آخر فواتير</th><th>آخر دفع</th><th>المتأخرات</th>')+'<th>الرصيد الحالي</th></tr></thead><tbody id="hb">'+r[0]+'</tbody><tfoot id="hf">'+r[1]+'</tfoot></table></div>';
@@ -2009,7 +2009,6 @@ function viewSave(){try{localStorage.setItem(VIEW_KEY,JSON.stringify({zoom:manua
 function autoZoom(){var w=(window.screen&&window.screen.width)||window.innerWidth||1920;
  if(w<=700)return 100;return Math.min(100,Math.max(50,Math.round(w/1920*20)*5))}
 function effZoom(){return zoomAuto?autoZoom():manualZoom}
-function screenSize(){var s=window.screen||{};return{w:Math.round(s.width||window.innerWidth),h:Math.round(s.height||window.innerHeight)}}
 function showView(){var v=document.getElementById('zv');if(v)v.textContent=effZoom()+'%';
  document.querySelectorAll('[data-zoom-mode]').forEach(function(b){var on=(b.dataset.zoomMode==='auto')===zoomAuto;
   b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')});
@@ -2342,7 +2341,7 @@ var _menuReT=null;
 function menuRePlace(){clearTimeout(_menuReT);_menuReT=setTimeout(function(){
  document.querySelectorAll('.dd.open').forEach(menuPlace)},30)}
 window.addEventListener('resize',menuRePlace);
-window.addEventListener('resize',function(){document.querySelectorAll('.accDupTabs').forEach(function(t){t.style.display=window.innerWidth>1100?'none':''})});
+window.addEventListener('resize',function(){document.querySelectorAll('.accDupTabs').forEach(function(t){t.style.display=window.innerWidth>900?'none':''})});
 window.addEventListener('scroll',menuRePlace,true);
 var _pgTmp=false;
 function prepPrint(){if(!acc()||tab!=='st'){document.body.classList.add('printBlocked');return}document.body.classList.remove('printBlocked');if(db.sel&&!pgAll&&document.querySelector('[data-pg]')){pgAll=true;_pgTmp=true}if(!_prnRows){_prnRows=true;renderMain()}}
@@ -3661,6 +3660,9 @@ function showKeys(){var K=[
  ['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'2.2.2',date:'30 ديسمبر 2026',summary:'إصلاحات تنسيق الموبايل والكمبيوتر وتنضيف البرنامج من الكود والملفات اللي ما عادش ليها استخدام.',
+  major:[],
+  minor:['على الموبايل الزوم بصابعين اتقفل، وخانات الكتابة ما بقتش تزوّم لوحدها.','جدول تقرير فترة وتقفيل اليوم بقى مضغوط: كل حساب في صف قصير بدل خمسة أسطر، والإجماليات أقرب.','أرقام كروت إجمالي المديونية والرئيسية ما بقتش تتقص، والكروت بقت على قد محتواها من غير فراغ، وعنوان الصفحة بيظهر مرة واحدة فوق.','تبويبات الإعدادات على الموبايل بقت صف واحد بيتمرر، و«الحسابات» بتفتح الموردين على طول والتبويبان جوه الصفحة، وكشف حساب المورد بقى أقرب.','على الكمبيوتر بمقاس 1024 البرنامج بقى بشكل الكمبيوتر بقائمة جانبية بدل التنقل السفلي بتاع الموبايل، وكروت الرئيسية وكشف الحساب بعروض متساوية من غير فراغ، وتبويبات الإعدادات ما بقتش تتقص.','البرنامج اتنضف من كود وملفات وصور مكررة أو ما عادش ليها استخدام، والأيقونات اتضغطت، من غير حذف أي ميزة أو تغيير طريقة الشغل.']},
  {v:'2.2.1',date:'30 ديسمبر 2026',summary:'إصلاح نافذة الإشعارات، وأيقونة المزامنة بقت جوه شارة يوم الشغل.',
   major:[],
   minor:['نافذة الإشعارات اللي بتفتح من الجرس بقت ثابتة ملتصقة بالجرس ومش بتتحرك مع تمرير الصفحة، حتى لو فتحتها وانت نازل تحت في الصفحة، على الكمبيوتر والموبايل.','أيقونة المزامنة بقت جوه شارة يوم الشغل على الكمبيوتر، صغيرة وبلون الثيم وبتلف بهدوء وقت المزامنة، ونقطة صغيرة بتوضح الحالة: خضرا متزامن وصفرا مستنية وحمرا خطأ. وقت آخر مزامنة بيظهر لما تقف عليها، والضغط عليها يحدّث المزامنة زي ما هو. وعلى الموبايل الأيقونة في الشريط العلوي بنفس النقطة.']},
@@ -3846,7 +3848,7 @@ var VERS=[
   'شريط علوي باسم الصيدلية وأيقونات بس للمساعدة والإشعارات والإعدادات، وقائمة جانبية قابلة للتصغير فيها الرئيسية والحسابات (الموردين وموردين أخرى) وحركة يوم وإجمالي المديونية.',
   'إعدادات مودرن بـ8 تبويبات وبحث سريع وشريط حفظ، ومنطقة خطر آخر تبويب مقفولة بكلمة سر المدير.',
   '«مختصر / كل التفاصيل» مفتاح منزلق واحد مشترك بين الرئيسية والموردين وموردين أخرى وبيتحفظ اختيارك.',
-  'على الموبايل تنقل سفلي: الرئيسية والحسابات وإضافة وحركة يوم والمزيد، والجداول كروت من غير قص.',
+  'على الموبايل تنقل سفلي: الرئيسية والحسابات وإضافة وحركة يوم والمزيد، و«الحسابات» بتفتح الموردين على طول والتبويبان جوه الصفحة، والجداول كروت مضغوطة من غير قص والزوم بصابعين مقفول.',
   'أيقونة جديدة بنفسجي وذهبي بهوية الدفتر والعلامة.']},
  {v:'1.0.0',date:'21 ديسمبر 2026',summary:'أول إصدار من «دفتر الصيدلية»: حسابات الموردين والموردين الأخرى والفواتير والدفعات والمرتجعات والمتأخرات، بمزامنة Google Drive ونسخ احتياطي وصلاحيات موظفين وطباعة وPDF وتصدير Excel.',
   minor:[
@@ -4875,10 +4877,11 @@ function appNav(k,e){
  if(e)e.stopPropagation();
  if(k==='out'){closeRailSubs();closeSheet();doLogout();return}
  if(k==='accs'){
-  if(window.innerWidth>1100){toggleRailSub('railAccTabs','railAccBtn');return}
-  openNavSheet('accs');return}
+  if(window.innerWidth>900){toggleRailSub('railAccTabs','railAccBtn');return}
+  /* الموبايل: الحسابات تفتح الموردين على طول، والتبويبان جوه الصفحة */
+  goPage('co');return}
  if(k==='reports'){
-  if(window.innerWidth>1100){toggleRailSub('railRepTabs','railRepBtn');return}
+  if(window.innerWidth>900){toggleRailSub('railRepTabs','railRepBtn');return}
   openNavSheet('reports');return}
  closeRailSubs();
  if(k==='more'){openNavSheet('more');return}

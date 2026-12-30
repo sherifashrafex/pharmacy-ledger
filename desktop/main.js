@@ -796,11 +796,11 @@ try {
 function applyZoom(assumeW) {
   if (!win || win.isDestroyed()) return;
   const wc = win.webContents;
-  // شكل الكمبيوتر ثابت: العرض الفعّال ما ينزلش تحت حد التخطيط (1100)
+  // شكل الكمبيوتر ثابت: العرض الفعّال ما ينزلش تحت حد التخطيط (900)
   // مهما كانت الدقة لحظة الفتح أو التبديل، فما يظهرش شكل الموبايل لحظة.
   // النسبة اللي اختارها المستخدم محفوظة زي ما هي وبترجع كاملة عند 1920.
   const w = assumeW || win.getContentBounds().width || 1920;
-  const cap = Math.max(0.5, Math.floor((w / 1180) * 20) / 20);
+  const cap = Math.max(0.5, Math.floor((w / 980) * 20) / 20);
   const eff = Math.min(manualZoom, cap);
   if (Math.abs(wc.getZoomFactor() - eff) > 0.001) wc.setZoomFactor(eff);
 }

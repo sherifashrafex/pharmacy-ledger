@@ -37,7 +37,8 @@ TEST = r"""
    const nav=$$('[data-appnav="accs"]').filter(b=>b.offsetParent)[0];if(nav)nav.click();await wait(350);
    const pg=$('[data-accpage="'+kind+'"]');
    if(pg&&pg.offsetParent)pg.click();
-   else{const s=$$('[data-navsheet]').filter(x=>x.dataset.navsheet===kind)[0];if(s)s.click()}
+   else{const t=$('[data-htab="'+kind+'"]');if(t)t.click();
+    else{const s=$$('[data-navsheet]').filter(x=>x.dataset.navsheet===kind)[0];if(s)s.click()}}
    await wait(400);}
  async function openAdd(kind){
    await accounts(kind==='oth'?'ot':'co');
