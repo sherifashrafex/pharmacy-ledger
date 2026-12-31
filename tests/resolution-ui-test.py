@@ -38,7 +38,7 @@ var R=[];function ok(n,c){R.push((c?'PASS ':'FAIL ')+n)}
 function $(s){return document.querySelector(s)}
 var steps=[
  function(){
-  ok('saved manual zoom 85 applied',document.documentElement.style.getPropertyValue('--zoom')==='0.85'&&$('#zv').textContent==='85%');
+  ok('saved manual zoom 85 applied',document.documentElement.style.getPropertyValue('--zoom')==='0.85'&&$('#zv').value==='85');
   ok('old saved density ignored+removed',!document.body.className.includes('density-')&&!$('#densitySeg'));
   ok('manual settings, no presets or density',!!$('#setCardSize')&&!$('#densitySeg')&&!document.querySelector('[data-density]')&&!document.querySelector('[data-zpreset]')&&!$('#zReset')&&!$('#railSize'));
   ok('resolution choice exists auto default',!!$('#resolutionSel')&&$('#resolutionSel').value==='auto');

@@ -791,7 +791,7 @@ let manualZoom = 1;
 function zoomCfgPath() { return path.join(app.getPath('userData'), 'zoom-config.json'); }
 try {
   const zc = JSON.parse(fs.readFileSync(zoomCfgPath(), 'utf8'));
-  if (zc.v === 4 && zc.manual >= 0.5 && zc.manual <= 1.5) manualZoom = Math.round(zc.manual * 20) / 20;
+  if (zc.v === 4 && zc.manual >= 0.5 && zc.manual <= 1.5) manualZoom = Math.round(zc.manual * 100) / 100;
 } catch (e) {}
 function applyZoom(assumeW) {
   if (!win || win.isDestroyed()) return;
@@ -800,7 +800,7 @@ function applyZoom(assumeW) {
   // مهما كانت الدقة لحظة الفتح أو التبديل، فما يظهرش شكل الموبايل لحظة.
   // النسبة اللي اختارها المستخدم محفوظة زي ما هي وبترجع كاملة عند 1920.
   const w = assumeW || win.getContentBounds().width || 1920;
-  const cap = Math.max(0.5, Math.floor((w / 980) * 20) / 20);
+  const cap = Math.max(0.5, w / 980);
   const eff = Math.min(manualZoom, cap);
   if (Math.abs(wc.getZoomFactor() - eff) > 0.001) wc.setZoomFactor(eff);
 }
@@ -812,7 +812,7 @@ ipcMain.handle('fullscreen:toggle', () => {
 ipcMain.handle('zoom:get', () => ({ factor: manualZoom }));
 ipcMain.handle('zoom:set', (e, f) => {
   if (typeof f === 'number' && f >= 0.5 && f <= 1.5) {
-    manualZoom = Math.round(f * 20) / 20;
+    manualZoom = Math.round(f * 100) / 100;
     try { fs.writeFileSync(zoomCfgPath(), JSON.stringify({ manual: manualZoom, v: 4 })); } catch (x) {}
   }
   applyZoom();
